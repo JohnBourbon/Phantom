@@ -1,4 +1,4 @@
-using Phantom.Server.Data;
+﻿using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Utils;
 
@@ -171,10 +171,11 @@ internal static class SkillLevelUpHelper
 
         foreach ((int tid, int count) in itemCosts)
         {
-            DbItemData? item = user.Items.FirstOrDefault(item => item.ItemType == tid);
-            if (item == null || item.Count < count)
+            // A material can be split across several stacks; count them all, as the game does.
+            long available = user.Items.Where(item => item.ItemType == tid).Sum(item => (long)item.Count);
+            if (available < count)
             {
-                throw new BadHttpRequestException($"Insufficient item {tid}. Required: {count}, Available: {item?.Count ?? 0}", 400);
+                throw new BadHttpRequestException($"Insufficient item {tid}. Required: {count}, Available: {available}", 400);
             }
         }
     }
@@ -193,9 +194,15 @@ internal static class SkillLevelUpHelper
 
         foreach ((int tid, int count) in itemCosts)
         {
-            DbItemData item = user.Items.First(item => item.ItemType == tid);
-            item.Count -= count;
-            result.Items.Add(NetUtils.ToNet(item));
+            int remaining = count;
+            foreach (DbItemData item in user.Items.Where(item => item.ItemType == tid && item.Count > 0).ToList())
+            {
+                if (remaining <= 0) break;
+                int take = Math.Min(item.Count, remaining);
+                item.Count -= take;
+                remaining -= take;
+                result.Items.Add(NetUtils.ToNet(item));
+            }
         }
     }
 

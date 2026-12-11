@@ -50,6 +50,8 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
 
         response.Jukeboxv2.JukeboxTableIds.AddRange(JukeboxUtils.GetUnlockedSongs(user));
 
+        if (user.MergeMaterialStacks()) JsonDb.Save();
+
         // Every diorama (SD lobby) is owned.
         response.OwnedSdLobbyIdList.AddRange(GameData.Instance.SDLobbyRecords.Keys);
 

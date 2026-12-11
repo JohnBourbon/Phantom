@@ -1,4 +1,4 @@
-using Phantom.Server.Data;
+﻿using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Utils;
 
@@ -256,6 +256,31 @@ public class User
         MessengerMessageCreator.OnTriggerAdded(this, t, logToConsole);
 
         return t;
+    }
+
+    /// <summary>
+    /// Merges materials split across several stacks into one stack each. Most handlers only look
+    /// at the first stack, so a split material showed far less than the player owns.
+    /// Returns true when something was merged.
+    /// </summary>
+    public bool MergeMaterialStacks()
+    {
+        bool changed = false;
+        foreach (var group in Items
+            .Where(i => i.Csn == 0 && GameData.Instance.itemMaterialTable.ContainsKey(i.ItemType))
+            .GroupBy(i => i.ItemType)
+            .Where(g => g.Count() > 1)
+            .ToList())
+        {
+            DbItemData keep = group.First();
+            foreach (DbItemData extra in group.Skip(1))
+            {
+                keep.Count += extra.Count;
+                Items.Remove(extra);
+            }
+            changed = true;
+        }
+        return changed;
     }
 
     public BadgeModel AddBadge(BadgeContents type, string location)
