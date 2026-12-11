@@ -111,6 +111,15 @@ fn hosts_file_path() -> PathBuf {
     }
 }
 
+/// Phantom's patched libsodium (this build's copy, or an older one carrying the Phantom name).
+fn is_phantom_sodium(bytes: &[u8]) -> bool {
+    if bytes == SODIUM_DLL {
+        return true;
+    }
+    let text = String::from_utf8_lossy(bytes).to_lowercase();
+    text.contains("phantom")
+}
+
 struct NikkePaths {
     game_plugins_dir: PathBuf,
     game_cert: PathBuf,
@@ -370,7 +379,7 @@ pub fn apply_switch(
         // The original libsodium is under 300 KB; the patched one is larger. If the patched copy
         // is still there (no backup was kept), the official server rejects every request.
         let still_patched = fs::read(&paths.sodium_path)
-            .map(|b| b.len() > 307_200)
+            .map(|b| is_phantom_sodium(&b))
             .unwrap_or(false);
         if still_patched {
             return Err("sodium.dll sigue parcheado y no hay copia original. Abre el launcher oficial y usa \"Herramienta de verificación\" o reparar archivos para que lo vuelva a descargar.".to_string());
@@ -403,7 +412,9 @@ pub fn apply_switch(
             ));
         }
         let orig_bytes = fs::read(&paths.sodium_path).map_err(|e| e.to_string())?;
-        if orig_bytes.len() <= 307_200 {
+        // Back up whatever the game has unless it is already Phantom's copy, so Restore Official
+        // always has the real file to put back.
+        if !is_phantom_sodium(&orig_bytes) {
             fs::write(&paths.sodium_backup, &orig_bytes)
                 .map_err(|e| format!("No se pudo crear respaldo de sodium.dll: {e}"))?;
         }
