@@ -630,6 +630,7 @@ export default function GMApp() {
     { cmd: 'add-all-collections', label: 'Añadir todas las colecciones' },
     { cmd: 'unlock-all-counsel-logs', label: 'Desbloquear Counsel Logs' },
     { cmd: 'unlock-all-subquest-messages', label: 'Desbloquear mensajes Subquest' },
+    { cmd: 'unlock-all-skill-cutscenes', label: 'Desbloquear cinemáticas de habilidad' },
     { cmd: 'complete-all-stages', label: 'Completar toda la historia' },
     { cmd: 'complete-all-event-stages', label: 'Completar eventos' },
     { cmd: 'finish-all-tutorials', label: 'Completar tutoriales' },

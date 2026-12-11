@@ -213,6 +213,7 @@ const T: Record<string, [string, string, string]> = {
   'Tipo:ID:Cantidad, … (3 = moneda, 5 = ítem). Ej: 5:1001:500': ['Type:ID:Count, … (3 = currency, 5 = item). e.g. 5:1001:500', '種類:ID:数量, … (3 = 通貨, 5 = アイテム)。例: 5:1001:500', '类型:ID:数量, …（3 = 货币，5 = 道具）。例：5:1001:500'],
   'Servidor al día': ['Server up to date', 'サーバーは最新です', '服务器已是最新'],
   'No se pudo detener Phantom.Server para actualizarlo. Ciérralo o abre GM Tools como administrador.': ['Could not stop Phantom.Server to update it. Close it or run GM Tools as administrator.', '更新のために Phantom.Server を停止できませんでした。閉じるか、GM Tools を管理者として実行してください。', '无法停止 Phantom.Server 以进行更新。请关闭它或以管理员身份运行 GM Tools。'],
+  'Desbloquear cinemáticas de habilidad': ['Unlock skill cutscenes', 'スキルカットシーンを解放', '解锁技能过场动画'],
   // Server updates
   'Servidor · Actualizaciones': ['Server · Updates', 'サーバー · アップデート', '服务器 · 更新'],
   'GM Tools descarga, compila e instala Phantom.Server desde GitHub. No necesitas instalar .NET ni nada más.': ['GM Tools downloads, builds and installs Phantom.Server from GitHub. You do not need to install .NET or anything else.', 'GM Tools が GitHub から Phantom.Server をダウンロード・ビルド・インストールします。.NET などのインストールは不要です。', 'GM Tools 会从 GitHub 下载、编译并安装 Phantom.Server，无需安装 .NET 或其他任何东西。'],
