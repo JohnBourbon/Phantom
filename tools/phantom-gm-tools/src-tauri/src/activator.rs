@@ -367,6 +367,14 @@ pub fn apply_switch(
             fs::copy(&paths.sodium_backup, &paths.sodium_path)
                 .map_err(|e| format!("No se pudo restaurar sodium.dll: {e}"))?;
         }
+        // The original libsodium is under 300 KB; the patched one is larger. If the patched copy
+        // is still there (no backup was kept), the official server rejects every request.
+        let still_patched = fs::read(&paths.sodium_path)
+            .map(|b| b.len() > 307_200)
+            .unwrap_or(false);
+        if still_patched {
+            return Err("sodium.dll sigue parcheado y no hay copia original. Abre el launcher oficial y usa \"Herramienta de verificación\" o reparar archivos para que lo vuelva a descargar.".to_string());
+        }
         if let Some(lc) = &paths.launcher_cert {
             ensure_launcher_cert(lc, None)?;
         }
