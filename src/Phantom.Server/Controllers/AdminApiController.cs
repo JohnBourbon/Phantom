@@ -431,7 +431,7 @@ public partial class AdminApiController(GameContext DbContext, MessengerAdminSer
                         displayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                         kv.Key.ToString().Contains(query))
                     {
-                        results.Add(new { id = kv.Key, name = displayName, resourceId = kv.Value.ResourceId });
+                        results.Add(new { id = kv.Key, name = displayName, resourceId = kv.Value.ResourceId, costumeIndex = kv.Value.CostumeIndex });
                     }
                 }
                 break;

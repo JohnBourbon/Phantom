@@ -315,6 +315,7 @@ public partial class AdminApiController
                 csn = c.Csn,
                 tid = c.Tid,
                 resourceId = record?.ResourceId ?? 0,
+                costumeIndex = c.CostumeId != 0 && GameData.Instance.CharacterCostumeTable.TryGetValue(c.CostumeId, out var costume) ? costume.CostumeIndex : 0,
                 name = LookupRealName(record?.NameLocalkey ?? ""),
                 manufacturer = record?.CorporationSubType == CorporationSubType.OVERSPEC
                     ? record.CorporationSubType.ToString()
