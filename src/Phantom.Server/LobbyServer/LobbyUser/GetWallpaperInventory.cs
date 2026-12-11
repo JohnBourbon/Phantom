@@ -1,4 +1,4 @@
-﻿using Phantom.Server.Data;
+using Phantom.Server.Data;
 namespace Phantom.Server.LobbyServer.LobbyUser;
 
 [GameRequest("/user/getwallpaperinventory")]
@@ -11,8 +11,9 @@ public class GetWallpaperInventory : LobbyMessage
         // Prepare the response
         ResGetWallpaperInventory r = new();
 
-        // Every live wallpaper is owned, skill cutscenes included.
-        List<int> wallpaperIds = [.. GameData.Instance.LiveWallpaperTable.Keys];
+        // Fetch all the wallpaper IDs from the LiveWallpaperTable,
+        // excluding records where livewallpaper_type is "SkillCutScene"
+        List<int> wallpaperIds = [.. GameData.Instance.LiveWallpaperTable.Where(w => w.Value.LivewallpaperType != Livewallpaper_type.SkillCutScene).Select(w => w.Key)];
 
         // Add the filtered wallpaper IDs to the LivewallpaperIds field
         r.LivewallpaperIds.AddRange(wallpaperIds);

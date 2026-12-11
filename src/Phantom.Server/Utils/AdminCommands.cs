@@ -1,4 +1,4 @@
-using Phantom.Server.Data;
+﻿using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.LobbyServer.Stage;
 using Phantom.Server.LobbyServer.Tower;
@@ -780,6 +780,38 @@ public class AdminCommands
         return RunCmdResponse.OK;
     }
 
+
+    /// <summary>
+    /// The game unlocks a skill cutscene when the player owns that Nikke at the grade the cutscene
+    /// asks for (its ConditionId is the character id at that grade, usually max limit break).
+    /// Raises every owned Nikke that is below that grade to it; nobody is lowered.
+    /// </summary>
+    public static RunCmdResponse UnlockAllSkillCutscenes(User user)
+    {
+        int raised = 0;
+        foreach (LiveWallpaperRecord wallpaper in GameData.Instance.LiveWallpaperTable.Values)
+        {
+            if (wallpaper.LivewallpaperType != Livewallpaper_type.SkillCutScene || wallpaper.ConditionType != Condition_type.Character)
+                continue;
+            if (!GameData.Instance.CharacterTable.TryGetValue(wallpaper.ConditionId, out CharacterRecord? required))
+                continue;
+
+            foreach (CharacterModel character in user.Characters)
+            {
+                if (!GameData.Instance.CharacterTable.TryGetValue(character.Tid, out CharacterRecord? current)) continue;
+                if (current.NameCode != required.NameCode) continue;
+                if (current.GradeCoreId < required.GradeCoreId)
+                {
+                    character.Tid = required.Id;
+                    character.Grade = required.GradeCoreId;
+                    raised++;
+                }
+                break;
+            }
+        }
+        JsonDb.Save();
+        return new RunCmdResponse { ok = true, error = $"Skill cutscenes unlocked ({raised} Nikkes raised)" };
+    }
 
     public static RunCmdResponse SetCharacterLevel(User user, int level)
     {
