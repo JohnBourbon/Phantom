@@ -938,7 +938,8 @@ public class AdminCommands
                 }
             }
             // 保存到用户邮件
-            user.MailDatas.TryAdd(mailData.Msn, mailData);
+            if (user.MailDatas.TryAdd(mailData.Msn, mailData))
+                user.AddBadge(BadgeContents.Mailbox, mailData.Msn.ToString());
             JsonDb.Save();
 
             return RunCmdResponse.OK;

@@ -47,6 +47,7 @@ type CharacterRow = {
   csn: number;
   tid: number;
   resourceId?: number;
+  costumeIndex?: number;
   name: string;
   manufacturer: string;
   level: number;
@@ -85,17 +86,21 @@ type CharacterDetail = {
 };
 
 type EventBanner = { id: number; name: string; eventId: number; active: boolean };
-type SearchItem = { id: number; name: string; resourceId?: number };
+type SearchItem = { id: number; name: string; resourceId?: number; costumeIndex?: number };
 
 // Character portraits from the community Nikke-db image set, named after the game's resource id.
-const portraitUrl = (resourceId?: number) =>
-  resourceId ? `https://raw.githubusercontent.com/Nikke-db/Nikke-db.github.io/main/images/sprite/si_c${String(resourceId).padStart(3, '0')}_00_s.png` : '';
+// Skins are si_c<resource>_<costume index>_00_s.png; the default look is si_c<resource>_00_s.png.
+const portraitUrl = (resourceId?: number, costumeIndex?: number) => {
+  if (!resourceId) return '';
+  const skin = costumeIndex ? `_${String(costumeIndex).padStart(2, '0')}` : '';
+  return `https://raw.githubusercontent.com/Nikke-db/Nikke-db.github.io/main/images/sprite/si_c${String(resourceId).padStart(3, '0')}${skin}_00_s.png`;
+};
 
-function Portrait(props: { resourceId?: number; fallback: string; class?: string }) {
+function Portrait(props: { resourceId?: number; costumeIndex?: number; fallback: string; class?: string }) {
   const [failed, setFailed] = createSignal(false);
   return (
     <Show when={props.resourceId && !failed()} fallback={<span class={`avatar ${props.class ?? ''}`}>{props.fallback}</span>}>
-      <img class={`avatar portrait ${props.class ?? ''}`} src={portraitUrl(props.resourceId)} alt="" loading="lazy" onError={() => setFailed(true)} />
+      <img class={`avatar portrait ${props.class ?? ''}`} src={portraitUrl(props.resourceId, props.costumeIndex)} alt="" loading="lazy" onError={() => setFailed(true)} />
     </Show>
   );
 }
@@ -1022,7 +1027,7 @@ export default function GMApp() {
                           class={`account-row ${charDetail()?.csn === c.csn ? 'selected' : ''}`}
                           onClick={() => openCharacterDetail(c.csn)}
                         >
-                          <Portrait resourceId={c.resourceId} fallback={c.rarity.slice(0, 3)} />
+                          <Portrait resourceId={c.resourceId} costumeIndex={c.costumeIndex} fallback={c.rarity.slice(0, 3)} />
                           <span class="min-w-0 flex-1">
                             <b class="block truncate text-xs text-ice-100">{c.name || `TID ${c.tid}`}</b>
                             <small class="block text-[10px] text-ice-500">{c.manufacturer} · Skills {c.skill1}/{c.skill2}/{c.burstSkill} · OL {c.gearCount}</small>
@@ -1237,7 +1242,7 @@ export default function GMApp() {
                     >
                       <span class="flex items-center gap-2 min-w-0">
                         <Show when={item.resourceId}>
-                          <Portrait resourceId={item.resourceId} fallback="" />
+                          <Portrait resourceId={item.resourceId} costumeIndex={item.costumeIndex} fallback="" />
                         </Show>
                         <span class="min-w-0 flex flex-col">
                           <b>#{item.id}</b>
