@@ -1,0 +1,514 @@
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+
+use crate::cert_bundle::{
+    append_ca_to_bundle, ensure_launcher_cert, strip_ca_from_bundle, CA_MARKER,
+};
+
+const SODIUM_DLL: &[u8] = include_bytes!("../resources/sodium.dll");
+
+const HOSTS_START: &str = "# begin Phantom entries";
+const HOSTS_END: &str = "# end Phantom entries";
+const LEGACY_HOSTS_START: &str = "# begin ServerSelector entries";
+const LEGACY_HOSTS_END: &str = "# end ServerSelector entries";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivatorSettings {
+    pub game_root: String,
+    pub server_ip: String,
+    pub api_base_url: String,
+    pub offline_mode: bool,
+    pub server_exe_path: String,
+}
+
+impl Default for ActivatorSettings {
+    fn default() -> Self {
+        let default_exe = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join("Phantom.Server.exe")))
+            .filter(|p| p.exists())
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default();
+
+        Self {
+            game_root: r"C:\NIKKE".to_string(),
+            server_ip: "127.0.0.1".to_string(),
+            api_base_url: "https://127.0.0.1".to_string(),
+            offline_mode: false,
+            server_exe_path: default_exe,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivatorStatus {
+    pub mode: String,
+    pub offline_mode: bool,
+    pub game_path_valid: bool,
+    pub game_path_error: Option<String>,
+    pub launcher_exists: bool,
+    pub integrity: String,
+    pub server_running: bool,
+    pub settings: ActivatorSettings,
+}
+
+pub struct ServerProcessState {
+    pub child: Mutex<Option<Child>>,
+    pub logs: Arc<Mutex<Vec<String>>>,
+}
+
+impl Default for ServerProcessState {
+    fn default() -> Self {
+        Self {
+            child: Mutex::new(None),
+            logs: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+}
+
+fn settings_file_path() -> PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            return dir.join("phantom_gm_settings.json");
+        }
+    }
+    PathBuf::from("phantom_gm_settings.json")
+}
+
+pub fn load_settings() -> ActivatorSettings {
+    let path = settings_file_path();
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<ActivatorSettings>(&raw).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_settings(settings: &ActivatorSettings) -> Result<(), String> {
+    let path = settings_file_path();
+    let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
+    fs::write(path, json).map_err(|e| format!("No se pudo guardar la configuración: {e}"))
+}
+
+fn hosts_file_path() -> PathBuf {
+    #[cfg(windows)]
+    {
+        let windir = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+        PathBuf::from(windir)
+            .join("System32")
+            .join("drivers")
+            .join("etc")
+            .join("hosts")
+    }
+    #[cfg(not(windows))]
+    {
+        PathBuf::from("/etc/hosts")
+    }
+}
+
+struct NikkePaths {
+    game_plugins_dir: PathBuf,
+    game_cert: PathBuf,
+    launcher_exe: Option<PathBuf>,
+    launcher_cert: Option<PathBuf>,
+    sodium_path: PathBuf,
+    sodium_backup: PathBuf,
+}
+
+fn resolve_nikke_paths(base_path: &str) -> Result<NikkePaths, String> {
+    let root = Path::new(base_path.trim());
+    let game_base = root.join("NIKKE").join("game");
+    if !game_base.is_dir() {
+        return Err(format!("No existe la carpeta \"{}\"", game_base.display()));
+    }
+
+    let plugins = game_base.join("nikke_Data").join("Plugins").join("x86_64");
+    let mut game_cert = plugins.join("intl_cacert.pem");
+    if !game_cert.exists() {
+        game_cert = plugins.join("cacert.pem");
+    }
+    if !game_cert.exists() {
+        return Err(format!(
+            "No se encontró el certificado del juego en \"{}\"",
+            plugins.display()
+        ));
+    }
+
+    let launcher_dir = root.join("Launcher");
+    let (launcher_exe, launcher_cert) = if launcher_dir.is_dir() {
+        let exe = launcher_dir.join("nikke_launcher.exe");
+        let cert = launcher_dir.join("intl_service").join("intl_cacert.pem");
+        (
+            exe.exists().then_some(exe),
+            cert.parent().map_or(false, |d| d.is_dir()).then_some(cert),
+        )
+    } else {
+        (None, None)
+    };
+
+    Ok(NikkePaths {
+        sodium_path: plugins.join("sodium.dll"),
+        sodium_backup: plugins.join("sodium.dll.bak"),
+        game_plugins_dir: plugins,
+        game_cert,
+        launcher_exe,
+        launcher_cert,
+    })
+}
+
+fn strip_hosts_block(content: &str, start_marker: &str, end_marker: &str) -> String {
+    let mut result = content.to_string();
+    while let Some(start) = result.find(start_marker) {
+        if let Some(rel_end) = result[start..].find(end_marker) {
+            let end = start + rel_end + end_marker.len();
+            let trim_start = if start > 0 && result.as_bytes()[start - 1] == b'\n' {
+                if start > 1 && result.as_bytes()[start - 2] == b'\r' {
+                    start - 2
+                } else {
+                    start - 1
+                }
+            } else {
+                start
+            };
+            result.replace_range(trim_start..end, "");
+        } else {
+            break;
+        }
+    }
+    result
+}
+
+fn revert_hosts(path: &Path) -> Result<(), String> {
+    let content = fs::read_to_string(path)
+        .map_err(|e| format!("No se pudo leer hosts ({}): {e}", path.display()))?;
+    let cleaned = strip_hosts_block(&content, HOSTS_START, HOSTS_END);
+    let cleaned = strip_hosts_block(&cleaned, LEGACY_HOSTS_START, LEGACY_HOSTS_END);
+    fs::write(path, cleaned).map_err(|e| {
+        format!(
+            "No se pudo escribir hosts ({}). Ejecuta Phantom GM Tools como Administrador: {e}",
+            path.display()
+        )
+    })
+}
+
+fn build_hosts_entries(ip: &str, offline_mode: bool) -> String {
+    let mut lines = vec![
+        HOSTS_START.to_string(),
+        format!("{ip} global-lobby.nikke-kr.com"),
+    ];
+    if offline_mode {
+        lines.push(format!("{ip} cloud.nikke-kr.com"));
+    }
+    lines.extend([
+        format!("{ip} jp-lobby.nikke-kr.com"),
+        format!("{ip} us-lobby.nikke-kr.com"),
+        format!("{ip} kr-lobby.nikke-kr.com"),
+        format!("{ip} sea-lobby.nikke-kr.com"),
+        format!("{ip} hmt-lobby.nikke-kr.com"),
+        format!("{ip} aws-na-dr.intlgame.com"),
+        format!("{ip} sg-vas.intlgame.com"),
+        format!("{ip} aws-na.intlgame.com"),
+        format!("{ip} na-community.playerinfinite.com"),
+        format!("{ip} common-web.intlgame.com"),
+        format!("{ip} li-sg.intlgame.com"),
+        "255.255.221.21 na.fleetlogd.com".to_string(),
+        format!("{ip} www.jupiterlauncher.com"),
+        format!("{ip} data-aws-na.intlgame.com"),
+        "255.255.221.21 sentry.io".to_string(),
+        HOSTS_END.to_string(),
+    ]);
+    lines.join("\r\n")
+}
+
+
+/// Process IDs of every running Phantom.Server.exe, including ones GM Tools did not start
+/// (left running by an earlier GM Tools session, an update, or started by hand).
+#[cfg(windows)]
+pub fn server_pids() -> Vec<u32> {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+    let mut pids = Vec::new();
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return pids;
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut ok = Process32FirstW(snap, &mut entry) != 0;
+        while ok {
+            let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+            let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+            if name.eq_ignore_ascii_case("Phantom.Server.exe") {
+                pids.push(entry.th32ProcessID);
+            }
+            ok = Process32NextW(snap, &mut entry) != 0;
+        }
+        CloseHandle(snap);
+    }
+    pids
+}
+
+#[cfg(not(windows))]
+pub fn server_pids() -> Vec<u32> {
+    Vec::new()
+}
+
+#[cfg(windows)]
+fn kill_pid(pid: u32) {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+    unsafe {
+        let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+        if !h.is_null() {
+            TerminateProcess(h, 1);
+            CloseHandle(h);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn kill_pid(_pid: u32) {}
+
+pub fn check_status(state: &ServerProcessState) -> ActivatorStatus {
+    let settings = load_settings();
+    let hosts_text = fs::read_to_string(hosts_file_path()).unwrap_or_default();
+    let using_local = hosts_text.contains("global-lobby.nikke-kr.com");
+    let offline = hosts_text.contains("cloud.nikke-kr.com");
+
+    let mut running = false;
+    if let Ok(mut guard) = state.child.lock() {
+        if let Some(child) = guard.as_mut() {
+            match child.try_wait() {
+                Ok(None) => running = true,
+                _ => *guard = None,
+            }
+        }
+    }
+
+    if !running {
+        running = !server_pids().is_empty();
+    }
+
+    match resolve_nikke_paths(&settings.game_root) {
+        Ok(paths) => {
+            let integrity = if !using_local {
+                "Official server".to_string()
+            } else {
+                let game_ok = fs::read_to_string(&paths.game_cert)
+                    .map(|c| c.contains(CA_MARKER))
+                    .unwrap_or(false);
+                let launcher_ok = paths
+                    .launcher_cert
+                    .as_ref()
+                    .map(|p| crate::cert_bundle::launcher_bundle_state(p))
+                    .map(|state| state == crate::cert_bundle::LauncherBundleState::Pristine)
+                    .unwrap_or(true);
+                if !launcher_ok {
+                    "Launcher cert must stay pristine".to_string()
+                } else if !game_ok {
+                    "SSL Cert Patch missing (Game)".to_string()
+                } else if !paths.sodium_path.exists() {
+                    "sodium.dll missing".to_string()
+                } else {
+                    "OK".to_string()
+                }
+            };
+
+            ActivatorStatus {
+                mode: if using_local { "local" } else { "official" }.to_string(),
+                offline_mode: offline,
+                game_path_valid: true,
+                game_path_error: None,
+                launcher_exists: paths.launcher_exe.is_some(),
+                integrity,
+                server_running: running,
+                settings,
+            }
+        }
+        Err(err) => ActivatorStatus {
+            mode: if using_local { "local" } else { "official" }.to_string(),
+            offline_mode: offline,
+            game_path_valid: false,
+            game_path_error: Some(err),
+            launcher_exists: false,
+            integrity: "Game path not configured".to_string(),
+            server_running: running,
+            settings,
+        },
+    }
+}
+
+pub fn apply_switch(
+    use_official: bool,
+    game_root: String,
+    server_ip: String,
+    offline_mode: bool,
+) -> Result<String, String> {
+    let mut settings = load_settings();
+    settings.game_root = game_root.trim().to_string();
+    settings.server_ip = server_ip.trim().to_string();
+    settings.offline_mode = offline_mode;
+    save_settings(&settings)?;
+
+    let paths = resolve_nikke_paths(&settings.game_root)?;
+    let hosts_path = hosts_file_path();
+
+    if use_official {
+        revert_hosts(&hosts_path)?;
+        if paths.sodium_backup.exists() {
+            fs::copy(&paths.sodium_backup, &paths.sodium_path)
+                .map_err(|e| format!("No se pudo restaurar sodium.dll: {e}"))?;
+        }
+        if let Some(lc) = &paths.launcher_cert {
+            ensure_launcher_cert(lc, None)?;
+        }
+        strip_ca_from_bundle(&paths.game_cert)?;
+        Ok("Modo Oficial restaurado correctamente.".to_string())
+    } else {
+        if settings.server_ip.is_empty() {
+            return Err("Debes ingresar una IP de servidor válida.".to_string());
+        }
+        revert_hosts(&hosts_path)?;
+        let current = fs::read_to_string(&hosts_path).unwrap_or_default();
+        let entries = build_hosts_entries(&settings.server_ip, offline_mode);
+        let new_hosts = format!("{}\r\n{}\r\n", current.trim_end(), entries);
+        fs::write(&hosts_path, new_hosts).map_err(|e| {
+            format!(
+                "No se pudo modificar hosts. Ejecuta Phantom GM Tools como Administrador: {e}"
+            )
+        })?;
+
+        crate::certs::install_ca_in_windows()?;
+
+        if !paths.sodium_path.exists() {
+            return Err(format!(
+                "No se encontró sodium.dll en {}",
+                paths.game_plugins_dir.display()
+            ));
+        }
+        let orig_bytes = fs::read(&paths.sodium_path).map_err(|e| e.to_string())?;
+        if orig_bytes.len() <= 307_200 {
+            fs::write(&paths.sodium_backup, &orig_bytes)
+                .map_err(|e| format!("No se pudo crear respaldo de sodium.dll: {e}"))?;
+        }
+        fs::write(&paths.sodium_path, SODIUM_DLL)
+            .map_err(|e| format!("No se pudo parchear sodium.dll (cierra el juego primero): {e}"))?;
+
+        // The 4th Anniversary launcher compares intl_cacert.pem as a whole file and shows
+        // "Error de verificación de archivos (0 2)" for any change — appending the CA included
+        // (verified live on 2026-12-10). Its intl_service links mbedTLS, so it only trusts that
+        // bundle and ignores the Windows Root store, which is why login then fails with
+        // "Error de red 4/60". The official launcher therefore cannot talk to Phantom; Phantom
+        // hits the same wall and ships its own launcher instead. Keep the file vendor-pristine and
+        // heal any leftovers from older builds.
+        if let Some(lc) = &paths.launcher_cert {
+            ensure_launcher_cert(lc, None)?;
+        }
+        append_ca_to_bundle(&paths.game_cert, &crate::certs::ca_pem_text()?)?;
+
+        Ok(format!(
+            "Servidor Phantom activado ({}) y parches aplicados.",
+            settings.server_ip
+        ))
+    }
+}
+
+pub fn start_local_server(exe_path: &str, state: &ServerProcessState) -> Result<(), String> {
+    let exe = Path::new(exe_path.trim());
+    if !exe.is_file() {
+        return Err(format!("No existe el ejecutable: {}", exe.display()));
+    }
+
+    let mut guard = state.child.lock().map_err(|_| "Lock error".to_string())?;
+    if let Some(existing) = guard.as_mut() {
+        if existing.try_wait().ok().flatten().is_none() {
+            return Err("Phantom.Server ya está en ejecución.".to_string());
+        }
+    }
+    if !server_pids().is_empty() {
+        return Err("Phantom.Server ya está en ejecución (en segundo plano). Pulsa Detener para pararlo.".to_string());
+    }
+
+    if let Ok(mut logs) = state.logs.lock() {
+        logs.clear();
+        logs.push(format!("[Phantom GM] Iniciando {}...", exe.display()));
+    }
+
+    // The server's HTTPS certificate is issued by this PC's own CA.
+    crate::certs::deploy_site_cert(exe.parent().unwrap_or_else(|| Path::new(".")))?;
+
+    let mut cmd = Command::new(exe);
+    cmd.arg("--headless")
+        .current_dir(exe.parent().unwrap_or_else(|| Path::new(".")))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("No se pudo iniciar Phantom.Server: {e}"))?;
+
+    if let Some(stdout) = child.stdout.take() {
+        let logs = Arc::clone(&state.logs);
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if let Ok(mut l) = logs.lock() {
+                    l.push(line);
+                    if l.len() > 300 {
+                        let excess = l.len() - 300;
+                        l.drain(0..excess);
+                    }
+                }
+            }
+        });
+    }
+    if let Some(stderr) = child.stderr.take() {
+        let logs = Arc::clone(&state.logs);
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                if let Ok(mut l) = logs.lock() {
+                    l.push(format!("[ERR] {line}"));
+                    if l.len() > 300 {
+                        let excess = l.len() - 300;
+                        l.drain(0..excess);
+                    }
+                }
+            }
+        });
+    }
+
+    *guard = Some(child);
+    Ok(())
+}
+
+pub fn stop_local_server(state: &ServerProcessState) -> Result<(), String> {
+    let mut guard = state.child.lock().map_err(|_| "Lock error".to_string())?;
+    let mut stopped = false;
+    if let Some(mut child) = guard.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+        stopped = true;
+    }
+    // Also stop a server GM Tools did not start itself (e.g. left running in the background).
+    for pid in server_pids() {
+        kill_pid(pid);
+        stopped = true;
+    }
+    if stopped {
+        if let Ok(mut logs) = state.logs.lock() {
+            logs.push("[Phantom GM] Servidor detenido.".to_string());
+        }
+    }
+    Ok(())
+}

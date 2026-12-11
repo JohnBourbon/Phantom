@@ -1,0 +1,7 @@
+namespace Phantom.Server.Commands.Core;
+
+public interface IExecutionContext
+{
+    User? SelectedUser { get; set; }
+    void Save();
+}

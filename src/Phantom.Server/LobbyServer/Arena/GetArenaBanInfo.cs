@@ -1,0 +1,20 @@
+using Google.Protobuf.WellKnownTypes;
+
+namespace Phantom.Server.LobbyServer.Arena;
+
+[GameRequest("/arena/getbaninfo")]
+public class GetArenaBanInfo : LobbyMessage
+{
+    protected override async Task HandleAsync()
+    {
+        ReqGetArenaBanInfo req = await ReadData<ReqGetArenaBanInfo>();
+
+        ResGetArenaBanInfo response = new()
+        {
+            RookieArenaBanInfo = new NetArenaBanInfo() { Description = "Not Implemented", StartAt = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow), EndAt = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow.AddYears(10)) },
+            SpecialArenaBanInfo = new NetArenaBanInfo() { Description = "Not Implemented", StartAt = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow), EndAt = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow.AddYears(10)) }
+        };
+
+        await WriteDataAsync(response);
+    }
+}

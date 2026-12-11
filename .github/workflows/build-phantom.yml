@@ -1,0 +1,152 @@
+name: Build and publish Phantom
+
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Restore .NET packages
+        run: dotnet restore Phantom.sln
+
+      - name: Publish Phantom Server (win-x64)
+        run: dotnet publish src/Phantom.Server/Phantom.Server.csproj -c Release -r win-x64 --self-contained true -o "${{ github.workspace }}/out"
+
+      - name: Build Phantom GM Tools (Tauri win-x64)
+        working-directory: tools/phantom-gm-tools
+        run: |
+          npm install
+          npm run tauri:build
+
+      - name: Copy Phantom GM Tools executable to output
+        shell: pwsh
+        run: Copy-Item -Path "${{ github.workspace }}/tools/phantom-gm-tools/src-tauri/target/release/phantom-gm-tools.exe" -Destination "${{ github.workspace }}/out/Phantom-GM-Tools.exe" -Force
+
+      - name: Include license in output
+        shell: pwsh
+        run: Copy-Item -Path "${{ github.workspace }}/LICENSE" -Destination "${{ github.workspace }}/out/LICENSE" -Force
+
+      - name: Upload build artifacts (win-x64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Phantom_win_x64
+          path: ${{ github.workspace }}/out/
+
+  build-linux-x64:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore packages
+        run: dotnet restore src/Phantom.Server/Phantom.Server.csproj
+
+      - name: Publish Phantom Server (linux-x64)
+        run: dotnet publish src/Phantom.Server/Phantom.Server.csproj -c Release -r linux-x64 --self-contained true -o "${{ github.workspace }}/out"
+
+      - name: Include license in output
+        run: cp "${{ github.workspace }}/LICENSE" "${{ github.workspace }}/out/LICENSE"
+
+      - name: Upload build artifacts (linux-x64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Phantom_linux_x64
+          path: ${{ github.workspace }}/out/
+
+  build-linux-arm64:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore packages
+        run: dotnet restore src/Phantom.Server/Phantom.Server.csproj
+
+      - name: Publish Phantom Server (linux-arm64)
+        run: dotnet publish src/Phantom.Server/Phantom.Server.csproj -c Release -r linux-arm64 --self-contained true -o "${{ github.workspace }}/out"
+
+      - name: Include license in output
+        run: cp "${{ github.workspace }}/LICENSE" "${{ github.workspace }}/out/LICENSE"
+
+      - name: Upload build artifacts (linux-arm64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Phantom_linux_arm64
+          path: ${{ github.workspace }}/out/
+
+  publish-release:
+    # Every push to main becomes a GitHub Release with ready-to-use downloads.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build-windows-x64, build-linux-x64, build-linux-arm64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Package downloads
+        run: |
+          mkdir release
+          cp artifacts/Phantom_win_x64/Phantom-GM-Tools.exe release/Phantom-GM-Tools.exe
+          (cd artifacts/Phantom_win_x64 && zip -qr ../../release/Phantom-Server-win-x64.zip . -x Phantom-GM-Tools.exe)
+          (cd artifacts/Phantom_linux_x64 && zip -qr ../../release/Phantom-Server-linux-x64.zip .)
+          (cd artifacts/Phantom_linux_arm64 && zip -qr ../../release/Phantom-Server-linux-arm64.zip .)
+          ls -la release
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=$(date -u +%Y.%m.%d)" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Phantom ${{ env.BUILD_DATE }} (${{ env.SHORT_SHA }})
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          generate_release_notes: true
+          body: |
+            **Phantom GM Tools:** download `Phantom-GM-Tools.exe` and run it as administrator. It installs and updates the server by itself.
+
+            The `Phantom-Server-*.zip` files are the server alone, for running it on a VPS or by hand.
+          files: release/*

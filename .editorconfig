@@ -1,0 +1,35 @@
+# Ajustes del compilador de C# para Phantom.Server: silencia avisos que el código genera
+# en masa y que no indican errores reales.
+[*.cs]
+
+# CA5397: Do not use deprecated SslProtocols values
+dotnet_diagnostic.CA5397.severity = none
+
+# CS8602: Desreferencia de una referencia posiblemente nula.
+dotnet_diagnostic.CS8602.severity = none
+
+# CS8619: La nulabilidad de los tipos de referencia no coincide con el tipo de destino.
+dotnet_diagnostic.CS8619.severity = none
+
+# CS8604: Un argumento de tipo referencia puede ser null.
+dotnet_diagnostic.CS8604.severity = none
+
+# CS8981: El nombre del tipo solo tiene letras ASCII minúsculas (podría reservarse en el lenguaje).
+dotnet_diagnostic.CS8981.severity = none
+
+# IDE0120: Simplificar expresión LINQ.
+dotnet_diagnostic.IDE0120.severity = none
+
+# CS8603: Posible devolución de una referencia nula.
+dotnet_diagnostic.CS8603.severity = none
+
+# SYSLIB0039: Tipo o miembro obsoleto.
+dotnet_diagnostic.SYSLIB0039.severity = none
+
+# CS0219: Variable asignada cuyo valor nunca se usa.
+dotnet_diagnostic.CS0219.severity = none
+
+# CS8618: Propiedad no anulable sin inicializar.
+dotnet_diagnostic.CS8618.severity = none
+
+csharp_style_namespace_declarations = file_scoped:warning

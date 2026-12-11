@@ -1,0 +1,358 @@
+import { createSignal } from 'solid-js';
+
+export type Language = 'es' | 'en' | 'ja' | 'zh';
+
+export const languages: { value: Language; label: string }[] = [
+  { value: 'es', label: 'ES' },
+  { value: 'en', label: 'EN' },
+  { value: 'ja', label: '日本語' },
+  { value: 'zh', label: '中文' },
+];
+
+const STORAGE_KEY = 'phantom-gm.lang';
+
+function initialLang(): Language {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY) as Language | null;
+    if (saved && languages.some((l) => l.value === saved)) return saved;
+  } catch {}
+  return 'es';
+}
+
+const [lang, setLangSignal] = createSignal<Language>(initialLang());
+export { lang };
+
+export function setLang(value: Language) {
+  setLangSignal(value);
+  try {
+    localStorage.setItem(STORAGE_KEY, value);
+  } catch {}
+  if (typeof document !== 'undefined') document.documentElement.lang = value;
+}
+
+/**
+ * Every Spanish UI text (the source language) with its [English, Japanese, Chinese] translation.
+ * `{name}` marks a value filled in at runtime; the same keys translate backend messages too.
+ */
+const T: Record<string, [string, string, string]> = {
+  // Navigation / shell
+  'Activador y Servidor': ['Activator & Server', 'アクティベーターとサーバー', '激活器与服务器'],
+  'Resumen y Config': ['Overview & Config', '概要と設定', '概览与设置'],
+  'Cuentas y Monedas': ['Accounts & Currency', 'アカウントと通貨', '账号与货币'],
+  'Personajes y Gear': ['Characters & Gear', 'キャラクターと装備', '角色与装备'],
+  'Operaciones y Correo': ['Operations & Mail', '操作とメール', '操作与邮件'],
+  'Eventos y Solo Raid': ['Events & Solo Raid', 'イベントとソロレイド', '活动与单人突袭'],
+  'BlaBla Messenger': ['BlaBla Messenger', 'BlaBlaメッセンジャー', 'BlaBla 信使'],
+  'Conectado': ['Connected', '接続済み', '已连接'],
+  'Sin conexión': ['Disconnected', '未接続', '未连接'],
+  'Control del servidor, activador PC y panel GM (154.8.6)': ['Server control, PC activator & GM panel (154.8.6)', 'サーバー管理・PCアクティベーター・GMパネル (154.8.6)', '服务器控制、PC 激活器与 GM 面板 (154.8.6)'],
+  'GM CONTROL': ['GM CONTROL', 'GM コントロール', 'GM 控制台'],
+  'WORKSPACE': ['WORKSPACE', 'ワークスペース', '工作区'],
+  'SERVIDOR': ['SERVER', 'サーバー', '服务器'],
+  'Actividad': ['Activity', 'アクティビティ', '动态'],
+  'Esperando conexión con Phantom.Server...': ['Waiting for Phantom.Server...', 'Phantom.Server への接続を待機中...', '正在等待连接 Phantom.Server...'],
+  'Phantom Build': ['Phantom Build', 'Phantom ビルド', 'Phantom 版本'],
+  'Phantom Server /': ['Phantom Server /', 'Phantom サーバー /', 'Phantom 服务器 /'],
+  'ADMIN': ['ADMIN', '管理者', '管理员'],
+  'PERFIL': ['PROFILE', 'プロフィール', '资料'],
+  'CFG': ['CFG', '設定', '配置'],
+
+  // Admin login
+  'ACCESO ADMIN': ['ADMIN ACCESS', '管理者アクセス', '管理员登录'],
+  'Conectar a Phantom.Server': ['Connect to Phantom.Server', 'Phantom.Server に接続', '连接到 Phantom.Server'],
+  'Inicia sesión con tu cuenta administradora de Phantom.Server. El token se guarda de forma segura en Windows Credential Manager.': ['Sign in with your Phantom.Server admin account. The token is stored securely in Windows Credential Manager.', 'Phantom.Server の管理者アカウントでログインしてください。トークンは Windows 資格情報マネージャーに安全に保存されます。', '使用 Phantom.Server 管理员账号登录。令牌会安全地保存在 Windows 凭据管理器中。'],
+  'URL del Servidor (HTTPS)': ['Server URL (HTTPS)', 'サーバー URL (HTTPS)', '服务器地址 (HTTPS)'],
+  'Correo Admin': ['Admin Email', '管理者メール', '管理员邮箱'],
+  'Contraseña': ['Password', 'パスワード', '密码'],
+  'Iniciar sesión': ['Sign in', 'ログイン', '登录'],
+  'Cerrar sesión': ['Sign out', 'ログアウト', '退出登录'],
+  'Registrar cuenta': ['Register account', 'アカウント登録', '注册账号'],
+  'Actualizar': ['Refresh', '更新', '刷新'],
+  'Guardar': ['Save', '保存', '保存'],
+  'Usuario seleccionado': ['Selected user', '選択中のユーザー', '已选用户'],
+  'Selecciona una cuenta en "Cuentas y Monedas"': ['Select an account in "Accounts & Currency"', '「アカウントと通貨」でアカウントを選択してください', '请在“账号与货币”中选择一个账号'],
+
+  // Overview
+  'Estado del Servidor': ['Server Status', 'サーバー状態', '服务器状态'],
+  'Resumen en tiempo real de Phantom.Server y nivel de logs': ['Live overview of Phantom.Server and log level', 'Phantom.Server のリアルタイム概要とログレベル', 'Phantom.Server 实时概览与日志级别'],
+  'Uptime': ['Uptime', '稼働時間', '运行时间'],
+  'Versión': ['Version', 'バージョン', '版本'],
+  'Cuentas': ['Accounts', 'アカウント', '账号'],
+  'Eventos Activos': ['Active Events', '開催中のイベント', '进行中的活动'],
+  '{n} Nikkes cargadas': ['{n} Nikkes loaded', '{n} 体のニケを読み込み済み', '已加载 {n} 名妮姬'],
+  'Configuración del Servidor': ['Server Configuration', 'サーバー設定', '服务器配置'],
+  'Ajusta la verbosidad de logs sin reiniciar': ['Adjust log verbosity without restarting', '再起動せずにログの詳細度を調整', '无需重启即可调整日志详细程度'],
+  'Nivel de Logs': ['Log Level', 'ログレベル', '日志级别'],
+  'Guardar Cambios': ['Save Changes', '変更を保存', '保存更改'],
+
+  // Accounts
+  'Gestiona jugadores, contraseñas, permisos y saldo de divisas': ['Manage players, passwords, permissions and currency balances', 'プレイヤー・パスワード・権限・通貨残高を管理', '管理玩家、密码、权限与货币余额'],
+  'Buscar por email, apodo o UID...': ['Search by email, nickname or UID...', 'メール・ニックネーム・UID で検索...', '按邮箱、昵称或 UID 搜索...'],
+  'Actualizar lista': ['Refresh list', 'リストを更新', '刷新列表'],
+  'Apodo en el juego': ['In-game nickname', 'ゲーム内ニックネーム', '游戏内昵称'],
+  'Email': ['Email', 'メール', '邮箱'],
+  'Administrador': ['Administrator', '管理者', '管理员'],
+  'Baneado': ['Banned', 'BAN 済み', '已封禁'],
+  'Sick Pulls (SSR)': ['Sick Pulls (SSR)', '神引き (SSR)', '欧皇抽卡 (SSR)'],
+  'Guardar Perfil': ['Save Profile', 'プロフィールを保存', '保存资料'],
+  'Nueva contraseña...': ['New password...', '新しいパスワード...', '新密码...'],
+  'Cambiar Clave': ['Change Password', 'パスワード変更', '修改密码'],
+  'Eliminar': ['Delete', '削除', '删除'],
+  'Monedas (Currency)': ['Currency', '通貨', '货币'],
+  'Añadir': ['Add', '追加', '添加'],
+  'UID:': ['UID:', 'UID:', 'UID:'],
+  '¿Eliminar permanentemente al usuario #{id}?': ['Permanently delete user #{id}?', 'ユーザー #{id} を完全に削除しますか？', '确定永久删除用户 #{id} 吗？'],
+
+  // Characters
+  'Personajes y Overload Gear': ['Characters & Overload Gear', 'キャラクターとオーバーロード装備', '角色与超载装备'],
+  'Filtrar por nombre, fabricante o TID...': ['Filter by name, manufacturer or TID...', '名前・企業・TID で絞り込み...', '按名称、企业或 TID 筛选...'],
+  'Recargar Roster': ['Reload Roster', 'ロスターを再読み込み', '重新加载角色列表'],
+  'Selecciona una Nikke para editar Skills y Overload Gear.': ['Select a Nikke to edit Skills and Overload Gear.', 'スキルとオーバーロード装備を編集するニケを選択してください。', '选择一名妮姬以编辑技能与超载装备。'],
+  'Lv': ['Lv', 'Lv', '等级'],
+  'Skill 1 (1-10)': ['Skill 1 (1-10)', 'スキル1 (1-10)', '技能 1 (1-10)'],
+  'Skill 2 (1-10)': ['Skill 2 (1-10)', 'スキル2 (1-10)', '技能 2 (1-10)'],
+  'Burst (1-10)': ['Burst (1-10)', 'バースト (1-10)', '爆裂 (1-10)'],
+
+  // Operations
+  'Operaciones, Correo y Buscador': ['Operations, Mail & Search', '操作・メール・検索', '操作、邮件与搜索'],
+  'Comandos rápidos del servidor, envío de correo in-game y catálogo de IDs': ['Quick server commands, in-game mail and ID catalog', 'サーバーのクイックコマンド、ゲーム内メール送信、ID カタログ', '服务器快捷命令、游戏内邮件与 ID 目录'],
+  'Acciones Rápidas': ['Quick Actions', 'クイック操作', '快捷操作'],
+  'Parámetro para comandos con argumento': ['Parameter for commands with an argument', '引数付きコマンド用のパラメーター', '带参数命令的参数'],
+  'Ej: 10, 200, 1001 500...': ['E.g. 10, 200, 1001 500...', '例: 10, 200, 1001 500...', '例如：10、200、1001 500...'],
+  'Añadir todos los personajes': ['Add all characters', '全キャラクターを追加', '添加全部角色'],
+  'Añadir todos los trajes': ['Add all costumes', '全コスチュームを追加', '添加全部服装'],
+  'Añadir todo el equipamiento': ['Add all equipment', '全装備を追加', '添加全部装备'],
+  'Añadir todos los materiales': ['Add all materials', '全素材を追加', '添加全部材料'],
+  'Añadir todas las colecciones': ['Add all collections', '全コレクションを追加', '添加全部收藏'],
+  'Desbloquear Counsel Logs': ['Unlock Counsel Logs', 'カウンセルログを解放', '解锁咨询记录'],
+  'Desbloquear mensajes Subquest': ['Unlock Subquest messages', 'サブクエストのメッセージを解放', '解锁支线任务消息'],
+  'Completar toda la historia': ['Complete the whole story', 'ストーリーをすべてクリア', '完成全部主线'],
+  'Completar eventos': ['Complete events', 'イベントをクリア', '完成活动'],
+  'Completar tutoriales': ['Complete tutorials', 'チュートリアルを完了', '完成教程'],
+  'Recargar DB (reload-db)': ['Reload DB (reload-db)', 'DB を再読み込み (reload-db)', '重新加载数据库 (reload-db)'],
+  'Añadir Personaje (TID)': ['Add Character (TID)', 'キャラクター追加 (TID)', '添加角色 (TID)'],
+  'Añadir Ítem (ID cantidad)': ['Add Item (ID amount)', 'アイテム追加 (ID 数量)', '添加物品 (ID 数量)'],
+  'Nivel de Personajes': ['Character Level', 'キャラクターレベル', '角色等级'],
+  'Nivel de Skills (1-10)': ['Skill Level (1-10)', 'スキルレベル (1-10)', '技能等级 (1-10)'],
+  'Nivel de Bond': ['Bond Level', '好感度レベル', '好感等级'],
+  'Nivel de Core (1-11)': ['Core Level (1-11)', 'コアレベル (1-11)', '核心等级 (1-11)'],
+  'Ej: {v}': ['E.g. {v}', '例: {v}', '例如：{v}'],
+  'Enviar Correo In-Game': ['Send In-Game Mail', 'ゲーム内メールを送信', '发送游戏内邮件'],
+  'Soporta adjuntos opcionales al usuario seleccionado': ['Supports optional attachments to the selected user', '選択中のユーザーに任意の添付を送れます', '可向所选用户附带可选附件'],
+  'Sender ID': ['Sender ID', '送信者 ID', '发件人 ID'],
+  'Días de validez': ['Days valid', '有効日数', '有效天数'],
+  'Título': ['Title', 'タイトル', '标题'],
+  'Contenido': ['Content', '本文', '内容'],
+  'Adjuntos (opcional)': ['Attachments (optional)', '添付 (任意)', '附件（可选）'],
+  'Enviar Correo': ['Send Mail', 'メールを送信', '发送邮件'],
+  'Buscador de IDs (GameData)': ['ID Finder (GameData)', 'ID 検索 (GameData)', 'ID 查询 (GameData)'],
+  'Haz clic en un resultado para copiar su ID al campo de parámetro': ['Click a result to copy its ID into the parameter field', '結果をクリックすると ID をパラメーター欄にコピーします', '点击结果即可将其 ID 复制到参数栏'],
+  'Nombre o ID...': ['Name or ID...', '名前または ID...', '名称或 ID...'],
+  'Buscar': ['Search', '検索', '搜索'],
+  'Personajes (4)': ['Characters (4)', 'キャラクター (4)', '角色 (4)'],
+  'Ítems / Equipos (5)': ['Items / Equipment (5)', 'アイテム / 装備 (5)', '物品 / 装备 (5)'],
+  'Frames (6)': ['Frames (6)', 'フレーム (6)', '头像框 (6)'],
+  'BGM / Jukebox (8)': ['BGM / Jukebox (8)', 'BGM / ジュークボックス (8)', 'BGM / 点唱机 (8)'],
+  'Live Wallpapers (10)': ['Live Wallpapers (10)', 'ライブ壁紙 (10)', '动态壁纸 (10)'],
+  'Trajes / Costumes (12)': ['Costumes (12)', 'コスチューム (12)', '服装 (12)'],
+
+  // Events
+  'Eventos y Solo Raid Museum': ['Events & Solo Raid Museum', 'イベントとソロレイドミュージアム', '活动与单人突袭博物馆'],
+  'Activa banners de eventos y gestiona registros de Solo Raid': ['Activate event banners and manage Solo Raid records', 'イベントバナーの有効化とソロレイド記録の管理', '启用活动横幅并管理单人突袭记录'],
+  'Filtrar evento por nombre o ID...': ['Filter event by name or ID...', 'イベントを名前または ID で絞り込み...', '按名称或 ID 筛选活动...'],
+  'Activar Último': ['Activate latest', '最新を有効化', '启用最新'],
+  'Guardar Eventos': ['Save Events', 'イベントを保存', '保存活动'],
+  'Solo Raid Museum': ['Solo Raid Museum', 'ソロレイドミュージアム', '单人突袭博物馆'],
+  'Modo No-Limit': ['No-Limit Mode', '無制限モード', '无限制模式'],
+  'Cargar Registro': ['Load Records', '記録を読み込む', '加载记录'],
+  'Reiniciar': ['Reset', 'リセット', '重置'],
+
+  // Messenger
+  'Cargar Mensajes': ['Load Messages', 'メッセージを読み込む', '加载消息'],
+  'Haz clic en "Cargar Mensajes".': ['Click "Load Messages".', '「メッセージを読み込む」をクリックしてください。', '请点击“加载消息”。'],
+  'Snapshots eliminados': ['Deleted snapshots', '削除済みスナップショット', '已删除的快照'],
+  'Restaurar': ['Restore', '復元', '恢复'],
+
+  // Activator panel
+  'Inicio Rápido: Activar Juego y Servidor': ['Quick Start: Activate Game & Server', 'クイックスタート: ゲームとサーバーを有効化', '快速开始：激活游戏与服务器'],
+  'Paso 1: Activa NIKKE PC · Paso 2: Enciende Phantom.Server (si juegas local) · Paso 3: Inicia sesión y juega': ['Step 1: Activate NIKKE PC · Step 2: Start Phantom.Server (if playing locally) · Step 3: Sign in and play', 'ステップ1: NIKKE PC を有効化 · ステップ2: Phantom.Server を起動 (ローカルの場合) · ステップ3: ログインしてプレイ', '第 1 步：激活 NIKKE PC · 第 2 步：启动 Phantom.Server（本地游玩时）· 第 3 步：登录并开始游戏'],
+  'Actualizar estado': ['Refresh status', '状態を更新', '刷新状态'],
+  'Paso 1 · Activador NIKKE PC': ['Step 1 · NIKKE PC Activator', 'ステップ1 · NIKKE PC アクティベーター', '第 1 步 · NIKKE PC 激活器'],
+  'Conecta el juego al servidor (hosts, SSL y sodium.dll)': ['Connects the game to the server (hosts, SSL and sodium.dll)', 'ゲームをサーバーに接続します (hosts、SSL、sodium.dll)', '将游戏连接到服务器（hosts、SSL 与 sodium.dll）'],
+  'MODO ACTUAL': ['CURRENT MODE', '現在のモード', '当前模式'],
+  'INTEGRIDAD': ['INTEGRITY', '整合性', '完整性'],
+  'OFICIAL': ['OFFICIAL', '公式', '官方'],
+  'Carpeta raíz de NIKKE': ['NIKKE root folder', 'NIKKE のルートフォルダー', 'NIKKE 根目录'],
+  'IP del servidor Phantom (local o VPS)': ['Phantom server IP (local or VPS)', 'Phantom サーバーの IP (ローカルまたは VPS)', 'Phantom 服务器 IP（本地或 VPS）'],
+  'Activar modo offline (redirige cloud.nikke-kr.com)': ['Enable offline mode (redirects cloud.nikke-kr.com)', 'オフラインモードを有効化 (cloud.nikke-kr.com をリダイレクト)', '启用离线模式（重定向 cloud.nikke-kr.com）'],
+  'Activar Phantom': ['Activate Phantom', 'Phantom を有効化', '激活 Phantom'],
+  'Restaurar Oficial': ['Restore Official', '公式に戻す', '恢复官方'],
+  'Paso 2 · Encender Servidor (PC Local)': ['Step 2 · Start Server (Local PC)', 'ステップ2 · サーバー起動 (ローカル PC)', '第 2 步 · 启动服务器（本地 PC）'],
+  'Déjalo apagado si ya tienes Phantom corriendo en un VPS': ['Leave it off if Phantom already runs on a VPS', 'VPS で Phantom を動かしている場合はオフのままにしてください', '如果 Phantom 已在 VPS 上运行，请保持关闭'],
+  'Ejecutable Phantom.Server.exe': ['Phantom.Server.exe executable', 'Phantom.Server.exe 実行ファイル', 'Phantom.Server.exe 可执行文件'],
+  'Elegir': ['Choose', '選択', '选择'],
+  'Iniciar': ['Start', '起動', '启动'],
+  'Detener': ['Stop', '停止', '停止'],
+  'Refrescar logs': ['Refresh logs', 'ログを更新', '刷新日志'],
+  'Paso 3 · Jugar': ['Step 3 · Play', 'ステップ3 · プレイ', '第 3 步 · 开始游戏'],
+  'Launcher integrado: inicia sesión en Phantom y abre NIKKE sin el launcher oficial': ['Built-in launcher: signs in to Phantom and opens NIKKE without the official launcher', '内蔵ランチャー: Phantom にログインし、公式ランチャーなしで NIKKE を起動します', '内置启动器：登录 Phantom 并在不使用官方启动器的情况下打开 NIKKE'],
+  'Correo de la cuenta': ['Account email', 'アカウントのメール', '账号邮箱'],
+  'Guardada (deja vacío para usarla)': ['Saved (leave empty to use it)', '保存済み (空欄のままで使用)', '已保存（留空即可使用）'],
+  'Recordar cuenta en este equipo': ['Remember account on this PC', 'この PC にアカウントを記憶', '在此电脑上记住账号'],
+  'Jugar': ['Play', 'プレイ', '开始游戏'],
+  'Conectando...': ['Connecting...', '接続中...', '连接中...'],
+  'Crear cuenta': ['Create account', 'アカウント作成', '创建账号'],
+  'Olvidar cuenta': ['Forget account', 'アカウントを削除', '忘记账号'],
+  'Selecciona la carpeta raíz de NIKKE': ['Select the NIKKE root folder', 'NIKKE のルートフォルダーを選択', '选择 NIKKE 根目录'],
+  'Selecciona Phantom.Server.exe': ['Select Phantom.Server.exe', 'Phantom.Server.exe を選択', '选择 Phantom.Server.exe'],
+
+  'Saltar Torre (torre piso)': ['Skip Tower (tower floor)', 'タワーをスキップ (タワー 階)', '跳过塔（塔 层数）'],
+  'Completar historia hasta (capítulo stage)': ['Complete story up to (chapter stage)', 'ストーリーを指定まで完了 (章 ステージ)', '完成剧情至（章节 关卡）'],
+  'Ej: 1 100 · 1 Elysion, 2 Missilis, 3 Tetra, 4 Pilgrim, 5 Tribe': ['e.g. 1 100 · 1 Elysion, 2 Missilis, 3 Tetra, 4 Pilgrim, 5 Tribe', '例: 1 100 · 1 エリシオン, 2 ミシリス, 3 テトラ, 4 ピルグリム, 5 トライブ', '例：1 100 · 1 极乐净土, 2 米西利斯, 3 泰特拉, 4 朝圣者, 5 部族'],
+  'Ej: 5 20': ['e.g. 5 20', '例: 5 20', '例：5 20'],
+  'Tipo:ID:Cantidad, … (3 = moneda, 5 = ítem). Ej: 5:1001:500': ['Type:ID:Count, … (3 = currency, 5 = item). e.g. 5:1001:500', '種類:ID:数量, … (3 = 通貨, 5 = アイテム)。例: 5:1001:500', '类型:ID:数量, …（3 = 货币，5 = 道具）。例：5:1001:500'],
+  'Servidor al día': ['Server up to date', 'サーバーは最新です', '服务器已是最新'],
+  'No se pudo detener Phantom.Server para actualizarlo. Ciérralo o abre GM Tools como administrador.': ['Could not stop Phantom.Server to update it. Close it or run GM Tools as administrator.', '更新のために Phantom.Server を停止できませんでした。閉じるか、GM Tools を管理者として実行してください。', '无法停止 Phantom.Server 以进行更新。请关闭它或以管理员身份运行 GM Tools。'],
+  // Server updates
+  'Servidor · Actualizaciones': ['Server · Updates', 'サーバー · アップデート', '服务器 · 更新'],
+  'GM Tools descarga, compila e instala Phantom.Server desde GitHub. No necesitas instalar .NET ni nada más.': ['GM Tools downloads, builds and installs Phantom.Server from GitHub. You do not need to install .NET or anything else.', 'GM Tools が GitHub から Phantom.Server をダウンロード・ビルド・インストールします。.NET などのインストールは不要です。', 'GM Tools 会从 GitHub 下载、编译并安装 Phantom.Server，无需安装 .NET 或其他任何东西。'],
+  'Actualización disponible': ['Update available', 'アップデートあり', '有可用更新'],
+  'Al día': ['Up to date', '最新', '已是最新'],
+  'No instalado': ['Not installed', '未インストール', '未安装'],
+  'INSTALADA': ['INSTALLED', 'インストール済み', '已安装'],
+  'ÚLTIMA EN GITHUB': ['LATEST ON GITHUB', 'GitHub の最新', 'GitHub 最新'],
+  'REPOSITORIO': ['REPOSITORY', 'リポジトリ', '仓库'],
+  'Sin versiones aún': ['No versions yet', 'まだバージョンなし', '暂无版本'],
+  'Novedad': ['New', '更新内容', '更新内容'],
+  'No se encontró gamecommon.json (la clave de datos del juego) en este PC. Sin él el servidor no arranca.': ['gamecommon.json (the game data key) was not found on this PC. The server cannot start without it.', 'この PC で gamecommon.json (ゲームデータの鍵) が見つかりません。これがないとサーバーは起動できません。', '在此电脑上未找到 gamecommon.json（游戏数据密钥）。没有它服务器无法启动。'],
+  'Actualizar automáticamente cuando haya un commit nuevo': ['Update automatically when there is a new commit', '新しいコミットがあれば自動でアップデート', '有新提交时自动更新'],
+  'Actualizando...': ['Updating...', 'アップデート中...', '更新中...'],
+  'Actualizar servidor': ['Update server', 'サーバーをアップデート', '更新服务器'],
+  'Instalar servidor': ['Install server', 'サーバーをインストール', '安装服务器'],
+  'Buscando...': ['Checking...', '確認中...', '检查中...'],
+  'Buscar actualizaciones': ['Check for updates', 'アップデートを確認', '检查更新'],
+  'Importar gamecommon.json': ['Import gamecommon.json', 'gamecommon.json を取り込む', '导入 gamecommon.json'],
+  'Abrir carpeta': ['Open folder', 'フォルダーを開く', '打开文件夹'],
+  'gamecommon.json copiado al servidor.': ['gamecommon.json copied to the server.', 'gamecommon.json をサーバーにコピーしました。', '已将 gamecommon.json 复制到服务器。'],
+  'Servidor actualizado a la versión {v}.': ['Server updated to version {v}.', 'サーバーをバージョン {v} にアップデートしました。', '服务器已更新到版本 {v}。'],
+  'El repositorio todavía no tiene versiones publicadas.': ['The repository has no published versions yet.', 'リポジトリにはまだ公開バージョンがありません。', '仓库尚未发布任何版本。'],
+  'Ya hay una actualización en curso.': ['An update is already running.', 'すでにアップデート中です。', '已有更新正在进行。'],
+  'La compilación del servidor falló (revisa el registro).': ['Building the server failed (check the log).', 'サーバーのビルドに失敗しました (ログを確認してください)。', '服务器编译失败（请查看日志）。'],
+  'No se pudo consultar GitHub: {e}': ['Could not reach GitHub: {e}', 'GitHub に接続できません: {e}', '无法连接 GitHub：{e}'],
+  'GitHub limitó las consultas; se volverá a intentar más tarde.': ['GitHub rate-limited the checks; it will retry later.', 'GitHub の回数制限に達しました。後で再試行します。', 'GitHub 限制了查询次数，稍后会重试。'],
+
+  // Notifications (frontend)
+  'Cuenta olvidada en este equipo.': ['Account forgotten on this PC.', 'この PC からアカウントを削除しました。', '已在此电脑上忘记账号。'],
+  'Phantom.Server iniciado en segundo plano.': ['Phantom.Server started in the background.', 'Phantom.Server をバックグラウンドで起動しました。', 'Phantom.Server 已在后台启动。'],
+  'Phantom.Server detenido.': ['Phantom.Server stopped.', 'Phantom.Server を停止しました。', 'Phantom.Server 已停止。'],
+  'Credenciales inválidas': ['Invalid credentials', '認証情報が無効です', '凭据无效'],
+  'Sesión iniciada en Phantom.Server.': ['Signed in to Phantom.Server.', 'Phantom.Server にログインしました。', '已登录 Phantom.Server。'],
+  'Ingresa correo y contraseña para registrar.': ['Enter email and password to register.', '登録するにはメールとパスワードを入力してください。', '请输入邮箱和密码以注册。'],
+  'Cuenta registrada correctamente.': ['Account registered successfully.', 'アカウントを登録しました。', '账号注册成功。'],
+  'Error al registrar cuenta': ['Could not register the account', 'アカウント登録に失敗しました', '注册账号失败'],
+  'Sesión cerrada.': ['Signed out.', 'ログアウトしました。', '已退出登录。'],
+  'Cuenta #{id} actualizada.': ['Account #{id} updated.', 'アカウント #{id} を更新しました。', '账号 #{id} 已更新。'],
+  'Contraseña actualizada para #{id}.': ['Password updated for #{id}.', '#{id} のパスワードを更新しました。', '#{id} 的密码已更新。'],
+  'Cuenta #{id} eliminada.': ['Account #{id} deleted.', 'アカウント #{id} を削除しました。', '账号 #{id} 已删除。'],
+  'Moneda actualizada.': ['Currency updated.', '通貨を更新しました。', '货币已更新。'],
+  'Personaje {name} actualizado.': ['Character {name} updated.', 'キャラクター {name} を更新しました。', '角色 {name} 已更新。'],
+  'Selecciona un usuario primero.': ['Select a user first.', '先にユーザーを選択してください。', '请先选择一个用户。'],
+  'Comando "{cmd}" ejecutado.': ['Command "{cmd}" executed.', 'コマンド「{cmd}」を実行しました。', '命令“{cmd}”已执行。'],
+  'Error en {cmd}': ['Error in {cmd}', '{cmd} でエラー', '{cmd} 出错'],
+  'Eventos guardados ({n} activos).': ['Events saved ({n} active).', 'イベントを保存しました (有効 {n} 件)。', '活动已保存（{n} 个进行中）。'],
+  'Último evento activado.': ['Latest event activated.', '最新のイベントを有効化しました。', '已启用最新活动。'],
+  'Temporada de Solo Raid Museum reiniciada.': ['Solo Raid Museum season reset.', 'ソロレイドミュージアムのシーズンをリセットしました。', '单人突袭博物馆赛季已重置。'],
+  'Mensaje #{seq} eliminado.': ['Message #{seq} deleted.', 'メッセージ #{seq} を削除しました。', '消息 #{seq} 已删除。'],
+  'Mensaje restaurado.': ['Message restored.', 'メッセージを復元しました。', '消息已恢复。'],
+  'Configuración de log guardada.': ['Log settings saved.', 'ログ設定を保存しました。', '日志设置已保存。'],
+  'ID {id} copiado al parámetro.': ['ID {id} copied to the parameter.', 'ID {id} をパラメーターにコピーしました。', 'ID {id} 已复制到参数。'],
+
+  // Backend (Rust) messages
+  'Configura la IP del servidor Phantom primero.': ['Set the Phantom server IP first.', '先に Phantom サーバーの IP を設定してください。', '请先设置 Phantom 服务器 IP。'],
+  'Correo o contraseña incorrectos.': ['Wrong email or password.', 'メールアドレスまたはパスワードが違います。', '邮箱或密码错误。'],
+  'Cuenta {email} creada en Phantom.': ['Account {email} created on Phantom.', 'Phantom にアカウント {email} を作成しました。', '已在 Phantom 上创建账号 {email}。'],
+  'Debes ingresar una IP de servidor válida.': ['Enter a valid server IP.', '有効なサーバー IP を入力してください。', '请输入有效的服务器 IP。'],
+  'El juego ya se está ejecutando desde Phantom GM Tools.': ['The game is already running from Phantom GM Tools.', 'ゲームはすでに Phantom GM Tools から起動しています。', '游戏已通过 Phantom GM Tools 运行。'],
+  'El lanzador integrado solo funciona en Windows.': ['The built-in launcher only works on Windows.', '内蔵ランチャーは Windows でのみ動作します。', '内置启动器仅支持 Windows。'],
+  'El servidor respondió: {msg} (código {ret})': ['The server replied: {msg} (code {ret})', 'サーバーの応答: {msg} (コード {ret})', '服务器返回：{msg}（代码 {ret}）'],
+  'Escribe correo y contraseña.': ['Enter email and password.', 'メールとパスワードを入力してください。', '请输入邮箱和密码。'],
+  'Escribe la contraseña.': ['Enter the password.', 'パスワードを入力してください。', '请输入密码。'],
+  'Escribe una contraseña para la cuenta nueva.': ['Enter a password for the new account.', '新しいアカウントのパスワードを入力してください。', '请为新账号输入密码。'],
+  'IP del servidor no válida ({ip}): {e}': ['Invalid server IP ({ip}): {e}', 'サーバー IP が無効です ({ip}): {e}', '服务器 IP 无效（{ip}）：{e}'],
+  'Modo Oficial restaurado correctamente.': ['Official mode restored.', '公式モードに戻しました。', '已恢复官方模式。'],
+  'Método HTTP inválido: {method}': ['Invalid HTTP method: {method}', '無効な HTTP メソッド: {method}', '无效的 HTTP 方法：{method}'],
+  'No existe el ejecutable: {path}': ['Executable not found: {path}', '実行ファイルが見つかりません: {path}', '找不到可执行文件：{path}'],
+  'No se encontró sodium.dll en {path}': ['sodium.dll not found in {path}', '{path} に sodium.dll が見つかりません', '在 {path} 中找不到 sodium.dll'],
+  'No se pudo conectar con Phantom ({e}). ¿Está el servidor encendido?': ['Could not connect to Phantom ({e}). Is the server running?', 'Phantom に接続できません ({e})。サーバーは起動していますか？', '无法连接到 Phantom（{e}）。服务器是否已启动？'],
+  'No se pudo conectar con Phantom.Server: {e}': ['Could not connect to Phantom.Server: {e}', 'Phantom.Server に接続できません: {e}', '无法连接到 Phantom.Server：{e}'],
+  'No se pudo conectar con {url}: {e}': ['Could not connect to {url}: {e}', '{url} に接続できません: {e}', '无法连接到 {url}：{e}'],
+  'No se pudo crear la tubería goodpipe (error {code}). Cierra otros launchers de Phantom.': ['Could not create the goodpipe pipe (error {code}). Close other Phantom launchers.', 'goodpipe パイプを作成できません (エラー {code})。他の Phantom ランチャーを閉じてください。', '无法创建 goodpipe 管道（错误 {code}）。请关闭其他 Phantom 启动器。'],
+  'No se pudo escribir hosts ({path}). Ejecuta Phantom GM Tools como Administrador: {e}': ['Could not write hosts ({path}). Run Phantom GM Tools as Administrator: {e}', 'hosts に書き込めません ({path})。Phantom GM Tools を管理者として実行してください: {e}', '无法写入 hosts（{path}）。请以管理员身份运行 Phantom GM Tools：{e}'],
+  'No se pudo guardar la configuración: {e}': ['Could not save the settings: {e}', '設定を保存できません: {e}', '无法保存设置：{e}'],
+  'No se pudo iniciar Phantom.Server: {e}': ['Could not start Phantom.Server: {e}', 'Phantom.Server を起動できません: {e}', '无法启动 Phantom.Server：{e}'],
+  'No se pudo iniciar nikke.exe: {e}': ['Could not start nikke.exe: {e}', 'nikke.exe を起動できません: {e}', '无法启动 nikke.exe：{e}'],
+  'No se pudo modificar hosts. Ejecuta Phantom GM Tools como Administrador: {e}': ['Could not modify hosts. Run Phantom GM Tools as Administrator: {e}', 'hosts を変更できません。Phantom GM Tools を管理者として実行してください: {e}', '无法修改 hosts。请以管理员身份运行 Phantom GM Tools：{e}'],
+  'No se pudo parchear sodium.dll (cierra el juego primero): {e}': ['Could not patch sodium.dll (close the game first): {e}', 'sodium.dll にパッチを当てられません (先にゲームを閉じてください): {e}', '无法修补 sodium.dll（请先关闭游戏）：{e}'],
+  'No se pudo restaurar sodium.dll: {e}': ['Could not restore sodium.dll: {e}', 'sodium.dll を復元できません: {e}', '无法恢复 sodium.dll：{e}'],
+  'Panel admin: {msg}': ['Admin panel: {msg}', '管理パネル: {msg}', '管理面板：{msg}'],
+  'Phantom.Server ya está en ejecución.': ['Phantom.Server is already running.', 'Phantom.Server はすでに起動しています。', 'Phantom.Server 已在运行。'],
+  'Respuesta inesperada del servidor (HTTP {status}): {text}': ['Unexpected server response (HTTP {status}): {text}', 'サーバーから予期しない応答 (HTTP {status}): {text}', '服务器返回异常（HTTP {status}）：{text}'],
+  'Servidor Phantom activado ({ip}) y parches aplicados.': ['Phantom server activated ({ip}) and patches applied.', 'Phantom サーバーを有効化しました ({ip})。パッチ適用済み。', '已激活 Phantom 服务器（{ip}）并应用补丁。'],
+  'Sesión iniciada como {name}. Abriendo NIKKE...': ['Signed in as {name}. Opening NIKKE...', '{name} としてログインしました。NIKKE を起動中...', '已以 {name} 身份登录。正在打开 NIKKE...'],
+  'Token guardado inválido.': ['Saved token is invalid.', '保存されたトークンが無効です。', '已保存的令牌无效。'],
+  'URL de servidor inválida: {e}': ['Invalid server URL: {e}', 'サーバー URL が無効です: {e}', '服务器地址无效：{e}'],
+  'Windows no pudo guardar el token.': ['Windows could not save the token.', 'Windows がトークンを保存できませんでした。', 'Windows 无法保存令牌。'],
+  'Windows no pudo leer el token guardado.': ['Windows could not read the saved token.', 'Windows が保存済みトークンを読み込めませんでした。', 'Windows 无法读取已保存的令牌。'],
+  'Ya existe una cuenta con el correo {email}.': ['An account with the email {email} already exists.', 'メール {email} のアカウントはすでに存在します。', '邮箱 {email} 的账号已存在。'],
+};
+
+const INDEX: Record<Language, number> = { es: -1, en: 0, ja: 1, zh: 2 };
+
+function fill(text: string, vars?: Record<string, string | number>): string {
+  if (!vars) return text;
+  return text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+}
+
+/** Translates a Spanish UI text into the current language. Unknown texts are returned as is. */
+export function tr(es: string, vars?: Record<string, string | number>): string {
+  const i = INDEX[lang()];
+  const row = T[es];
+  return fill(i < 0 || !row ? es : row[i], vars);
+}
+
+// Keys with {placeholders}, compiled to regexes so finished messages can be matched back.
+const PATTERNS = Object.keys(T)
+  .filter((k) => /\{\w+\}/.test(k))
+  .map((k) => {
+    const names: string[] = [];
+    const source = k
+      .split(/(\{\w+\})/)
+      .map((part) => {
+        const m = part.match(/^\{(\w+)\}$/);
+        if (m) {
+          names.push(m[1]);
+          return '([\\s\\S]*?)';
+        }
+        return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      })
+      .join('');
+    return { key: k, names, re: new RegExp(`^${source}$`) };
+  });
+
+/**
+ * Translates an already-built message (frontend notifications or errors coming from the Rust
+ * backend), including ones with values inside, by matching it against the known texts.
+ */
+export function trMsg(msg: string): string {
+  if (lang() === 'es' || !msg) return msg;
+  if (T[msg]) return tr(msg);
+  for (const p of PATTERNS) {
+    const m = msg.match(p.re);
+    if (m) {
+      const vars: Record<string, string> = {};
+      p.names.forEach((n, i) => (vars[n] = trMsg(m[i + 1])));
+      return tr(p.key, vars);
+    }
+  }
+  return msg;
+}

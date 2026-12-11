@@ -1,0 +1,38 @@
+using Phantom.Server.Data;
+using Phantom.Server.Database;
+using Phantom.Server.Utils;
+
+namespace Phantom.Server.LobbyServer.Character;
+
+[GameRequest("/character/attractive/obtainreward")]
+public class ObtainEpReward : LobbyMessage
+{
+    protected override async Task HandleAsync()
+    {
+        ReqObtainAttractiveReward req = await ReadData<ReqObtainAttractiveReward>();
+        ResObtainAttractiveReward response = new();
+        User user = GetUser();
+
+        // look up ID from name code and level
+        KeyValuePair<int, AttractiveLevelRewardRecord> levelUpRecord = GameData.Instance.AttractiveLevelReward.Where(x => x.Value.AttractiveLevel == req.Lv && x.Value.NameCode == req.NameCode).FirstOrDefault();
+
+        foreach (NetUserAttractiveData item in user.BondInfo)
+        {
+            if (item.NameCode == req.NameCode)
+            {
+                if (!item.ObtainedRewardLevels.Contains(levelUpRecord.Value.Id))
+                {
+                    item.ObtainedRewardLevels.Add(levelUpRecord.Value.Id);
+
+                    RewardRecord reward = GameData.Instance.GetRewardTableEntry(levelUpRecord.Value.RewardId) ?? throw new Exception("failed to get reward");
+                    response.Reward = RewardUtils.RegisterRewardsForUser(user, reward);
+
+                    JsonDb.Save();
+                }
+                break;
+            }
+        }
+
+        await WriteDataAsync(response);
+    }
+}
