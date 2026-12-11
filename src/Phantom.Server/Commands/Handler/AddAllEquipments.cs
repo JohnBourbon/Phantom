@@ -1,4 +1,4 @@
-using Phantom.Server.Utils;
+﻿using Phantom.Server.Utils;
 using Phantom.Server.Commands.Core;
 using Phantom.Server.Commands.Binding;
 
@@ -27,7 +27,16 @@ public class AddAllEquipmentsHandler(IExecutionContext context) : BaseHandler<Ad
         if (context.SelectedUser == null)
             return new HandleResult(false, "No user selected");
 
-        var rsp = AdminCommands.AddAllEq(context.SelectedUser, parameters.Amount1, parameters.Amount2, parameters.Amount3);
+        int amount1 = parameters.Amount1, amount2 = parameters.Amount2, amount3 = parameters.Amount3;
+        // The GM Tools button sends no amounts: give one of each collectible, 100 of each
+        // consumable and spare body, and one set of T9 gear, instead of silently adding nothing.
+        if (amount1 <= 0 && amount2 <= 0 && amount3 <= 0)
+        {
+            amount1 = 1;
+            amount2 = 100;
+            amount3 = 1;
+        }
+        var rsp = AdminCommands.AddAllEq(context.SelectedUser, amount1, amount2, amount3);
         return rsp.ok
             ? new HandleResult(true, "All equipment added successfully")
             : new HandleResult(false, rsp.error);

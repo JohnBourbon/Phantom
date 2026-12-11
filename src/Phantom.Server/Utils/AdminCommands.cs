@@ -576,6 +576,20 @@ public class AdminCommands
             }
         }
 
+        // Harmony cubes are unique items: add each one the player is missing, unequipped.
+        foreach (int cubeId in GameData.Instance.ItemHarmonyCubeTable.Keys)
+        {
+            if (user.Items.Any(i => i.ItemType == cubeId)) continue;
+            user.Items.Add(new DbItemData
+            {
+                Isn = user.GenerateUniqueItemId(),
+                ItemType = cubeId,
+                Level = 1,
+                Exp = 0,
+                Count = 1
+            });
+        }
+
         JsonDb.Save();
         return RunCmdResponse.OK;
     }
@@ -586,7 +600,9 @@ public class AdminCommands
         {
             foreach (FavoriteItemRecord tableItem in GameData.Instance.FavoriteItemTable.Values)
             {
-                foreach (int i in Enumerable.Range(0, amount1))
+                // amount1 is how many of each collectible the player should end up with.
+                int owned = user.FavoriteItems.Count(f => f.Tid == tableItem.Id);
+                foreach (int i in Enumerable.Range(0, Math.Max(0, amount1 - owned)))
                 {
                     user.FavoriteItems.Add(new NetUserFavoriteItemData
                     {
