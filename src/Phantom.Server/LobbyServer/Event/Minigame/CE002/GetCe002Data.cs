@@ -1,0 +1,23 @@
+namespace Phantom.Server.LobbyServer.Event.Minigame.CE002;
+
+[GameRequest("/event/minigame/ce002/get")]
+public class GetCe002Data : LobbyMessage
+{
+    protected override async Task HandleAsync()
+    {
+        ReqGetMiniGameCe002Data req = await ReadData<ReqGetMiniGameCe002Data>();
+        User user = GetUser();
+
+        ResGetMiniGameCe002Data response = new()
+        {
+            Data = new()
+            {
+                Ce002Id = req.Ce002Id
+            }
+        };
+
+        // TODO implement properly
+
+        await WriteDataAsync(response);
+    }
+}

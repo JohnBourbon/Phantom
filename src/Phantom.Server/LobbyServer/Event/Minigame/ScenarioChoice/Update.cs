@@ -1,0 +1,16 @@
+namespace Phantom.Server.LobbyServer.Event.Minigame.ScenarioChoice;
+
+[GameRequest("/event/minigame/scenariochoice/update")]
+public class Update : LobbyMessage
+{
+    protected override async Task HandleAsync()
+    {
+        ReqUpdateScenarioChoice req = await ReadData<ReqUpdateScenarioChoice>();
+        User user = GetUser();
+
+        ResUpdateScenarioChoice response = new();
+        response.Data = ScenarioChoiceMain.Update(user, req.ScenarioChoiceManagerTableId, req.ScenarioScene, req.ChosenChoices);
+
+        await WriteDataAsync(response);
+    }
+}
