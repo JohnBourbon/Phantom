@@ -545,7 +545,7 @@ export default function GMApp() {
   async function activateLatestEvent() {
     try {
       await api('POST', '/adminapi/events/activate-latest');
-      notify('Eventos recientes activados.');
+      notify('Último evento activado.');
       await loadEventsAndMuseum();
     } catch (err) {
       notify(String(err), true);
@@ -1264,7 +1264,7 @@ export default function GMApp() {
                 <p class="section-subtitle">{tr('Activa banners de eventos y gestiona registros de Solo Raid')}</p>
               </div>
               <div class="flex gap-2">
-                <button class="secondary-button" onClick={activateLatestEvent}>{tr('Activar recientes')}</button>
+                <button class="secondary-button" onClick={activateLatestEvent}>{tr('Activar Último')}</button>
                 <button class="primary-button" onClick={saveEvents}>{tr('Guardar Eventos')}</button>
               </div>
             </div>
