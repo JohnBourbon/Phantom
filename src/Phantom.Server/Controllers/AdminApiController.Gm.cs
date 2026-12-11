@@ -448,12 +448,10 @@ public partial class AdminApiController
     public IActionResult ActivateLatestEvent()
     {
         if (!CheckAuth(HttpContext)) return Unauthorized(new { error = "unauthorized" });
-        // Activate the newest events together, as the live game does.
-        var latest = GameData.Instance.LobbyPrivateBannerTable.Values
-            .OrderByDescending(b => b.Id).Take(LobbyServer.Event.EventHelper.RecentEventCount).Select(b => b.Id).ToList();
-        if (latest.Count > 0)
+        var latest = GameData.Instance.LobbyPrivateBannerTable.Values.LastOrDefault();
+        if (latest != null)
         {
-            JsonDb.Instance.ActiveEventBannerIds = latest;
+            JsonDb.Instance.ActiveEventBannerIds = [latest.Id];
             JsonDb.Save();
         }
         return Ok(new { ok = true, activeIds = JsonDb.Instance.ActiveEventBannerIds });

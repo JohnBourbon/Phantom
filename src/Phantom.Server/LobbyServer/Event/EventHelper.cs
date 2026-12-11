@@ -1,4 +1,4 @@
-﻿using Phantom.Server.Data;
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Utils;
 using log4net;
@@ -214,9 +214,6 @@ public class EventHelper
     /// Get active lobby private banner data
     /// </summary>
     /// <returns>List of active lobby private banners</returns>
-    /// <summary>How many of the newest events run when none are chosen in GM Tools.</summary>
-    public const int RecentEventCount = 5;
-
     public static List<LobbyPrivateBannerRecord> GetLobbyPrivateBannerData(User user)
     {
         var lobbyPrivateBannerIds = user.LobbyPrivateBannerIds;
@@ -233,10 +230,10 @@ public class EventHelper
         {
             lobbyPrivateBanners = [.. lobbyPrivateBannerRecords.Where(b => JsonDb.Instance.ActiveEventBannerIds.Contains(b.Id))];
         }
-        // Priority 3: the most recent events, like the live game runs several at once.
+        // Priority 3: fallback to the latest event
         if (lobbyPrivateBanners.Count == 0)
         {
-            lobbyPrivateBanners = [.. lobbyPrivateBannerRecords.OrderByDescending(b => b.Id).Take(RecentEventCount)];
+            lobbyPrivateBanners.Add(lobbyPrivateBannerRecords.Last());
         }
         Logging.WriteLine($"Found {lobbyPrivateBanners.Count} active lobby private banners.", LogType.Debug);
         log.Debug($"Active lobby private banners: {JsonConvert.SerializeObject(lobbyPrivateBanners)}");
