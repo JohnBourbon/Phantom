@@ -1,4 +1,4 @@
-using Phantom.Server.Data;
+﻿using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Interfaces;
 using Phantom.Server.Utils;
@@ -49,6 +49,9 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
         };
 
         response.Jukeboxv2.JukeboxTableIds.AddRange(JukeboxUtils.GetUnlockedSongs(user));
+
+        // Every diorama (SD lobby) is owned.
+        response.OwnedSdLobbyIdList.AddRange(GameData.Instance.SDLobbyRecords.Keys);
 
 
 

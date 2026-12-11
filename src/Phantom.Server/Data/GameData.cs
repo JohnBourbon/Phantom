@@ -1,4 +1,4 @@
-using Phantom.Server.Utils;
+﻿using Phantom.Server.Utils;
 using ICSharpCode.SharpZipLib.Zip;
 using MemoryPack;
 using Newtonsoft.Json;
@@ -174,6 +174,9 @@ public class GameData
 
     [LoadRecord("LiveWallpaperTable.json", "Id")]
     public readonly Dictionary<int, LiveWallpaperRecord> LiveWallpaperTable = [];
+
+    [LoadRecord("SDLobbyTable.json", "Id")]
+    public readonly Dictionary<int, SDLobbyRecord_Raw> SDLobbyRecords = [];
 
     [LoadRecord("AlbumResourceTable.json", "Id")]
     public readonly Dictionary<int, AlbumResourceRecord> albumResourceRecords = [];
