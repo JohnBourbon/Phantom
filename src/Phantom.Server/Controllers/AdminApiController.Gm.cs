@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Paseto;
 using Paseto.Builder;
 using Phantom.Server.Data;
@@ -314,6 +314,7 @@ public partial class AdminApiController
             {
                 csn = c.Csn,
                 tid = c.Tid,
+                resourceId = record?.ResourceId ?? 0,
                 name = LookupRealName(record?.NameLocalkey ?? ""),
                 manufacturer = record?.CorporationSubType == CorporationSubType.OVERSPEC
                     ? record.CorporationSubType.ToString()

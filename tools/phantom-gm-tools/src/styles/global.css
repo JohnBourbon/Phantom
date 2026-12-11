@@ -390,6 +390,13 @@ button {
     box-shadow: inset 2px 0 #e5b94c;
   }
 
+  .avatar.portrait {
+    object-fit: cover;
+    object-position: top;
+    padding: 0;
+    background: #0d1216;
+  }
+
   .avatar {
     display: grid;
     width: 34px;

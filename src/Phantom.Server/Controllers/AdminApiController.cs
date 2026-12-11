@@ -1,4 +1,4 @@
-using Phantom.Server.Data;
+﻿using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.LobbyServer.SoloraidMuseum;
 using Phantom.Server.Models.Admin;
@@ -431,7 +431,7 @@ public partial class AdminApiController(GameContext DbContext, MessengerAdminSer
                         displayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                         kv.Key.ToString().Contains(query))
                     {
-                        results.Add(new { id = kv.Key, name = displayName });
+                        results.Add(new { id = kv.Key, name = displayName, resourceId = kv.Value.ResourceId });
                     }
                 }
                 break;
@@ -490,7 +490,7 @@ public partial class AdminApiController(GameContext DbContext, MessengerAdminSer
             var raw = kv.Value.NameLocalkey ?? "";
             if (string.IsNullOrEmpty(query) || raw.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 display.Contains(query, StringComparison.OrdinalIgnoreCase) || kv.Key.ToString().Contains(query))
-                results.Add(new { id = kv.Key, name = display });
+                results.Add(new { id = kv.Key, name = display, resourceId = kv.Value.ResourceId });
         }
     }
 
