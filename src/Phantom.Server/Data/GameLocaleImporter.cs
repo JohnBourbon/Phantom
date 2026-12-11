@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 
@@ -22,15 +22,24 @@ public static class GameLocaleImporter
 
     private static IEnumerable<string> SourceFiles()
     {
-        string root = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "AppData", "LocalLow", "Unity", "com.shiftup.patch");
-        if (!Directory.Exists(root)) yield break;
-        foreach (string packDir in Directory.EnumerateDirectories(root))
+        // Shared folder of the official launcher (where GM Tools now points the game), then the
+        // folder older Phantom versions used.
+        string[] roots =
+        [
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "NIKKE", "Unity", "com_proximabeta_NIKKE", "com.shiftup.patch"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                "AppData", "LocalLow", "Unity", "com.shiftup.patch"),
+        ];
+        foreach (string root in roots)
         {
-            string raw = Path.Combine(packDir, "raw");
-            if (!Directory.Exists(raw)) continue;
-            foreach (string file in Directory.EnumerateFiles(raw, "*.lsc")) yield return file;
+            if (!Directory.Exists(root)) continue;
+            foreach (string packDir in Directory.EnumerateDirectories(root))
+            {
+                string raw = Path.Combine(packDir, "raw");
+                if (!Directory.Exists(raw)) continue;
+                foreach (string file in Directory.EnumerateFiles(raw, "*.lsc")) yield return file;
+            }
         }
     }
 

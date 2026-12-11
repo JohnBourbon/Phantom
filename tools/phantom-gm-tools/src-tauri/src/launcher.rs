@@ -391,10 +391,50 @@ fn ensure_sail_dir() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Unity resource folder, same default as Phantom (%USERPROFILE%\AppData\LocalLow\Unity).
-fn default_resource_path() -> PathBuf {
+/// Resource folder the official launcher gives the game (<NIKKE>\Unity\com_proximabeta_NIKKE).
+/// Phantom uses the same one, so the official server and Phantom share one copy of the
+/// downloaded resources instead of each needing ~28 GB of its own.
+fn resource_path(game_root: &str) -> PathBuf {
+    Path::new(game_root.trim()).join("Unity").join("com_proximabeta_NIKKE")
+}
+
+/// Folder older Phantom versions used (%USERPROFILE%\AppData\LocalLow\Unity).
+fn legacy_resource_path() -> PathBuf {
     let appdata = std::env::var("APPDATA").unwrap_or_default();
     PathBuf::from(appdata.replace("Roaming", "LocalLow")).join("Unity")
+}
+
+/// Moves resources downloaded into the old Phantom folder into the shared one. Same drive moves
+/// are just renames, so this is quick. Files the shared folder already has are kept.
+fn migrate_resources(dest_root: &Path) {
+    let src = legacy_resource_path().join("com.shiftup.patch");
+    if !src.is_dir() {
+        return;
+    }
+    let dest = dest_root.join("com.shiftup.patch");
+    let _ = std::fs::create_dir_all(&dest);
+    merge_move(&src, &dest);
+    let _ = std::fs::remove_dir(&src);
+}
+
+fn merge_move(src: &Path, dest: &Path) {
+    let Ok(entries) = std::fs::read_dir(src) else { return };
+    for entry in entries.flatten() {
+        let from = entry.path();
+        let to = dest.join(entry.file_name());
+        if !to.exists() {
+            if std::fs::rename(&from, &to).is_ok() {
+                continue;
+            }
+        }
+        if from.is_dir() {
+            let _ = std::fs::create_dir_all(&to);
+            merge_move(&from, &to);
+            let _ = std::fs::remove_dir(&from);
+        } else if to.exists() {
+            let _ = std::fs::remove_file(&from);
+        }
+    }
 }
 
 pub fn game_exe(game_root: &str) -> PathBuf {
@@ -411,8 +451,9 @@ pub fn launch(game_root: &str, auth_json: &str) -> Result<(), String> {
         return Err("El juego ya se está ejecutando desde Phantom GM Tools.".to_string());
     }
     let sail_dir = ensure_sail_dir()?;
-    let resource_path = default_resource_path();
+    let resource_path = resource_path(game_root);
     let _ = std::fs::create_dir_all(&resource_path);
+    migrate_resources(&resource_path);
 
     // Pipe payload: [0] resource path [0] session json [0], then one more 0 (as LauncherUtility).
     let mut payload = vec![0u8];
