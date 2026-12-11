@@ -46,6 +46,7 @@ type CurrencyTypeOption = { value: number; name: string };
 type CharacterRow = {
   csn: number;
   tid: number;
+  resourceId?: number;
   name: string;
   manufacturer: string;
   level: number;
@@ -84,7 +85,20 @@ type CharacterDetail = {
 };
 
 type EventBanner = { id: number; name: string; eventId: number; active: boolean };
-type SearchItem = { id: number; name: string };
+type SearchItem = { id: number; name: string; resourceId?: number };
+
+// Character portraits from the community Nikke-db image set, named after the game's resource id.
+const portraitUrl = (resourceId?: number) =>
+  resourceId ? `https://raw.githubusercontent.com/Nikke-db/Nikke-db.github.io/main/images/sprite/si_c${String(resourceId).padStart(3, '0')}_00_s.png` : '';
+
+function Portrait(props: { resourceId?: number; fallback: string; class?: string }) {
+  const [failed, setFailed] = createSignal(false);
+  return (
+    <Show when={props.resourceId && !failed()} fallback={<span class={`avatar ${props.class ?? ''}`}>{props.fallback}</span>}>
+      <img class={`avatar portrait ${props.class ?? ''}`} src={portraitUrl(props.resourceId)} alt="" loading="lazy" onError={() => setFailed(true)} />
+    </Show>
+  );
+}
 
 function StatCard(props: { icon: any; label: string; value: string; hint: string; tone: 'gold' | 'steel' | 'mint' | 'rust' }) {
   const Icon = props.icon;
@@ -1008,7 +1022,7 @@ export default function GMApp() {
                           class={`account-row ${charDetail()?.csn === c.csn ? 'selected' : ''}`}
                           onClick={() => openCharacterDetail(c.csn)}
                         >
-                          <span class="avatar">{c.rarity.slice(0, 3)}</span>
+                          <Portrait resourceId={c.resourceId} fallback={c.rarity.slice(0, 3)} />
                           <span class="min-w-0 flex-1">
                             <b class="block truncate text-xs text-ice-100">{c.name || `TID ${c.tid}`}</b>
                             <small class="block text-[10px] text-ice-500">{c.manufacturer} · Skills {c.skill1}/{c.skill2}/{c.burstSkill} · OL {c.gearCount}</small>
@@ -1221,8 +1235,15 @@ export default function GMApp() {
                         notify(`ID ${item.id} copiado al parámetro.`);
                       }}
                     >
-                      <b>#{item.id}</b>
-                      <span class="truncate !text-ice-300">{item.name}</span>
+                      <span class="flex items-center gap-2 min-w-0">
+                        <Show when={item.resourceId}>
+                          <Portrait resourceId={item.resourceId} fallback="" />
+                        </Show>
+                        <span class="min-w-0 flex flex-col">
+                          <b>#{item.id}</b>
+                          <span class="truncate !text-ice-300">{item.name}</span>
+                        </span>
+                      </span>
                     </button>
                   )}
                 </For>
