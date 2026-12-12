@@ -167,6 +167,9 @@ public class User
     public List<int> UnlockedArchiveEventQuestIds { get; set; } = [];
 
     public Dictionary<int, NormalShopState> NormalShopStates { get; set; } = []; // key: shop category    
+    public Dictionary<int, CashShopPackagePurchase> CashShopPackagePurchases { get; set; } = [];
+    public Dictionary<int, CashShopSubscription> CashShopSubscriptions { get; set; } = [];
+    public Dictionary<string, CashShopReceipt> CashShopReceipts { get; set; } = [];
     public List<NetPlaySodaEachGameInfo> ArcadePlaySodaInfoList { get; set; } = [];
     public NetArcadeMvgData ArcadeInTheMirrorData { get; set; } = new();
 

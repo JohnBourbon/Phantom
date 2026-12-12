@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http.Extensions;
+
 namespace Phantom.Server.LobbyServer.Shop.InApp;
 
 [GameRequest("/inappshop/jupiter/buyproduct")]
@@ -7,13 +9,14 @@ public class BuyJupiterProduct : LobbyMessage
     {
         ReqBuyJupiterProduct req = await ReadData<ReqBuyJupiterProduct>();
         User user = GetUser();
-        bool success = InAppPurchaseHelper.TrySimulatePurchase(user, req.ProductId, req.ExtraData, out _);
-        string referenceId = success ? $"dev-{Guid.NewGuid():N}" : string.Empty;
+        var request = ctx!.Request;
+        string? referenceId = InAppPurchaseHelper.SimulatePurchase(user, req.ProductId, req.ExtraData);
 
         await WriteDataAsync(new ResBuyJupiterProduct
         {
-            ReferenceId = referenceId,
-            RedirectUrl = string.Empty,
+            ReferenceId = referenceId ?? string.Empty,
+            RedirectUrl = referenceId == null ? string.Empty :
+                UriHelper.BuildAbsolute(request.Scheme, request.Host, request.PathBase, "/cash-shop/complete"),
         });
     }
 }

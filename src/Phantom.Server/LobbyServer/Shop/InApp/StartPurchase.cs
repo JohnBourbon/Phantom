@@ -7,12 +7,12 @@ public class StartPurchase : LobbyMessage
     {
         ReqStartPurchase req = await ReadData<ReqStartPurchase>();
         User user = GetUser();
-        bool success = InAppPurchaseHelper.TrySimulatePurchase(user, req.ProductId, req.ExtraData, out _);
+        string? transactionId = InAppPurchaseHelper.SimulatePurchase(user, req.ProductId, req.ExtraData);
 
         var response = new ResStartPurchase
         {
-            Result = success ? StartPurchaseResult.Ok : StartPurchaseResult.PayChannelNotAvailable,
-            TransactionId = success ? $"dev-{Guid.NewGuid():N}" : string.Empty,
+            Result = transactionId != null ? StartPurchaseResult.Ok : StartPurchaseResult.PayChannelNotAvailable,
+            TransactionId = transactionId ?? string.Empty,
         };
         await WriteDataAsync(response);
     }

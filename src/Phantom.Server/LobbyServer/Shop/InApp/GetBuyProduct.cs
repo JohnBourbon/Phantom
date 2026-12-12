@@ -9,7 +9,7 @@ public class GetBuyProduct : LobbyMessage
         User user = GetUser();
         await WriteDataAsync(new ResGetInAppShopBuyProduct
         {
-            Reward = InAppPurchaseHelper.TakePendingReward(user.ID, req.ProductId),
+            Reward = InAppPurchaseHelper.TakePendingReward(user, req.ProductId, req.Token),
             PurchasePointResult = new NetInAppShopPurchasePointAcquireResult(),
         });
     }

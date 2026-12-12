@@ -154,6 +154,12 @@ public class EventShopBuyCountData
     public List<EventShopProductData> datas { get; set; } = [];
 }
 
+public sealed record CashShopPackagePurchase(DateTime PeriodStart, int Count);
+
+public sealed record CashShopSubscription(DateTime ExpiresAt, DateTime LastRewardDate);
+
+public sealed record CashShopReceipt(string ProductId, int ListTid, byte[] Reward);
+
 public class NormalShopState
 {
     public int RenewCount { get; set; }

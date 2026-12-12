@@ -183,6 +183,17 @@ internal class Program
             app.MapGet("/prdenv/{**all}", AssetDownloadUtil.HandleReq);
             app.MapGet("/PC/{**all}", AssetDownloadUtil.HandleReq);
             app.MapGet("/media/{**all}", AssetDownloadUtil.HandleReq);
+            app.MapGet("/cash-shop/complete", () => Results.Content(
+                """
+                <!doctype html>
+                <html lang="en">
+                <head><meta charset="utf-8"><title>Phantom Cash Shop</title></head>
+                <body>
+                  <h1>Purchase complete</h1>
+                  <p>The Phantom server recorded your simulated purchase. Close this page and return to the Cash Shop.</p>
+                </body>
+                </html>
+                """, "text/html; charset=utf-8"));
             app.MapPost("/rqd/sync", HandleRqd);
 
             // Diagnostic: echo the received request body's length + SHA256 so we can
