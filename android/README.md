@@ -3,13 +3,14 @@
 NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre en otro dispositivo de la red local. El montaje probado es:
 
 - **Servidor:** un Android **sin root** (por ejemplo un Pixel) con Termux y Debian (`proot-distro`). Corre `Phantom.Server` para ARM64 y un DNS pequeño (`phantom_dns.py`).
-- **Teléfono para jugar:** un Android **con root** (Magisk) con NIKKE instalado y el módulo `00_nikke_phantom_route`.
+- **Teléfono para jugar:** un Android **con root** (Magisk) con NIKKE instalado y el módulo `00_nikke_phantom_route`. Funciona en el wifi de casa y también con datos móviles, a través de una VPS.
 
 ## Cómo funciona
 
 | Problema | Solución |
 |---|---|
 | El juego habla con los servidores oficiales | En Android los nombres los resuelve el sistema (netd), no la app. El módulo manda el DNS de todo el teléfono (puerto 53) al `phantom_dns.py` del servidor, que responde los dominios de login y lobby de NIKKE con la IP del servidor y reenvía el resto a 8.8.8.8. Internet sigue funcionando normal. |
+| Jugar fuera de casa (datos móviles) | El puerto 8443 del servidor sale a internet por un túnel `frp` en una VPS (`REMOTE=` en `service.sh`). Con datos, el teléfono responde él mismo los dominios de NIKKE con la IP de la VPS (`busybox dnsd` de Magisk en `127.0.0.1:5300`) y solo las consultas DNS de esos nombres exactos van ahí; el resto de internet resuelve normal. El 443 de la VPS se redirige a su 8443. |
 | El servidor sin root no puede usar el puerto 443 | Phantom escucha en el **8443**. El módulo redirige el 443 de la IP del servidor a ese puerto con iptables. |
 | El certificado de Phantom no es de confianza | El módulo inyecta la CA de Phantom (`eeb98093.0`) dentro de NIKKE con `nsenter`, en `/system/etc/security/cacerts` y `/apex/com.android.conscrypt/cacerts`. |
 | "Failed to load" en Server Sync con `[DECF] AEAD failed` en el servidor | El `libsodium.so` original usa la llave pública del servidor oficial. Se cambia por uno parcheado con la llave de Phantom dentro de `lib/arm64` del juego. |
@@ -19,7 +20,7 @@ NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre 
 
 | Archivo | Qué es |
 |---|---|
-| `00_nikke_phantom_route.service.sh` | `service.sh` del módulo Magisk. Arriba están `SERVER` (IP del servidor), `PORT` (8443) y `DNS_PORT` (5300). |
+| `00_nikke_phantom_route.service.sh` | `service.sh` del módulo Magisk. Arriba están `SERVER` (IP del servidor en casa), `PORT` (8443), `DNS_PORT` (5300) y `REMOTE` (VPS para datos móviles). |
 | `module.prop`, `hosts.tmpl` | Resto del módulo. `hosts.tmpl` lleva los dominios de NIKKE; `SERVER_IP` se cambia por la IP al arrancar. |
 | `phantom_dns.py` | DNS del servidor (puerto 5300). Arriba están `SERVER_IP` y la lista de dominios. |
 | `patch_libsodium.py` | Parchea cualquier versión de `libsodium.so`; encuentra la función por su símbolo. |
@@ -74,6 +75,7 @@ La actualización vuelve a poner el `libsodium.so` original ("Failed to load" y 
 ## Cuando cambia algo del SERVIDOR
 
 - **Otra IP:** `SERVER=` en `service.sh` del módulo y `SERVER_IP` en `phantom_dns.py`. Reinicia el DNS y el teléfono.
+- **Otra VPS para datos móviles:** `REMOTE=` en `service.sh`. La VPS solo tiene que dejar pasar el puerto 8443 (el túnel `frp` del servidor).
 - **Otra llave del servidor** (`JsonDb.ServerPublicKey`): `python -I patch_libsodium.py libsodium_orig.so libsodium_phantom.so <pubkey_base64>` y vuelve a instalarlo.
 - **Otra CA de Phantom:** cambia `eeb98093.0` en el módulo (nuevo hash) y reinicia.
 

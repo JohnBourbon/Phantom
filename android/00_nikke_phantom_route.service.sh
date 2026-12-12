@@ -6,6 +6,7 @@ MODDIR=${0%/*}
 SERVER=192.168.100.56   # Phantom server (Pixel on the LAN)
 PORT=8443               # its HTTPS port
 DNS_PORT=5300           # its DNS (NIKKE domains -> SERVER, the rest forwarded)
+REMOTE=34.66.37.214     # public relay used on mobile data: its 8443 tunnels to SERVER
 CA="$MODDIR/system/etc/security/cacerts/eeb98093.0"
 CERT_DIR=/apex/com.android.conscrypt/cacerts
 while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done
@@ -23,9 +24,23 @@ iptables -t nat -C OUTPUT -p tcp -d $SERVER --dport 443 -j DNAT --to-destination
 # Android resolves names in netd, not inside the app, so the phone's DNS goes to the server's DNS.
 settings put global private_dns_mode off
 for p in udp tcp; do
-  iptables -t nat -C OUTPUT -p $p --dport 53 -j DNAT --to-destination $SERVER:$DNS_PORT 2>/dev/null || \
-    iptables -t nat -A OUTPUT -p $p --dport 53 -j DNAT --to-destination $SERVER:$DNS_PORT
+  # Wi-Fi (home): the server's own DNS.
+  iptables -t nat -C OUTPUT -o wlan0 -p $p --dport 53 -j DNAT --to-destination $SERVER:$DNS_PORT 2>/dev/null || \
+    iptables -t nat -A OUTPUT -o wlan0 -p $p --dport 53 -j DNAT --to-destination $SERVER:$DNS_PORT
 done
+# Mobile data: the relay's port 53 only answers the home IP, so NIKKE's names are answered on the phone
+# (busybox dnsd) and only DNS queries for those exact names go to it; everything else resolves normally.
+NAMES="aws-na-dr.intlgame.com aws-na.intlgame.com common-web.intlgame.com data-aws-na.intlgame.com li-sg.intlgame.com sg-vas.intlgame.com global-lobby.nikke-kr.com hmt-lobby.nikke-kr.com jp-lobby.nikke-kr.com kr-lobby.nikke-kr.com sea-lobby.nikke-kr.com us-lobby.nikke-kr.com na-community.playerinfinite.com www.jupiterlauncher.com"
+: > /data/local/nk_dnsd.conf
+for n in $NAMES; do echo "$n $REMOTE" >> /data/local/nk_dnsd.conf; done
+pkill -f "busybox dnsd" 2>/dev/null
+/data/adb/magisk/busybox dnsd -d -i 127.0.0.1 -p 5300 -t 60 -c /data/local/nk_dnsd.conf
+for h in '|096177732d6e612d647208696e746c67616d6503636f6d00|' '|066177732d6e6108696e746c67616d6503636f6d00|' '|0a636f6d6d6f6e2d77656208696e746c67616d6503636f6d00|' '|0b646174612d6177732d6e6108696e746c67616d6503636f6d00|' '|056c692d736708696e746c67616d6503636f6d00|' '|0673672d76617308696e746c67616d6503636f6d00|' '|0c676c6f62616c2d6c6f626279086e696b6b652d6b7203636f6d00|' '|09686d742d6c6f626279086e696b6b652d6b7203636f6d00|' '|086a702d6c6f626279086e696b6b652d6b7203636f6d00|' '|086b722d6c6f626279086e696b6b652d6b7203636f6d00|' '|097365612d6c6f626279086e696b6b652d6b7203636f6d00|' '|0875732d6c6f626279086e696b6b652d6b7203636f6d00|' '|0c6e612d636f6d6d756e6974790e706c61796572696e66696e69746503636f6d00|' '|037777770f6a7570697465726c61756e6368657203636f6d00|'; do
+  iptables -t nat -C OUTPUT ! -o wlan0 -p udp --dport 53 -m string --algo bm --hex-string "$h" -j DNAT --to-destination 127.0.0.1:5300 2>/dev/null || \
+    iptables -t nat -A OUTPUT ! -o wlan0 -p udp --dport 53 -m string --algo bm --hex-string "$h" -j DNAT --to-destination 127.0.0.1:5300
+done
+iptables -t nat -C OUTPUT -p tcp -d $REMOTE --dport 443 -j DNAT --to-destination $REMOTE:$PORT 2>/dev/null || \
+  iptables -t nat -A OUTPUT -p tcp -d $REMOTE --dport 443 -j DNAT --to-destination $REMOTE:$PORT
 # drop names already cached with the official addresses
 for n in $(seq 99 200); do
   ndc resolver flushnet "$n" >/dev/null 2>&1
