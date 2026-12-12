@@ -197,7 +197,7 @@ export default function GMApp() {
     toastTimer = setTimeout(() => setToast(null), 4500);
   }
 
-  async function api<T = any>(method: string, path: string, body?: any): Promise<T> {
+  async function rawApi<T>(method: string, path: string, body?: any): Promise<T> {
     return await invoke<T>('phantom_api_request', {
       baseUrl: baseUrl(),
       method,
@@ -205,6 +205,24 @@ export default function GMApp() {
       token: token() || null,
       body: body ?? null,
     });
+  }
+
+  // A saved admin token goes stale when it expires or the server's data is reset. On a 401,
+  // log in again with the remembered Play account and retry once before reporting the error.
+  async function api<T = any>(method: string, path: string, body?: any): Promise<T> {
+    try {
+      return await rawApi<T>(method, path, body);
+    } catch (err) {
+      if (!String(err).includes('401')) throw err;
+      try { await invoke('clear_gm_token'); } catch {}
+      const tok = await invoke<string | null>('launcher_admin_login', { baseUrl: baseUrl() }).catch(() => null);
+      if (!tok) {
+        setToken('');
+        throw new Error(tr('La sesión de administrador caducó. Inicia sesión de nuevo.'));
+      }
+      setToken(tok);
+      return await rawApi<T>(method, path, body);
+    }
   }
 
   const selectedUser = createMemo(() => users().find((u) => u.id === selectedUserId()) ?? null);
@@ -419,7 +437,10 @@ export default function GMApp() {
       notify(`Cuenta #${id} eliminada.`);
       await refreshUsers();
     } catch (err) {
-      notify(String(err), true);
+      const msg = String(err).includes('logged in with')
+        ? tr('No puedes eliminar la cuenta con la que has iniciado sesión.')
+        : String(err);
+      notify(msg, true);
     }
   }
 

@@ -70,7 +70,10 @@ public partial class AdminApiController
         }
     };
 
-    public static bool CheckAuth(HttpContext context)
+    public static bool CheckAuth(HttpContext context) => GetAuthAdminId(context) != 0;
+
+    /// <summary>The admin account the request's token belongs to, or 0 when it is not a valid admin token.</summary>
+    public static ulong GetAuthAdminId(HttpContext context)
     {
         var db = context.RequestServices.GetRequiredService<GameContext>();
         string? authHeader = context.Request.Headers.Authorization.FirstOrDefault();
@@ -80,7 +83,7 @@ public partial class AdminApiController
         else if (!string.IsNullOrWhiteSpace(context.Request.Cookies["token"]))
             token = context.Request.Cookies["token"];
 
-        if (string.IsNullOrWhiteSpace(token)) return false;
+        if (string.IsNullOrWhiteSpace(token)) return 0;
 
         try
         {
@@ -91,13 +94,13 @@ public partial class AdminApiController
             if (encryptionToken.IsValid)
             {
                 var id = ((System.Text.Json.JsonElement)encryptionToken.Paseto.Payload["userId"]).GetUInt64();
-                if (id == 0) return false;
-                return db.SdkUsers.Any(x => x.ID == id && x.IsAdmin);
+                if (id == 0) return 0;
+                return db.SdkUsers.Any(x => x.ID == id && x.IsAdmin) ? id : 0;
             }
         }
         catch { }
 
-        return false;
+        return 0;
     }
 
     [HttpGet("status")]
@@ -238,7 +241,10 @@ public partial class AdminApiController
     [HttpDelete("users/{id}")]
     public IActionResult DeleteUser(ulong id)
     {
-        if (!CheckAuth(HttpContext)) return Unauthorized(new { error = "unauthorized" });
+        ulong adminId = GetAuthAdminId(HttpContext);
+        if (adminId == 0) return Unauthorized(new { error = "unauthorized" });
+        // Deleting the account you are logged in with would leave GM Tools without a valid session.
+        if (adminId == id) return BadRequest(new { error = "You cannot delete the account you are logged in with." });
         var sdk = dbContext.SdkUsers.Find(id);
         var gu = dbContext.Users.Find(id);
         var ju = JsonDb.Instance.Users.FirstOrDefault(x => x.ID == id);
