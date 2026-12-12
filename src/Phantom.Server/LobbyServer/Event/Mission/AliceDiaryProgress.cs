@@ -5,6 +5,11 @@ namespace Phantom.Server.LobbyServer.Event.Mission;
 
 internal static class AliceDiaryProgress
 {
+    internal const int EventId = 20002;
+    // Keep temporary diary progress separate from recorded Arena matches.
+    internal const Trigger RookieArenaDiaryCredit = (Trigger)(-EventId);
+    internal static readonly bool AutoCompleteRookieArenaMissions = true;
+
     private const int AliceNameCode = 5004;
     private const int AcademyLesson94 = 9004;
     private const int FirstAliceEpisodeCondition = 61;
@@ -13,6 +18,8 @@ internal static class AliceDiaryProgress
     {
         lock (user)
         {
+            SyncRookieArenaMissions(user, context);
+
             // Existing recruits are saved by banner even when their old trigger had value zero.
             Report(user, context, Trigger.GachaCharacter, user.GetGachaTotalCount());
 
@@ -52,6 +59,30 @@ internal static class AliceDiaryProgress
                     Report(user, context, Trigger.LostSectorClear, 1, sector);
             }
         }
+    }
+
+    internal static bool IsRookieArenaMission(DailyEventRecord mission) =>
+        mission.EventId == EventId && mission.Trigger == Trigger.RookieArenaPlayCount;
+
+    private static void SyncRookieArenaMissions(User user, GameContext context)
+    {
+        var data = GameData.Instance;
+        if (!AutoCompleteRookieArenaMissions || !data.eventManagers.ContainsKey(EventId))
+            return;
+
+        var setting = data.DailyMissionEventSettingTable.Values.FirstOrDefault(entry => entry.EventId == EventId);
+        if (setting is null || !ObtainDailyMissionReward.HasUnlockedEvent(user, setting))
+            return;
+
+        EventHelper.GetDailyMissionEventStart(user, EventId);
+        var state = user.EventMissionInfo[EventId];
+        int target = data.DailyEventTable.Values
+            .Where(mission => IsRookieArenaMission(mission) && ObtainDailyMissionReward.IsDayUnlocked(state, mission))
+            .Select(mission => mission.ConditionValue)
+            .DefaultIfEmpty()
+            .Max();
+
+        Report(user, context, RookieArenaDiaryCredit, target);
     }
 
     internal static void RecordCollection(User user, GameContext context, NetUserFavoriteItemData item)

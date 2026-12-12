@@ -1,3 +1,4 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.LobbyServer.Event.Mission;
 using Phantom.Server.Utils;
@@ -50,9 +51,18 @@ public class TriggerSync : LobbyMessage
         int triggerCount = 0;
         foreach (TriggerModelNew item in newTriggers)
         {
-            triggerCount++;
+            var trigger = item.ToNet();
+            if (item.Type == AliceDiaryProgress.RookieArenaDiaryCredit)
+            {
+                if (!AliceDiaryProgress.AutoCompleteRookieArenaMissions)
+                    continue;
 
-            response.Triggers.Add(item.ToNet());
+                // The client uses the shared Arena counter to render diary progress.
+                trigger.Trigger = (int)Trigger.RookieArenaPlayCount;
+            }
+
+            triggerCount++;
+            response.Triggers.Add(trigger);
 
             if (triggerCount >= 2000)
             {

@@ -7,7 +7,6 @@ namespace Phantom.Server.LobbyServer.Event.Mission;
 [GameRequest("/event/dailymission/obtainreward")]
 public class ObtainDailyMissionReward : LobbyMessage
 {
-    private const int AliceDiaryEventId = 20002;
     private const bool BypassAliceDiaryPrerequisiteForTesting = true;
 
     protected override async Task HandleAsync()
@@ -81,14 +80,14 @@ public class ObtainDailyMissionReward : LobbyMessage
 
     internal static bool HasUnlockedEvent(User user, DailyMissionEventSettingRecord_Raw setting)
     {
-        return (BypassAliceDiaryPrerequisiteForTesting && setting.EventId == AliceDiaryEventId) ||
+        return (BypassAliceDiaryPrerequisiteForTesting && setting.EventId == AliceDiaryProgress.EventId) ||
             setting.OpenConditionDailyEventId == 0 ||
             (GameData.Instance.DailyEventTable.TryGetValue(setting.OpenConditionDailyEventId, out var prerequisite) &&
                 user.EventMissionInfo.TryGetValue(prerequisite.EventId, out var previousEvent) &&
                 previousEvent.MissionIdList.Contains(prerequisite.Id));
     }
 
-    private static bool IsDayUnlocked(EventMissionData state, DailyEventRecord mission)
+    internal static bool IsDayUnlocked(EventMissionData state, DailyEventRecord mission)
     {
         if (mission.EventPhaseType is EventPhaseType.None or EventPhaseType.Final)
             return true;
@@ -100,6 +99,9 @@ public class ObtainDailyMissionReward : LobbyMessage
     private bool IsComplete(User user, DailyEventRecord mission,
         Dictionary<int, DailyEventRecord> missions, HashSet<int> claimed)
     {
+        if (AliceDiaryProgress.AutoCompleteRookieArenaMissions && AliceDiaryProgress.IsRookieArenaMission(mission))
+            return true;
+
         if (mission.Trigger == Trigger.DailyEventClear)
         {
             return claimed.Count(id => !missions[id].IsMain &&

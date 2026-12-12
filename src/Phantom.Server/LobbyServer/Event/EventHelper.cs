@@ -329,7 +329,7 @@ public class EventHelper
         return events;
     }
 
-    private static DateTime GetDailyMissionEventStart(User user, int eventId)
+    internal static DateTime GetDailyMissionEventStart(User user, int eventId)
     {
         lock (user)
         {
