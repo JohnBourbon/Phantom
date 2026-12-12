@@ -21,6 +21,7 @@ NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre 
 | Archivo | Qué es |
 |---|---|
 | `00_nikke_phantom_route.service.sh` | `service.sh` del módulo Magisk. Arriba están `SERVER` (IP del servidor en casa), `PORT` (8443), `DNS_PORT` (5300) y `REMOTE` (VPS para datos móviles). |
+| `nikke_phantom_switch.sh` | Interruptor: va en `/data/adb/service.d/`. Sigue el botón del módulo en Magisk en vivo: encendido pone la `libsodium` de Phantom y la ruta; apagado devuelve la `libsodium` original y quita la ruta para jugar en el oficial. Al cambiar reconecta la red unos segundos para borrar la caché DNS. |
 | `module.prop`, `hosts.tmpl` | Resto del módulo. `hosts.tmpl` lleva los dominios de NIKKE; `SERVER_IP` se cambia por la IP al arrancar. |
 | `phantom_dns.py` | DNS del servidor (puerto 5300). Arriba están `SERVER_IP` y la lista de dominios. |
 | `patch_libsodium.py` | Parchea cualquier versión de `libsodium.so`; encuentra la función por su símbolo. |
@@ -56,10 +57,19 @@ NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre 
    El nombre `eeb98093.0` es `openssl x509 -in ca.pem -noout -subject_hash_old` seguido de `.0`. Si tu CA es otra, cámbialo aquí y en `service.sh`.
 2. `magisk --denylist enable && magisk --denylist add com.proximabeta.nikke`
 3. Parchea la librería del juego: `./install.sh` (desde Git Bash en el PC con el teléfono conectado por adb; con varios dispositivos, `DEV=<serial> ./install.sh`).
-4. Reinicia el teléfono, o arranca el módulo sin reiniciar:
+4. Instala el interruptor para poder pasar entre Phantom y el oficial desde Magisk:
+   ```bash
+   adb push nikke_phantom_switch.sh /data/local/tmp/
+   adb shell "su -c 'mkdir -p /data/adb/service.d; cp /data/local/tmp/nikke_phantom_switch.sh /data/adb/service.d/; chmod 755 /data/adb/service.d/nikke_phantom_switch.sh'"
+   ```
+5. Reinicia el teléfono, o arranca el módulo sin reiniciar:
    ```bash
    adb shell "su -c 'setsid sh /data/adb/modules/00_nikke_phantom_route/service.sh </dev/null >/dev/null 2>&1 &'"
    ```
+
+## Pasar entre Phantom y el oficial
+
+En Magisk → Módulos, activa o desactiva **NIKKE → Phantom**. No hace falta reiniciar: en unos segundos el interruptor cambia la `libsodium` y la ruta, y reconecta el wifi o los datos un momento. Después cierra NIKKE del todo y ábrelo. El registro queda en `/data/local/tmp/nikke_phantom_switch.log`.
 
 ## Cuando se actualiza el JUEGO
 
