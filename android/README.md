@@ -1,59 +1,89 @@
 # NIKKE en Android (con root) → Phantom
 
-Estado: **funciona** desde el 2026-11-05. NIKKE entra al lobby en un teléfono Android con root con la cuenta del servidor Phantom. El juego es el APK oficial, **sin modificar**.
+NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre en otro dispositivo de la red local. El montaje probado es:
 
-## Cómo funciona (3 piezas)
+- **Servidor:** un Android **sin root** (por ejemplo un Pixel) con Termux y Debian (`proot-distro`). Corre `Phantom.Server` para ARM64 y un DNS pequeño (`phantom_dns.py`).
+- **Teléfono para jugar:** un Android **con root** (Magisk) con NIKKE instalado y el módulo `00_nikke_phantom_route`.
 
-| Problema | Causa | Solución |
-|---|---|---|
-| "Failed to load" en Server Sync, y en el servidor `[DECF] AEAD failed` | El `libsodium.so` original calcula la llave de sesión (`crypto_kx_client_session_keys`) con la **llave pública del servidor oficial**. En PC el launcher cambia `sodium.dll` por una versión parchada; en Android nadie lo hacía. | `libsodium.so` parchado: 2 instrucciones + la llave pública de Phantom (`JsonDb.ServerPublicKey`). Se reemplaza el archivo dentro de la carpeta `lib/arm64` del juego. El APK no se toca, así que la firma sigue intacta. |
-| El juego se cierra a los ~40 s (`Invalid address passed to free` / `Bus error`) | NIKKE **no estaba en la DenyList**: el anti-cheat (ACE) veía los montajes de Magisk. | `magisk --denylist add com.proximabeta.nikke` (todos sus procesos). Shamiko oculta el root. |
-| "Error de red" en el login | Con la DenyList, Magisk ya no le aplica a NIKKE los archivos del módulo (hosts y certificado). | `service.sh` del módulo `00_nikke_launcher_route`: el DNS de todo el teléfono va al `dnsmasq` de la VPS (iptables). Además, un bucle inyecta `hosts` y el certificado de Phantom dentro de NIKKE con `nsenter`, tanto en `/system/etc/security/cacerts` (lo usa el SDK de login) como en `/apex/com.android.conscrypt/cacerts`. |
+## Cómo funciona
 
-Archivos en esta carpeta:
-- `patch_libsodium.py`: parchea cualquier versión de `libsodium.so`. Encuentra la función por su símbolo; no depende de direcciones fijas.
-- `install.sh`: saca la librería del teléfono, la parchea y la instala de forma segura.
-- `00_nikke_launcher_route.service.sh`: copia del `service.sh` del módulo Magisk (en el teléfono está en `/data/adb/modules/00_nikke_launcher_route/service.sh`).
-- `libsodium_orig.so` / `libsodium_phantom.so`: versión 153.6.10.
+| Problema | Solución |
+|---|---|
+| El juego habla con los servidores oficiales | En Android los nombres los resuelve el sistema (netd), no la app. El módulo manda el DNS de todo el teléfono (puerto 53) al `phantom_dns.py` del servidor, que responde los dominios de login y lobby de NIKKE con la IP del servidor y reenvía el resto a 8.8.8.8. Internet sigue funcionando normal. |
+| El servidor sin root no puede usar el puerto 443 | Phantom escucha en el **8443**. El módulo redirige el 443 de la IP del servidor a ese puerto con iptables. |
+| El certificado de Phantom no es de confianza | El módulo inyecta la CA de Phantom (`eeb98093.0`) dentro de NIKKE con `nsenter`, en `/system/etc/security/cacerts` y `/apex/com.android.conscrypt/cacerts`. |
+| "Failed to load" en Server Sync con `[DECF] AEAD failed` en el servidor | El `libsodium.so` original usa la llave pública del servidor oficial. Se cambia por uno parcheado con la llave de Phantom dentro de `lib/arm64` del juego. |
+| El juego se cierra a los ~40 s | El anti-cheat ve los montajes de Magisk. NIKKE tiene que estar en la **DenyList** (`magisk --denylist add com.proximabeta.nikke`). |
 
-En el teléfono: `/data/adb/nikke_sodium/` (librería original y parchada), `/data/local/nk_hosts`, `/data/local/nk_cacerts/`.
+## Archivos de esta carpeta
+
+| Archivo | Qué es |
+|---|---|
+| `00_nikke_phantom_route.service.sh` | `service.sh` del módulo Magisk. Arriba están `SERVER` (IP del servidor), `PORT` (8443) y `DNS_PORT` (5300). |
+| `module.prop`, `hosts.tmpl` | Resto del módulo. `hosts.tmpl` lleva los dominios de NIKKE; `SERVER_IP` se cambia por la IP al arrancar. |
+| `phantom_dns.py` | DNS del servidor (puerto 5300). Arriba están `SERVER_IP` y la lista de dominios. |
+| `patch_libsodium.py` | Parchea cualquier versión de `libsodium.so`; encuentra la función por su símbolo. |
+| `install.sh` | Saca la librería del teléfono, la parchea y la instala de forma segura. |
+| `libsodium_orig.so` / `libsodium_phantom.so` | Librería original y parcheada de la versión 154.8.6. |
 
 ---
 
+## Montar el servidor (Android sin root, Termux)
+
+1. Compila el servidor para ARM64 en el PC (o descarga `Phantom-Server-linux-arm64.zip` de Releases):
+   ```bash
+   dotnet publish src/Phantom.Server/Phantom.Server.csproj -c Release -r linux-arm64 --self-contained true -o out-arm64
+   ```
+2. Cópialo dentro de Debian, por ejemplo en `/root/phantom_server`, junto con `gamecommon.json`, `site.crt` y `site.key` (los de `%LOCALAPPDATA%\PhantomGMTools\certs` en el PC) y, si quieres tu partida, `phantom.db`.
+3. Arráncalo con los puertos al principio y `--headless` al final (si `--headless` va antes, se come el siguiente parámetro y el servidor intenta abrir el 443):
+   ```bash
+   cd /root/phantom_server && ./Phantom.Server --HttpsPort=8443 --HttpPort=8080 --headless
+   ```
+   En el teléfono tarda uno o dos minutos en abrir el puerto. Si un supervisor lo vigila, dale margen antes de reiniciarlo.
+4. Arranca el DNS en Termux (fuera de Debian): `python3 phantom_dns.py`. El 5353 suele estar ocupado; por eso usa el 5300.
+5. Para que arranque solo: Termux:Boot con un script que lance los dos.
+
+## Instalar en el teléfono para jugar (con root)
+
+1. Copia el módulo a `/data/adb/modules/00_nikke_phantom_route/` con esta estructura y pon la IP del servidor en `SERVER=` de `service.sh` y en `phantom_dns.py`:
+   ```
+   module.prop
+   service.sh                                  (00_nikke_phantom_route.service.sh)
+   system/etc/hosts.tmpl
+   system/etc/security/cacerts/eeb98093.0      (ca.pem de PhantomGMTools\certs)
+   ```
+   El nombre `eeb98093.0` es `openssl x509 -in ca.pem -noout -subject_hash_old` seguido de `.0`. Si tu CA es otra, cámbialo aquí y en `service.sh`.
+2. `magisk --denylist enable && magisk --denylist add com.proximabeta.nikke`
+3. Parchea la librería del juego: `./install.sh` (desde Git Bash en el PC con el teléfono conectado por adb; con varios dispositivos, `DEV=<serial> ./install.sh`).
+4. Reinicia el teléfono, o arranca el módulo sin reiniciar:
+   ```bash
+   adb shell "su -c 'setsid sh /data/adb/modules/00_nikke_phantom_route/service.sh </dev/null >/dev/null 2>&1 &'"
+   ```
+
 ## Cuando se actualiza el JUEGO
 
-Una actualización reinstala NIKKE y **vuelve a poner el `libsodium.so` original**. Los síntomas son "Failed to load" y `[DECF] AEAD failed` en el log de Phantom. La DenyList, el módulo y el DNS se mantienen.
-
-```bash
-cd android
-./install.sh
-```
+La actualización vuelve a poner el `libsodium.so` original ("Failed to load" y `[DECF] AEAD failed`). La DenyList y el módulo se mantienen. Vuelve a correr `./install.sh`.
 
 - Si `patch_libsodium.py` dice "No 'mov xN, x4' found", la función cambió. Mira el desensamblado que imprime y busca dónde se copia el 5.º argumento (`x4` = server_pk).
-- Si `mv` responde "Permission denied", la instalación quedó en **incfs** (instalaciones desde Play). Reinstala desde los APK que ya están en el teléfono para que se extraigan normal (se conservan los datos) y vuelve a correr el script:
+- Si `mv` responde "Permission denied", la instalación quedó en **incfs** (instalaciones desde Play). Reinstala desde los APK que ya están en el teléfono (se conservan los datos) y vuelve a correr el script:
   ```bash
   adb shell "su -c 'B=\$(dirname \$(ls -d /data/app/*/com.proximabeta.nikke-*/lib)); mkdir -p /data/local/tmp/nk; cp \$B/*.apk /data/local/tmp/nk/; S=\$(pm install-create -r | grep -o \"[0-9]*\"); for f in /data/local/tmp/nk/*.apk; do pm install-write -S \$(stat -c %s \$f) \$S \$(basename \$f) \$f; done; pm install-commit \$S; rm -rf /data/local/tmp/nk'"
   ```
 - **Nunca hagas `rm` del `libsodium.so` antes de tener el nuevo copiado en la misma carpeta.**
-- Si la actualización cambia el nombre de los procesos de NIKKE, vuelve a correr `magisk --denylist add com.proximabeta.nikke <proceso>`.
 
-## Cuando se actualiza el SERVIDOR (Phantom)
+## Cuando cambia algo del SERVIDOR
 
-- **Si cambia la llave del servidor** (`JsonDb.ServerPublicKey`/`ServerPrivateKey` en `Phantom/Database/JsonDb.cs`): hay que regenerar el parche con la llave nueva, en PC (`sodium.dll`) y en Android: `python -I patch_libsodium.py libsodium_orig.so libsodium_phantom.so <pubkey_base64>` y luego instalarlo (paso 3 del script). Mientras no cambie, no hay que hacer nada.
-- **Si cambia la IP de la VPS:**
-  1. `service.sh` del módulo: variable `VPS=`.
-  2. `/data/adb/modules/00_nikke_launcher_route/system/etc/hosts` (el script lo copia a `/data/local/nk_hosts` al arrancar).
-  3. En la VPS: `/etc/dnsmasq.d/*.conf` (las líneas `address=/…/IP`) y `sudo systemctl restart dnsmasq`.
-  4. Firewall de GCP: puerto 53 udp/tcp abierto para la IP de la casa.
-  5. Reinicia el teléfono.
-- **Si cambia el certificado de Phantom (myCA):** reemplaza `system/etc/security/cacerts/a157f8bd.0` en el módulo, con el nombre `hash_subject_old.0`, y reinicia.
-- El log de diagnóstico de `PacketDecryption.cs` (`[DECOK]`/`[DECF]`) sirve para verificar: todo debe salir como `DECOK matched=embeddedRead+std`.
+- **Otra IP:** `SERVER=` en `service.sh` del módulo y `SERVER_IP` en `phantom_dns.py`. Reinicia el DNS y el teléfono.
+- **Otra llave del servidor** (`JsonDb.ServerPublicKey`): `python -I patch_libsodium.py libsodium_orig.so libsodium_phantom.so <pubkey_base64>` y vuelve a instalarlo.
+- **Otra CA de Phantom:** cambia `eeb98093.0` en el módulo (nuevo hash) y reinicia.
 
 ## Verificación rápida
 
 ```bash
-adb shell "su -c 'magisk --denylist ls | grep nikke; iptables -t nat -S OUTPUT | grep 53; sha256sum /data/app/*/com.proximabeta.nikke-*/lib/arm64/libsodium.so /data/adb/nikke_sodium/libsodium_phantom.so'"
+adb shell "su -c 'magisk --denylist ls | grep nikke; iptables -t nat -S OUTPUT | grep -E \"dport (53|443)\"; ping -c1 global-lobby.nikke-kr.com | head -1'"
 ```
-Con NIKKE abierto: `grep -c magisk /proc/$(pidof com.proximabeta.nikke)/mountinfo` debe dar **0**, y en tmux `phantom` deben salir `[DECOK]`.
+`ping` debe mostrar la IP del servidor. Si muestra otra, la caché DNS guardó la dirección oficial: el `service.sh` la vacía al arrancar (`ndc resolver flushnet`).
 
-⚠️ **Seguridad de la cuenta:** si el DNS o el `hosts` no se aplican, el juego se conecta a los **servidores oficiales con tu cuenta real**. Antes de jugar, confirma en el log de Phantom que aparece `auth/enterserver` con tu userId (738511378).
+Con NIKKE abierto, `grep -c magisk /proc/$(pidof com.proximabeta.nikke)/mountinfo` debe dar **0**, y en el log del servidor deben salir `[DECOK]`.
+
+⚠️ **Seguridad de la cuenta:** si el DNS no se aplica, el juego se conecta a los **servidores oficiales con tu cuenta real**. Antes de jugar, confirma en el log de Phantom que aparece `auth/enterserver` con tu cuenta.

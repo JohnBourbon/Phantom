@@ -8,6 +8,8 @@ export MSYS_NO_PATHCONV=1
 ADB="${ADB:-adb}"
 DEV="${DEV:-}"  # adb serial; empty = the only connected device
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# adb and python on Windows need a Windows path, not /e/...
+command -v cygpath >/dev/null 2>&1 && HERE="$(cygpath -m "$HERE")"
 a() { if [ -n "$DEV" ]; then "$ADB" -s "$DEV" "$@"; else "$ADB" "$@"; fi; }
 LIBDIR_CMD='ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64'
 
