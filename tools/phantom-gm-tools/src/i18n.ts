@@ -243,6 +243,8 @@ const T: Record<string, [string, string, string]> = {
   'GitHub limitó las consultas; se volverá a intentar más tarde.': ['GitHub rate-limited the checks; it will retry later.', 'GitHub の回数制限に達しました。後で再試行します。', 'GitHub 限制了查询次数，稍后会重试。'],
 
   // Notifications (frontend)
+  'La sesión de administrador caducó. Inicia sesión de nuevo.': ['Admin session expired. Log in again.', '管理者セッションの有効期限が切れました。もう一度ログインしてください。', '管理员会话已过期，请重新登录。'],
+  'No puedes eliminar la cuenta con la que has iniciado sesión.': ['You cannot delete the account you are logged in with.', 'ログイン中のアカウントは削除できません。', '无法删除当前登录的账号。'],
   'Cuenta olvidada en este equipo.': ['Account forgotten on this PC.', 'この PC からアカウントを削除しました。', '已在此电脑上忘记账号。'],
   'Phantom.Server iniciado en segundo plano.': ['Phantom.Server started in the background.', 'Phantom.Server をバックグラウンドで起動しました。', 'Phantom.Server 已在后台启动。'],
   'Phantom.Server detenido.': ['Phantom.Server stopped.', 'Phantom.Server を停止しました。', 'Phantom.Server 已停止。'],
