@@ -9,6 +9,7 @@ mod activator;
 mod cert_bundle;
 mod launcher;
 mod updater;
+mod selfupdate;
 mod certs;
 
 const GM_TOKEN_TARGET: &str = "Phantom.GMTools.AdminToken";
@@ -267,6 +268,18 @@ async fn launcher_admin_login(
 }
 
 #[tauri::command]
+async fn gm_self_update_check() -> Result<selfupdate::SelfUpdateInfo, String> {
+    selfupdate::check().await
+}
+
+#[tauri::command]
+async fn gm_self_update_apply(app: tauri::AppHandle) -> Result<(), String> {
+    selfupdate::apply().await?;
+    app.exit(0);
+    Ok(())
+}
+
+#[tauri::command]
 fn launcher_forget_account() -> Result<(), String> {
     launcher::forget_account()
 }
@@ -394,6 +407,7 @@ fn pick_server_exe(title: String) -> Option<String> {
 }
 
 fn main() {
+    selfupdate::cleanup();
     let client = Client::builder()
         .danger_accept_invalid_certs(true)
         .build()
@@ -405,6 +419,8 @@ fn main() {
         .manage(updater::UpdaterState::default())
         .invoke_handler(tauri::generate_handler![
             save_gm_token,
+            gm_self_update_check,
+            gm_self_update_apply,
             load_saved_gm_token,
             clear_gm_token,
             phantom_api_request,

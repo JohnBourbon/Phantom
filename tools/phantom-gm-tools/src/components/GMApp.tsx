@@ -261,8 +261,21 @@ export default function GMApp() {
       if (st?.settings?.apiBaseUrl) setBaseUrl(st.settings.apiBaseUrl);
     } catch {}
 
+    void selfUpdate();
     await restoreSession();
   });
+
+  // A published build replaces itself when a newer Release is out; local builds never do.
+  async function selfUpdate() {
+    try {
+      const info = await invoke<{ available: boolean; name: string }>('gm_self_update_check');
+      if (!info.available) return;
+      notify(tr('Actualizando GM Tools a {name}…', { name: info.name }));
+      await invoke('gm_self_update_apply');
+    } catch (err) {
+      notify(String(err), true);
+    }
+  }
 
   // Reuse the saved admin token; if there is none or it expired, log in with the account
   // remembered by the Play card (same email/password used to enter the game).
