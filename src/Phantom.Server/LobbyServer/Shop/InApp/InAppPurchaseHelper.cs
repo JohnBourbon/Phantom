@@ -57,13 +57,46 @@ internal static class InAppPurchaseHelper
             if (!user.CashShopReceipts.TryGetValue(referenceId, out var receipt))
                 return response;
 
-            response.Status = "SUCCESS";
+            response.Status = "PAY_SUCCESS";
             response.TransactionId = referenceId;
             response.OriginAmount = FindMidasProduct(receipt.ProductId)?.Cost?.Replace(',', '.') ?? "0";
-            response.PayAmount = "0";
+            // Use the catalog amount as order metadata for the simulation.
+            response.PayAmount = response.OriginAmount;
             response.PreferentialAmount = "0";
             response.CurrencyType = "USD";
+            response.OrderInfo = "{}";
+            if (!receipt.JupiterConfirmed)
+            {
+                user.CashShopReceipts[referenceId] = receipt with { JupiterConfirmed = true };
+                JsonDb.Save();
+            }
             return response;
+        }
+    }
+
+    public static void AcknowledgeChargePurchase(User user, NetCentauriPurchaseExtraData? purchase)
+    {
+        if (purchase == null || !GameConfig.Root.EnablePurchaseSimulation ||
+            !long.TryParse(purchase.ChargeAmount, out long amount) || amount <= 0)
+            return;
+
+        var midas = FindMidasProduct(purchase.ProductId);
+        if (midas?.ProductType != ProductType.CashShop ||
+            !GameData.Instance.CashShopRecords.TryGetValue(midas.ProductId, out var offer) ||
+            offer.ProductType != CashShopProductType.Currency || offer.ProductId != (int)CurrencyType.ChargeCash ||
+            offer.ProductValue != amount)
+            return;
+
+        lock (user)
+        {
+            var receipt = user.CashShopReceipts.FirstOrDefault(entry =>
+                entry.Value.JupiterConfirmed && entry.Value.ProductId == purchase.ProductId &&
+                (string.IsNullOrEmpty(purchase.BillId) || entry.Key == purchase.BillId));
+            if (receipt.Key != null)
+            {
+                user.CashShopReceipts.Remove(receipt.Key);
+                JsonDb.Save();
+            }
         }
     }
 

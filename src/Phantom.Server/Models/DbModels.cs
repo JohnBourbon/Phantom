@@ -158,7 +158,7 @@ public sealed record CashShopPackagePurchase(DateTime PeriodStart, int Count);
 
 public sealed record CashShopSubscription(DateTime ExpiresAt, DateTime LastRewardDate);
 
-public sealed record CashShopReceipt(string ProductId, int ListTid, byte[] Reward);
+public sealed record CashShopReceipt(string ProductId, int ListTid, byte[] Reward, bool JupiterConfirmed = false);
 
 public class NormalShopState
 {
