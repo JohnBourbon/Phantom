@@ -200,7 +200,7 @@ internal static class InAppPurchaseHelper
             return false;
         var periodStart = GetPeriodStart(list.BuyLimitType, now);
         var previous = user.CashShopPackagePurchases.GetValueOrDefault(list.Id);
-        int count = previous?.PeriodStart == periodStart ? previous.Count : 0;
+        int count = GetPurchaseCount(previous, periodStart);
         if ((list.IsLimit && count >= list.BuyLimitCount) || !GrantPackageGroup(user, package.PackageGroupId, ref reward))
             return false;
         user.CashShopPackagePurchases[list.Id] = new CashShopPackagePurchase(periodStart, count + 1);
@@ -214,28 +214,38 @@ internal static class InAppPurchaseHelper
             var result = new List<NetInAppShopBuyData>();
             foreach (var (id, purchase) in user.CashShopPackagePurchases)
             {
-                if (GameData.Instance.PackageListTable.TryGetValue(id, out var list) &&
-                    purchase.PeriodStart == GetPeriodStart(list.BuyLimitType, now))
+                if (GameData.Instance.PackageListTable.TryGetValue(id, out var list))
+                {
+                    // The client updates cached counters from the entries it receives.
                     result.Add(new NetInAppShopBuyData
                     {
                         ProductType = (int)ProductType.PackageShop,
                         ShopTid = list.ProductId,
                         ListTid = list.Id,
-                        BuyCount = purchase.Count,
+                        BuyCount = GetPurchaseCount(purchase, GetPeriodStart(list.BuyLimitType, now)),
                     });
+                }
             }
             return result.ToArray();
         }
     }
 
+    private static int GetPurchaseCount(CashShopPackagePurchase? purchase, DateTime periodStart)
+    {
+        // Counts saved with the former Tuesday or first-day reset stay valid through their current cycle.
+        return purchase != null && purchase.PeriodStart >= periodStart ? purchase.Count : 0;
+    }
+
     private static DateTime GetPeriodStart(ShopBuyLimitType limit, DateTime now)
     {
         var resetDate = now.AddHours(-JsonDb.Instance.ResetHourUtcTime).Date;
+        var nextCalendarDate = resetDate.AddDays(1);
         return limit switch
         {
             ShopBuyLimitType.Daily => resetDate,
-            ShopBuyLimitType.Weekly => resetDate.AddDays(-(((int)resetDate.DayOfWeek - (int)DayOfWeek.Tuesday + 7) % 7)),
-            ShopBuyLimitType.Monthly => resetDate.AddDays(1 - resetDate.Day),
+            ShopBuyLimitType.Weekly => resetDate.AddDays(-(((int)resetDate.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7)),
+            // At the evening UTC reset, the client's shop calendar has entered the next day.
+            ShopBuyLimitType.Monthly => nextCalendarDate.AddDays(-nextCalendarDate.Day),
             _ => DateTime.MinValue,
         };
     }
