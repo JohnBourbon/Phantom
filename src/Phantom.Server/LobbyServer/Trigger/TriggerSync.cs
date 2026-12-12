@@ -1,4 +1,5 @@
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Event.Mission;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.TriggerController;
@@ -10,6 +11,7 @@ public class TriggerSync : LobbyMessage
     {
         ReqSyncTrigger req = await ReadData<ReqSyncTrigger>();
         User user = GetUser();
+        AliceDiaryProgress.Sync(user, GameContext);
 
         // This request is responsible for fetching a log for
         // daily, weekly, challenge mission completion.

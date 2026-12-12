@@ -294,7 +294,14 @@ public class EventHelper
     {
         List<NetEventData> events = [];
 
-        var dailyEventIds = GameData.Instance.DailyMissionEventSettingTable.Values.Select(de => de.EventId).ToList();
+        List<int> dailyEventIds;
+        lock (user)
+        {
+            dailyEventIds = GameData.Instance.DailyMissionEventSettingTable.Values
+                .Where(setting => Mission.ObtainDailyMissionReward.HasUnlockedEvent(user, setting))
+                .Select(setting => setting.EventId)
+                .ToList();
+        }
         log.Debug($"Daily Mission Event IDs: {JsonConvert.SerializeObject(dailyEventIds)}");
         var dailyEvents = eventManagers.Where(em => dailyEventIds.Contains(em.Id)).ToList();
         log.Debug($"Found {dailyEvents.Count} daily events: {JsonConvert.SerializeObject(dailyEvents)}");

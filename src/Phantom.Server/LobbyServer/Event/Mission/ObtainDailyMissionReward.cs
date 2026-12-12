@@ -25,14 +25,14 @@ public class ObtainDailyMissionReward : LobbyMessage
 
         lock (user)
         {
-            if (setting.OpenConditionDailyEventId != 0 &&
-                data.DailyEventTable.TryGetValue(setting.OpenConditionDailyEventId, out var prerequisite) &&
-                (!user.EventMissionInfo.TryGetValue(prerequisite.EventId, out var previousEvent) ||
-                    !previousEvent.MissionIdList.Contains(prerequisite.Id)))
+            if (!HasUnlockedEvent(user, setting))
                 return reward;
 
             if (!user.EventMissionInfo.TryGetValue(request.EventId, out var state))
                 state = new EventMissionData();
+
+            if (setting.OpenConditionDailyEventId != 0 && state.DailyEventJoinedAt == 0)
+                return reward;
 
             var missions = data.DailyEventTable.Values
                 .Where(mission => mission.EventId == request.EventId)
@@ -51,7 +51,8 @@ public class ObtainDailyMissionReward : LobbyMessage
 
             foreach (var mission in requested)
             {
-                if (claimed.Contains(mission.Id) || !IsComplete(user, mission, missions, claimed))
+                if ((setting.OpenConditionDailyEventId != 0 && !IsDayUnlocked(state, mission)) ||
+                    claimed.Contains(mission.Id) || !IsComplete(user, mission, missions, claimed))
                     continue;
 
                 var configuredReward = data.GetRewardTableEntry(mission.RewardId);
@@ -75,6 +76,23 @@ public class ObtainDailyMissionReward : LobbyMessage
         return reward;
     }
 
+    internal static bool HasUnlockedEvent(User user, DailyMissionEventSettingRecord_Raw setting)
+    {
+        return setting.OpenConditionDailyEventId == 0 ||
+            (GameData.Instance.DailyEventTable.TryGetValue(setting.OpenConditionDailyEventId, out var prerequisite) &&
+                user.EventMissionInfo.TryGetValue(prerequisite.EventId, out var previousEvent) &&
+                previousEvent.MissionIdList.Contains(prerequisite.Id));
+    }
+
+    private static bool IsDayUnlocked(EventMissionData state, DailyEventRecord mission)
+    {
+        if (mission.EventPhaseType is EventPhaseType.None or EventPhaseType.Final)
+            return true;
+
+        return DateTime.UtcNow.Ticks >= state.DailyEventJoinedAt +
+            ((int)mission.EventPhaseType - 1) * TimeSpan.TicksPerDay;
+    }
+
     private bool IsComplete(User user, DailyEventRecord mission,
         Dictionary<int, DailyEventRecord> missions, HashSet<int> claimed)
     {
@@ -92,6 +110,9 @@ public class ObtainDailyMissionReward : LobbyMessage
 
         if (mission.Trigger == Trigger.CharacterLevelMax)
             return user.Characters.Any(character => character.Level >= mission.ConditionValue);
+
+        if (mission.Trigger == Trigger.GachaCharacter)
+            return user.GetGachaTotalCount() >= mission.ConditionValue;
 
         var triggers = GameContext.Triggers.Where(trigger => trigger.UserId == user.ID &&
             trigger.Type == mission.Trigger);
