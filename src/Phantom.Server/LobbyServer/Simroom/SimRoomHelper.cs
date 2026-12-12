@@ -652,6 +652,7 @@ public static class SimRoomHelper
                     if (chapter.Chapter == chapterId && chapter.DifficultyId == difficultyId)
                     {
                         shouldAddRewardChapter = true;
+                        user.AddTrigger(Trigger.SimulationRoomClearCount1Only, 1, chapter.Id);
                     }
                 }
 
