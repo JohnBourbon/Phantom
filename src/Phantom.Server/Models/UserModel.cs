@@ -27,6 +27,8 @@ public class User
     public int LastClearedDifficulty { get; set; }
     [Obsolete]
     public string? Nickname { get; set; }
+    public int BirthdayMonth { get; set; }
+    public int BirthdayDay { get; set; }
     public string Description { get; set; } = "";
     public int ProfileIconId { get; set; } = 30100;
     public bool ProfileIconIsPrism { get; set; } = false;
