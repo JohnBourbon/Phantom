@@ -37,7 +37,7 @@ Servidor privado de **NIKKE** para el cliente de PC **154.8.6**, escrito en C# (
 
 **No hace falta instalar .NET ni compilar nada.** Phantom GM Tools descarga el código de este repositorio, trae su propio .NET portátil, compila el servidor, lo instala en `%LOCALAPPDATA%\PhantomGMTools\server` y lo mantiene actualizado con cada commit nuevo, sin tocar tu partida.
 
-1. Descarga `Phantom-GM-Tools.exe` de [Releases](https://github.com/jhon1466/Phantom/releases) y ábrelo **como administrador**.
+1. Descarga `Phantom-GM-Tools.exe` de [Releases](https://github.com/jhon1466/Phantom/releases) y ábrelo **como administrador**. Después **se actualiza solo** al abrirse cuando sale una versión nueva.
 2. En **Servidor · Actualizaciones**, pulsa **Instalar servidor** (la primera vez tarda unos minutos).
 3. **Paso 1:** elige la carpeta de NIKKE y pulsa **Activar Phantom**.
 4. **Paso 2:** pulsa **Iniciar** para encender el servidor.
@@ -47,7 +47,7 @@ La clave de datos del juego (`gamecommon.json`) la pone GM Tools solo; no tienes
 
 El launcher integrado inicia sesión en Phantom y abre NIKKE directamente, sin el launcher oficial. La primera cuenta que se crea es la de administrador, y GM Tools entra solo al panel con ella.
 
-Para volver a los servidores oficiales, pulsa **Restaurar Oficial**: GM Tools deja el juego como estaba.
+Para volver a los servidores oficiales, pulsa **Restaurar Oficial**: GM Tools deja el juego como estaba. Phantom y el launcher oficial comparten la misma carpeta de recursos, así que no hay que volver a descargar el juego.
 
 ---
 
@@ -81,6 +81,9 @@ Disponible en **español, inglés, japonés y chino**.
 - [x] Compilaciones publicadas en Releases con cada commit
 - [x] Buscador de IDs con los nombres reales del juego (inglés, japonés y chino)
 - [x] El idioma que eliges en el juego se recuerda entre partidas
+- [x] Phantom GM Tools se actualiza solo desde la última Release
+- [x] Retratos de las Nikkes y de sus trajes en GM Tools
+- [x] Servidor en Android sin root (Termux) y juego desde Android con root (Magisk)
 
 ### Pendiente
 - [ ] Más contenido de eventos recientes
@@ -89,7 +92,7 @@ Disponible en **español, inglés, japonés y chino**.
 
 ## Android
 
-En `android/` están los scripts y el `libsodium` parcheado para jugar desde Android con root (Magisk) contra un servidor Phantom en la red local. Consulta [`android/README.md`](android/README.md).
+En `android/` está todo para jugar desde Android: el servidor puede correr en un Android **sin root** con Termux, y el teléfono donde juegas (con root y Magisk) usa el módulo `00_nikke_phantom_route`, que redirige NIKKE al servidor con un DNS propio. Consulta [`android/README.md`](android/README.md).
 
 ---
 
