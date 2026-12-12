@@ -22,6 +22,9 @@ type ActivatorStatus = {
   settings: ActivatorSettings;
 };
 
+const UPDATE_REPOSITORY_KEY = 'phantom-gm.updateRepository';
+const UPDATE_BRANCH_KEY = 'phantom-gm.updateBranch';
+
 export default function ActivatorPanel(props: {
   onNotify: (msg: string, isError?: boolean) => void;
   onSyncApiUrl: (url: string) => void;
@@ -38,6 +41,7 @@ export default function ActivatorPanel(props: {
   type VersionInfo = { commit: string; message: string; date: string };
   type UpdateStatus = {
     repo: string;
+    branch: string;
     installed: VersionInfo | null;
     latest: VersionInfo | null;
     updateAvailable: boolean;
@@ -52,6 +56,13 @@ export default function ActivatorPanel(props: {
   const [updLog, setUpdLog] = createSignal<string[]>([]);
   const [updating, setUpdating] = createSignal(false);
   const [checking, setChecking] = createSignal(false);
+  const [source, setSource] = createSignal({
+    repository: localStorage.getItem(UPDATE_REPOSITORY_KEY) ?? 'https://github.com/jhon1466/Phantom.git',
+    branch: localStorage.getItem(UPDATE_BRANCH_KEY) ?? 'main',
+  });
+  const [repository, setRepository] = createSignal(source().repository);
+  const [branch, setBranch] = createSignal(source().branch);
+  const sourceEdited = () => repository().trim() !== source().repository || branch().trim() !== source().branch;
   const [autoUpdate, setAutoUpdateSignal] = createSignal(localStorage.getItem('phantom-gm.autoUpdate') !== '0');
   const setAutoUpdate = (v: boolean) => {
     setAutoUpdateSignal(v);
@@ -60,28 +71,34 @@ export default function ActivatorPanel(props: {
   const short = (v?: VersionInfo | null) => (v ? v.commit.slice(0, 7) : '—');
 
   async function checkUpdates(allowAuto = false, manual = false) {
+    if (checking() || updating()) return;
+    const requested = manual ? { repository: repository().trim(), branch: branch().trim() } : source();
+    let shouldUpdate = false;
     setChecking(true);
     try {
-      const st = await invoke<UpdateStatus>('updater_status');
+      const st = await invoke<UpdateStatus>('updater_status', { source: requested });
       setUpd(st);
       if (manual) {
-        if (st.checkError) props.onNotify(st.checkError, true);
+        setSource(requested);
+        localStorage.setItem(UPDATE_REPOSITORY_KEY, requested.repository);
+        localStorage.setItem(UPDATE_BRANCH_KEY, requested.branch);
+        if (st.checkError) props.onNotify(tr(st.checkError), true);
         else if (st.repoEmpty || !st.latest) props.onNotify(tr('Todavía no hay versiones publicadas.'));
         else if (!st.serverInstalled) props.onNotify(tr('Hay una versión disponible: instala el servidor.'));
         else if (st.updateAvailable) props.onNotify(tr('Hay una actualización del servidor disponible.'));
         else props.onNotify(tr('El servidor está al día.'));
       }
-      if (allowAuto && autoUpdate() && st.updateAvailable && !st.busy && !updating()) {
-        await runUpdate();
-      }
+      shouldUpdate = allowAuto && autoUpdate() && st.updateAvailable && !st.busy && !sourceEdited();
     } catch (err) {
-      props.onNotify(String(err), true);
+      props.onNotify(tr(String(err)), true);
     } finally {
       setChecking(false);
     }
+    if (shouldUpdate) await runUpdate();
   }
 
   async function runUpdate() {
+    if (checking() || updating() || sourceEdited()) return;
     setUpdating(true);
     const poll = setInterval(async () => {
       try {
@@ -89,11 +106,11 @@ export default function ActivatorPanel(props: {
       } catch {}
     }, 800);
     try {
-      const msg = await invoke<string>('updater_update');
+      const msg = await invoke<string>('updater_update', { source: source() });
       props.onNotify(msg);
       await refreshStatus();
     } catch (err) {
-      props.onNotify(String(err), true);
+      props.onNotify(tr(String(err)), true);
     } finally {
       clearInterval(poll);
       try {
@@ -311,8 +328,37 @@ export default function ActivatorPanel(props: {
             </p>
           </div>
           <span class={`tiny-chip ml-auto ${upd()?.updateAvailable ? '' : 'muted-chip'}`}>
-            {upd()?.updateAvailable ? tr('Actualización disponible') : upd()?.serverInstalled ? tr('Al día') : tr('No instalado')}
+            {upd()?.checkError
+              ? tr('Error de consulta')
+              : upd()?.updateAvailable
+                ? tr('Actualización disponible')
+                : upd()?.serverInstalled
+                  ? tr('Al día')
+                  : tr('No instalado')}
           </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <label class="field-label md:col-span-2">
+            {tr('URL del repositorio de GitHub')}
+            <input
+              class="input-field w-full"
+              value={repository()}
+              onInput={(e) => setRepository(e.currentTarget.value)}
+              disabled={checking() || updating()}
+              placeholder="https://github.com/owner/repository.git"
+            />
+          </label>
+          <label class="field-label">
+            {tr('Rama')}
+            <input
+              class="input-field w-full"
+              value={branch()}
+              onInput={(e) => setBranch(e.currentTarget.value)}
+              disabled={checking() || updating()}
+              placeholder="main"
+            />
+          </label>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -328,7 +374,9 @@ export default function ActivatorPanel(props: {
           </div>
           <div class="metric-tile">
             <span>{tr('REPOSITORIO')}</span>
-            <b class="!text-ice-100 truncate">{upd()?.repo ?? '—'}</b>
+            <b class="!text-ice-100 truncate" title={upd() ? `${upd()!.repo} · ${upd()!.branch}` : undefined}>
+              {upd() ? `${upd()!.repo} · ${upd()!.branch}` : '—'}
+            </b>
           </div>
         </div>
 
@@ -338,7 +386,7 @@ export default function ActivatorPanel(props: {
           </p>
         </Show>
         <Show when={upd()?.checkError}>
-          <p class="text-xs text-red-300">{upd()!.checkError}</p>
+          <p class="text-xs text-red-300">{tr(upd()!.checkError!)}</p>
         </Show>
         <Show when={upd()?.serverInstalled && !upd()?.hasGameKey}>
           <p class="text-xs text-gold-300">
@@ -359,7 +407,7 @@ export default function ActivatorPanel(props: {
         <div class="flex flex-wrap gap-2 pt-2 border-t border-white/[0.06]">
           <button
             class="primary-button"
-            disabled={updating() || !upd()?.latest || (upd()?.serverInstalled && !upd()?.updateAvailable)}
+            disabled={checking() || updating() || sourceEdited() || !upd()?.latest || (upd()?.serverInstalled && !upd()?.updateAvailable)}
             onClick={runUpdate}
           >
             <Download size={14} />{' '}
@@ -372,7 +420,7 @@ export default function ActivatorPanel(props: {
                   : tr('Servidor al día')}
           </button>
           <button class="secondary-button" disabled={checking() || updating()} onClick={() => checkUpdates(false, true)}>
-            <RefreshCw size={14} /> {checking() ? tr('Buscando...') : tr('Buscar actualizaciones')}
+            <RefreshCw size={14} /> {checking() ? tr('Buscando...') : sourceEdited() ? tr('Guardar y buscar actualizaciones') : tr('Buscar actualizaciones')}
           </button>
           <button class="quiet-button ml-auto" onClick={() => invoke('updater_open_folder')}>
             <FolderOpen size={13} /> {tr('Abrir carpeta')}
