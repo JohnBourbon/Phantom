@@ -1,4 +1,5 @@
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Event.Mission;
 
 namespace Phantom.Server.LobbyServer.FavoriteItem;
 
@@ -35,6 +36,7 @@ public class EquipFavoriteItem : LobbyMessage
         }
 
         JsonDb.Save();
+        AliceDiaryProgress.RecordCollection(user, GameContext, favoriteItemToEquip);
 
         await WriteDataAsync(response);
     }

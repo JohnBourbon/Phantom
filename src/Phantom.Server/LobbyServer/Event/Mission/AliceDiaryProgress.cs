@@ -38,6 +38,9 @@ internal static class AliceDiaryProgress
                 Report(user, context, Trigger.AliceSkill1Level, alice.Max(character => character.Skill1Lvl));
                 Report(user, context, Trigger.AliceSkillBurstLevel, alice.Max(character => character.UltimateLevel));
                 var serials = alice.Select(character => (long)character.Csn).ToHashSet();
+                foreach (var collection in user.FavoriteItems.Where(item => serials.Contains(item.Csn)))
+                    RecordCollection(user, context, collection);
+
                 var awakened = user.EquipmentAwakenings.Select(equipment => equipment.Isn).ToHashSet();
                 if (user.Items.Any(item => serials.Contains(item.Csn) && awakened.Contains(item.Isn)))
                     Report(user, context, Trigger.AliceEquipItemOverload, 1);
@@ -48,6 +51,29 @@ internal static class AliceDiaryProgress
                 if (progress.ReceivedFinalReward)
                     Report(user, context, Trigger.LostSectorClear, 1, sector);
             }
+        }
+    }
+
+    internal static void RecordCollection(User user, GameContext context, NetUserFavoriteItemData item)
+    {
+        lock (user)
+        {
+            var data = GameData.Instance;
+            if (item.Csn == 0 ||
+                !data.FavoriteItemTable.TryGetValue(item.Tid, out var collection) ||
+                collection.FavoriteType != FavoriteItemType.Collection ||
+                collection.FavoriteRare != FavoriteItemRare.SR)
+                return;
+
+            var owner = user.Characters.FirstOrDefault(character => character.Csn == item.Csn);
+            if (owner is null ||
+                !data.CharacterTable.TryGetValue(owner.Tid, out var characterData) ||
+                characterData.NameCode != AliceNameCode ||
+                characterData.WeaponType != collection.WeaponType)
+                return;
+
+            Report(user, context, Trigger.AliceEquipCollectionItemSR, 1);
+            Report(user, context, Trigger.AliceEquipCollectionItemLevel, item.Lv);
         }
     }
 
