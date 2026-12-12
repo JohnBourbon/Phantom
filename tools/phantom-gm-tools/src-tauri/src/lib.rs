@@ -1,7 +1,7 @@
 //! Library half of Phantom GM Tools.
 //!
-//! The certificate-bundle logic lives here (instead of only in the `phantom-gm-tools` binary) so it
-//! can be unit-tested: the binary carries a Windows manifest that asks for elevation, and an
-//! elevated test harness cannot be launched by `cargo test`.
+//! The binary carries a Windows manifest that asks for elevation. Keep logic that can run
+//! without elevation in the library so it can be unit-tested with `cargo test --lib`.
 
 pub mod cert_bundle;
+pub mod update_source;

@@ -353,18 +353,22 @@ fn stop_local_server(
 }
 
 #[tauri::command]
-async fn updater_status(state: State<'_, updater::UpdaterState>) -> Result<updater::UpdateStatus, String> {
-    Ok(updater::status(&state).await)
+async fn updater_status(
+    state: State<'_, updater::UpdaterState>,
+    source: updater::UpdateSource,
+) -> Result<updater::UpdateStatus, String> {
+    updater::status(&state, source).await
 }
 
 #[tauri::command]
 async fn updater_update(
     state: State<'_, updater::UpdaterState>,
     proc_state: State<'_, activator::ServerProcessState>,
+    source: updater::UpdateSource,
 ) -> Result<String, String> {
     let previous = activator::load_settings().server_exe_path;
     let previous = (!previous.trim().is_empty()).then(|| std::path::PathBuf::from(previous.trim()));
-    updater::update(&state, &proc_state, previous).await
+    updater::update(&state, &proc_state, previous, source).await
 }
 
 #[tauri::command]
