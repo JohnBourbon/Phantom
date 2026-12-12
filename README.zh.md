@@ -37,7 +37,7 @@
 
 **无需安装 .NET，也无需自己编译。** Phantom GM Tools 会下载本仓库的源代码，自带便携版 .NET，编译服务器并安装到 `%LOCALAPPDATA%\PhantomGMTools\server`，每有新提交就自动更新，且不会改动你的存档。
 
-1. 从 [Releases](https://github.com/jhon1466/Phantom/releases) 下载 `Phantom-GM-Tools.exe`，并**以管理员身份**运行。
+1. 从 [Releases](https://github.com/jhon1466/Phantom/releases) 下载 `Phantom-GM-Tools.exe`，并**以管理员身份**运行。之后每次启动时，如有新版本，会**自动更新自身**。
 2. 在 **服务器 · 更新** 中点击 **安装服务器**（第一次需要几分钟）。
 3. **第 1 步：** 选择 NIKKE 文件夹并点击 **激活 Phantom**。
 4. **第 2 步：** 点击 **启动** 开启服务器。
@@ -47,7 +47,7 @@
 
 内置启动器会登录 Phantom 并直接打开 NIKKE，无需官方启动器。第一个创建的账号是管理员，GM Tools 会自动用它登录管理面板。
 
-要回到官方服务器，点击 **恢复官方**：GM Tools 会把游戏恢复原样。
+要回到官方服务器，点击 **恢复官方**：GM Tools 会把游戏恢复原样。Phantom 与官方启动器共用同一个资源文件夹，无需重新下载游戏。
 
 ---
 
@@ -81,6 +81,9 @@
 - [x] 每次提交都会在 Releases 中发布编译版本
 - [x] ID 搜索显示游戏中的真实名称（英文、日文和中文）
 - [x] 会记住你在游戏中选择的语言
+- [x] Phantom GM Tools 会从最新 Release 自动更新自身
+- [x] GM Tools 中显示 Nikke 及其服装的立绘
+- [x] 服务器可运行在未 root 的 Android（Termux）上，并可在已 root 的 Android（Magisk）上游玩
 
 ### 待完成
 - [ ] 更多近期活动内容
@@ -89,7 +92,7 @@
 
 ## Android
 
-`android/` 中包含脚本和打过补丁的 `libsodium`，可在已 root（Magisk）的 Android 设备上连接局域网内的 Phantom 服务器游玩。详见 [`android/README.md`](android/README.md)。
+`android/` 中包含在 Android 上游玩所需的一切：服务器可以运行在**未 root** 的 Android（Termux）上，用来玩游戏的手机（已 root、装有 Magisk）使用 `00_nikke_phantom_route` 模块，通过自带的 DNS 把 NIKKE 指向服务器。详见 [`android/README.md`](android/README.md)。
 
 ---
 

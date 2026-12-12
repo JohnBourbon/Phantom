@@ -37,7 +37,7 @@
 
 **.NET のインストールもビルドも不要です。** Phantom GM Tools がこのリポジトリのソースをダウンロードし、ポータブル版 .NET を使ってサーバーをビルドして `%LOCALAPPDATA%\PhantomGMTools\server` にインストールします。新しいコミットがあるたびにセーブデータに触れずに自動更新します。
 
-1. [Releases](https://github.com/jhon1466/Phantom/releases) から `Phantom-GM-Tools.exe` をダウンロードし、**管理者として**実行します。
+1. [Releases](https://github.com/jhon1466/Phantom/releases) から `Phantom-GM-Tools.exe` をダウンロードし、**管理者として**実行します。以降は起動時に新しいバージョンがあれば**自動で更新**されます。
 2. **サーバー · アップデート** で **サーバーをインストール** を押します（初回は数分かかります）。
 3. **ステップ 1：** NIKKE のフォルダーを選び、**Phantom を有効化** を押します。
 4. **ステップ 2：** **起動** を押してサーバーを起動します。
@@ -47,7 +47,7 @@
 
 内蔵ランチャーが Phantom にログインし、公式ランチャーを使わずに NIKKE を直接起動します。最初に作成したアカウントが管理者になり、GM Tools はそのアカウントで自動的に管理パネルにログインします。
 
-公式サーバーに戻すには **公式に戻す** を押してください。GM Tools がゲームを元の状態に戻します。
+公式サーバーに戻すには **公式に戻す** を押してください。GM Tools がゲームを元の状態に戻します。Phantom と公式ランチャーは同じリソースフォルダーを共有するため、ゲームを再ダウンロードする必要はありません。
 
 ---
 
@@ -81,6 +81,9 @@
 - [x] コミットごとに Releases でビルドを公開
 - [x] ID 検索でゲーム内の実際の名前を表示（英語・日本語・中国語）
 - [x] ゲーム内で選んだ言語を次回も保持
+- [x] Phantom GM Tools が最新の Release から自動更新
+- [x] GM Tools に Nikke とコスチュームの立ち絵を表示
+- [x] root 化していない Android（Termux）でサーバーを動かし、root 化した Android（Magisk）でプレイ
 
 ### 今後の予定
 - [ ] 最近のイベントのコンテンツ追加
@@ -89,7 +92,7 @@
 
 ## Android
 
-`android/` には、root 化（Magisk）した Android 端末からローカルネットワーク上の Phantom サーバーで遊ぶためのスクリプトとパッチ済み `libsodium` が入っています。詳しくは [`android/README.md`](android/README.md) を参照してください。
+`android/` には Android で遊ぶためのものが揃っています。サーバーは **root 化していない** Android（Termux）で動かせ、プレイ用の端末（root 化・Magisk）は `00_nikke_phantom_route` モジュールを使い、独自の DNS で NIKKE をサーバーへ向けます。詳しくは [`android/README.md`](android/README.md) を参照してください。
 
 ---
 
