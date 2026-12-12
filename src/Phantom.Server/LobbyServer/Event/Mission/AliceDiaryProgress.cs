@@ -69,7 +69,8 @@ internal static class AliceDiaryProgress
             if (owner is null ||
                 !data.CharacterTable.TryGetValue(owner.Tid, out var characterData) ||
                 characterData.NameCode != AliceNameCode ||
-                characterData.WeaponType != collection.WeaponType)
+                !data.CharacterShotTable.TryGetValue(characterData.ShotId, out var shot) ||
+                shot.WeaponType != collection.WeaponType)
                 return;
 
             Report(user, context, Trigger.AliceEquipCollectionItemSR, 1);
