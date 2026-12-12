@@ -7,6 +7,9 @@ namespace Phantom.Server.LobbyServer.Event.Mission;
 [GameRequest("/event/dailymission/obtainreward")]
 public class ObtainDailyMissionReward : LobbyMessage
 {
+    private const int AliceDiaryEventId = 20002;
+    private const bool BypassAliceDiaryPrerequisiteForTesting = true;
+
     protected override async Task HandleAsync()
     {
         var request = await ReadData<ReqObtainDailyEventReward>();
@@ -78,7 +81,8 @@ public class ObtainDailyMissionReward : LobbyMessage
 
     internal static bool HasUnlockedEvent(User user, DailyMissionEventSettingRecord_Raw setting)
     {
-        return setting.OpenConditionDailyEventId == 0 ||
+        return (BypassAliceDiaryPrerequisiteForTesting && setting.EventId == AliceDiaryEventId) ||
+            setting.OpenConditionDailyEventId == 0 ||
             (GameData.Instance.DailyEventTable.TryGetValue(setting.OpenConditionDailyEventId, out var prerequisite) &&
                 user.EventMissionInfo.TryGetValue(prerequisite.EventId, out var previousEvent) &&
                 previousEvent.MissionIdList.Contains(prerequisite.Id));
