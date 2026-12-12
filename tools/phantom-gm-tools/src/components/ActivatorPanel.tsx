@@ -59,11 +59,18 @@ export default function ActivatorPanel(props: {
   };
   const short = (v?: VersionInfo | null) => (v ? v.commit.slice(0, 7) : '—');
 
-  async function checkUpdates(allowAuto = false) {
+  async function checkUpdates(allowAuto = false, manual = false) {
     setChecking(true);
     try {
       const st = await invoke<UpdateStatus>('updater_status');
       setUpd(st);
+      if (manual) {
+        if (st.checkError) props.onNotify(st.checkError, true);
+        else if (st.repoEmpty || !st.latest) props.onNotify(tr('Todavía no hay versiones publicadas.'));
+        else if (!st.serverInstalled) props.onNotify(tr('Hay una versión disponible: instala el servidor.'));
+        else if (st.updateAvailable) props.onNotify(tr('Hay una actualización del servidor disponible.'));
+        else props.onNotify(tr('El servidor está al día.'));
+      }
       if (allowAuto && autoUpdate() && st.updateAvailable && !st.busy && !updating()) {
         await runUpdate();
       }
@@ -103,7 +110,7 @@ export default function ActivatorPanel(props: {
   const [hasSavedPassword, setHasSavedPassword] = createSignal(false);
   const [playing, setPlaying] = createSignal(false);
 
-  async function refreshStatus() {
+  async function refreshStatus(manual = false) {
     try {
       const s = await invoke<ActivatorStatus>('get_activator_status');
       setStatus(s);
@@ -111,6 +118,7 @@ export default function ActivatorPanel(props: {
       setServerIp(s.settings.serverIp || '127.0.0.1');
       setOfflineMode(s.settings.offlineMode);
       setServerExe(s.settings.serverExePath || '');
+      if (manual === true) props.onNotify(tr('Estado actualizado.'));
     } catch (err) {
       props.onNotify(String(err), true);
     }
@@ -288,7 +296,7 @@ export default function ActivatorPanel(props: {
           <h2 class="section-title">{tr('Inicio Rápido: Activar Juego y Servidor')}</h2>
           <p class="section-subtitle">{tr('Paso 1: Activa NIKKE PC · Paso 2: Enciende Phantom.Server (si juegas local) · Paso 3: Inicia sesión y juega')}</p>
         </div>
-        <button class="quiet-button" onClick={refreshStatus}>
+        <button class="quiet-button" onClick={() => refreshStatus(true)}>
           <RefreshCw size={13} /> {tr('Actualizar estado')}
         </button>
       </div>
@@ -363,7 +371,7 @@ export default function ActivatorPanel(props: {
                   ? tr('Actualizar servidor')
                   : tr('Servidor al día')}
           </button>
-          <button class="secondary-button" disabled={checking() || updating()} onClick={() => checkUpdates()}>
+          <button class="secondary-button" disabled={checking() || updating()} onClick={() => checkUpdates(false, true)}>
             <RefreshCw size={14} /> {checking() ? tr('Buscando...') : tr('Buscar actualizaciones')}
           </button>
           <button class="quiet-button ml-auto" onClick={() => invoke('updater_open_folder')}>
