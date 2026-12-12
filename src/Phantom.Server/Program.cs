@@ -189,8 +189,15 @@ internal class Program
                 <html lang="en">
                 <head><meta charset="utf-8"><title>Phantom Cash Shop</title></head>
                 <body>
-                  <h1>Purchase complete</h1>
-                  <p>The Phantom server recorded your simulated purchase. Close this page and return to the Cash Shop.</p>
+                  <p>Returning to the Cash Shop. Close this window if it stays open.</p>
+                  <script>
+                    const message = JSON.stringify({ INTLMethod: "closeWebView" });
+                    if (window.chrome?.webview) {
+                      window.chrome.webview.postMessage(message);
+                    } else if (window.tbs_external?.nativeCall) {
+                      window.tbs_external.nativeCall("closeWebView", [message]);
+                    }
+                  </script>
                 </body>
                 </html>
                 """, "text/html; charset=utf-8"));

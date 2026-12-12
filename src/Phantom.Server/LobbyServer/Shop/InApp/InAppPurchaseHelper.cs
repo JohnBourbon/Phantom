@@ -46,6 +46,27 @@ internal static class InAppPurchaseHelper
         }
     }
 
+    public static ResGetJupiterOrderDetail GetSimulatedOrderDetail(User user, string referenceId)
+    {
+        var response = new ResGetJupiterOrderDetail { ReferenceId = referenceId };
+        if (!GameConfig.Root.EnablePurchaseSimulation)
+            return response;
+
+        lock (user)
+        {
+            if (!user.CashShopReceipts.TryGetValue(referenceId, out var receipt))
+                return response;
+
+            response.Status = "SUCCESS";
+            response.TransactionId = referenceId;
+            response.OriginAmount = FindMidasProduct(receipt.ProductId)?.Cost?.Replace(',', '.') ?? "0";
+            response.PayAmount = "0";
+            response.PreferentialAmount = "0";
+            response.CurrencyType = "USD";
+            return response;
+        }
+    }
+
     public static NetRewardData TakePendingReward(User user, string productId, string token)
     {
         lock (user)
