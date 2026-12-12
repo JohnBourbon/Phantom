@@ -6,8 +6,6 @@
 //! (database, gamecommon.json, downloaded game data, logs).
 
 use crate::activator::{self, ServerProcessState};
-use phantom_gm_tools::update_source::GitHubSource;
-pub use phantom_gm_tools::update_source::UpdateSource;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{self, BufRead, BufReader, Write};
@@ -17,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub const REPO: &str = "jhon1466/Phantom";
+pub const BRANCH: &str = "main";
 const USER_AGENT: &str = "PhantomGMTools-Updater";
 /// Always the latest .NET 10 SDK for Windows x64 (Microsoft's official redirect).
 const DOTNET_SDK_URL: &str = "https://aka.ms/dotnet/10.0/dotnet-sdk-win-x64.zip";
@@ -41,7 +40,6 @@ pub struct VersionInfo {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateStatus {
     pub repo: String,
-    pub branch: String,
     pub installed: Option<VersionInfo>,
     pub latest: Option<VersionInfo>,
     pub update_available: bool,
@@ -111,19 +109,18 @@ fn http() -> Result<reqwest::Client, String> {
 }
 
 /// Latest commit of the branch, or None when the repository has no commits yet.
-async fn latest_commit(source: &GitHubSource) -> Result<Option<VersionInfo>, String> {
+async fn latest_commit() -> Result<Option<VersionInfo>, String> {
+    let url = format!("https://api.github.com/repos/{REPO}/commits/{BRANCH}");
     let resp = http()?
-        .get(source.branch_url())
+        .get(&url)
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
         .map_err(|e| format!("No se pudo consultar GitHub: {e}"))?;
     let status = resp.status().as_u16();
-    if status == 409 {
+    // 409: empty repository; 404/422: the branch does not exist yet.
+    if status == 409 || status == 404 || status == 422 {
         return Ok(None);
-    }
-    if status == 404 || status == 422 {
-        return Err("GitHub no encontró el repositorio público o la rama indicada.".to_string());
     }
     if status == 403 || status == 429 {
         return Err("GitHub limitó las consultas; se volverá a intentar más tarde.".to_string());
@@ -131,11 +128,10 @@ async fn latest_commit(source: &GitHubSource) -> Result<Option<VersionInfo>, Str
     if !resp.status().is_success() {
         return Err(format!("GitHub respondió HTTP {status}"));
     }
-    let response: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
-    let v = &response["commit"];
+    let v: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
     let commit = v["sha"].as_str().unwrap_or_default().to_string();
-    if commit.len() != 40 || !commit.bytes().all(|c| c.is_ascii_hexdigit()) {
-        return Err("GitHub no devolvió un commit válido para la rama indicada.".to_string());
+    if commit.is_empty() {
+        return Ok(None);
     }
     let message = v["commit"]["message"]
         .as_str()
@@ -244,13 +240,12 @@ pub fn ensure_game_key(previous_exe: Option<&Path>) -> bool {
     true
 }
 
-pub async fn status(state: &UpdaterState, source: UpdateSource) -> Result<UpdateStatus, String> {
-    let source = source.github()?;
+pub async fn status(state: &UpdaterState) -> UpdateStatus {
     let previous = activator::load_settings().server_exe_path;
     let previous = PathBuf::from(previous.trim());
     let _ = tauri::async_runtime::spawn_blocking(move || ensure_game_key(Some(&previous))).await;
     let installed = installed_version();
-    let (latest, repo_empty, check_error) = match latest_commit(&source).await {
+    let (latest, repo_empty, check_error) = match latest_commit().await {
         Ok(Some(v)) => (Some(v), false, None),
         Ok(None) => (None, true, None),
         Err(e) => (None, false, Some(e)),
@@ -260,9 +255,8 @@ pub async fn status(state: &UpdaterState, source: UpdateSource) -> Result<Update
         (None, Some(_)) => true,
         _ => false,
     };
-    Ok(UpdateStatus {
-        repo: source.repo,
-        branch: source.branch,
+    UpdateStatus {
+        repo: REPO.to_string(),
         update_available,
         repo_empty,
         check_error,
@@ -272,7 +266,7 @@ pub async fn status(state: &UpdaterState, source: UpdateSource) -> Result<Update
         busy: state.busy.load(Ordering::SeqCst),
         installed,
         latest,
-    })
+    }
 }
 
 /// Downloads `url` to `dest`, reporting progress every 10%.
@@ -595,16 +589,14 @@ pub async fn update(
     state: &UpdaterState,
     proc_state: &ServerProcessState,
     previous_exe: Option<PathBuf>,
-    source: UpdateSource,
 ) -> Result<String, String> {
-    let source = source.github()?;
     if state.busy.swap(true, Ordering::SeqCst) {
         return Err("Ya hay una actualización en curso.".to_string());
     }
     if let Ok(mut l) = state.log.lock() {
         l.clear();
     }
-    let result = run_update(state, proc_state, previous_exe, &source).await;
+    let result = run_update(state, proc_state, previous_exe).await;
     match &result {
         Ok(msg) => state.push(format!("✔ {msg}")),
         Err(e) => state.push(format!("✖ {e}")),
@@ -617,13 +609,9 @@ async fn run_update(
     state: &UpdaterState,
     proc_state: &ServerProcessState,
     previous_exe: Option<PathBuf>,
-    update_source: &GitHubSource,
 ) -> Result<String, String> {
-    state.push(format!(
-        "• Buscando la última versión en github.com/{} ({})...",
-        update_source.repo, update_source.branch
-    ));
-    let latest = latest_commit(update_source)
+    state.push(format!("• Buscando la última versión en github.com/{REPO}..."));
+    let latest = latest_commit()
         .await?
         .ok_or_else(|| "El repositorio todavía no tiene versiones publicadas.".to_string())?;
     let short = &latest.commit[..latest.commit.len().min(7)];
@@ -639,7 +627,7 @@ async fn run_update(
 
     state.push("• Descargando el código del servidor...");
     let src_zip = work.join(format!("phantom-{short}.zip"));
-    let url = update_source.archive_url(&latest.commit);
+    let url = format!("https://codeload.github.com/{REPO}/zip/{}", latest.commit);
     download(state, &url, &src_zip, "código").await?;
     {
         let (z, d) = (src_zip.clone(), source.clone());
