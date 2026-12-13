@@ -36,6 +36,7 @@ type UserSummary = {
   isAdmin: boolean;
   isBanned: boolean;
   sickpulls: boolean;
+  unlimitedAdvise?: boolean;
   characterCount: number;
   lastNormalStageCleared: number;
 };
@@ -157,6 +158,7 @@ export default function GMApp() {
   const [editIsAdmin, setEditIsAdmin] = createSignal(false);
   const [editIsBanned, setEditIsBanned] = createSignal(false);
   const [editSickpulls, setEditSickpulls] = createSignal(false);
+  const [editUnlimitedAdvise, setEditUnlimitedAdvise] = createSignal(false);
 
   // Characters & Overload Gear
   const [characters, setCharacters] = createSignal<CharacterRow[]>([]);
@@ -399,6 +401,7 @@ export default function GMApp() {
     setEditIsAdmin(u.isAdmin);
     setEditIsBanned(u.isBanned);
     setEditSickpulls(u.sickpulls);
+    setEditUnlimitedAdvise(!!u.unlimitedAdvise);
     setCharDetail(null);
     try {
       const cur = await api<{ currencies: CurrencyRow[]; availableTypes: CurrencyTypeOption[] }>(
@@ -420,6 +423,7 @@ export default function GMApp() {
         isAdmin: editIsAdmin(),
         isBanned: editIsBanned(),
         sickpulls: editSickpulls(),
+        unlimitedAdvise: editUnlimitedAdvise(),
       });
       notify(`Cuenta #${id} actualizada.`);
       await refreshUsers();
@@ -983,6 +987,9 @@ export default function GMApp() {
                       </label>
                       <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" class="accent-[#e5b94c]" checked={editSickpulls()} onChange={(e) => setEditSickpulls(e.currentTarget.checked)} /> {tr('Sick Pulls (SSR)')}
+                      </label>
+                      <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" class="accent-[#e5b94c]" checked={editUnlimitedAdvise()} onChange={(e) => setEditUnlimitedAdvise(e.currentTarget.checked)} /> {tr('Consultas ilimitadas')}
                       </label>
                     </div>
 

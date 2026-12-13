@@ -94,6 +94,7 @@ const T: Record<string, [string, string, string]> = {
   'Administrador': ['Administrator', '管理者', '管理员'],
   'Baneado': ['Banned', 'BAN 済み', '已封禁'],
   'Sick Pulls (SSR)': ['Sick Pulls (SSR)', '神引き (SSR)', '欧皇抽卡 (SSR)'],
+  'Consultas ilimitadas': ['Unlimited Advise', '相談無制限', '无限咨询'],
   'Guardar Perfil': ['Save Profile', 'プロフィールを保存', '保存资料'],
   'Nueva contraseña...': ['New password...', '新しいパスワード...', '新密码...'],
   'Cambiar Clave': ['Change Password', 'パスワード変更', '修改密码'],
