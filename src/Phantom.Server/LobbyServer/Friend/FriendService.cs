@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Models;
+using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Friend;
 
@@ -50,6 +51,15 @@ internal sealed class FriendService(User user, GameContext context)
     }
 
     private bool Exists(ulong id) => id != 0 && Profiles.ContainsKey(id);
+
+    private NetWholeUserData GetProfileWithTeamCombat(ulong id)
+    {
+        var profile = Profiles[id];
+        if (JsonDb.GetUser(id) is { } player)
+            profile.TeamCombat = NetUtils.GetDisplayedTeam(player).TeamCombat;
+        return profile;
+    }
+
     private bool Blocked(ulong first, ulong second) => state.Blocks.Any(x =>
         (x.Owner == first && x.Target == second) || (x.Owner == second && x.Target == first));
     private FriendRelationship? Relationship(ulong id) => state.Relationships.FirstOrDefault(x =>
@@ -89,7 +99,7 @@ internal sealed class FriendService(User user, GameContext context)
             bool claimed = state.Gifts.Any(x => x.Sender == other && x.Recipient == Me && x.ClaimedDay == Day);
             response.Friend.Add(new NetUserFriendData
             {
-                User = Profiles[other],
+                User = GetProfileWithTeamCombat(other),
                 State = (int)(accepted ? RelationshipState.Accepted
                     : sentByMe ? RelationshipState.Sent : RelationshipState.Received),
                 Type = accepted ? 0 : (int)(sentByMe ? RequestDirection.Outgoing : RequestDirection.Incoming),
@@ -100,7 +110,7 @@ internal sealed class FriendService(User user, GameContext context)
         }
 
         foreach (var block in state.Blocks.Where(x => x.Owner == Me && Exists(x.Target)))
-            response.Blacklist.Add(new NetUserFriendData { User = Profiles[block.Target] });
+            response.Blacklist.Add(new NetUserFriendData { User = GetProfileWithTeamCombat(block.Target) });
 
         return response;
     }
@@ -163,7 +173,7 @@ internal sealed class FriendService(User user, GameContext context)
         if (response.Result == AcceptFriendResult.Success)
         {
             if (accept)
-                response.Friend = Profiles[target];
+                response.Friend = GetProfileWithTeamCombat(target);
             Save();
         }
         return response;
