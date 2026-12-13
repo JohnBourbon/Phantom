@@ -49,6 +49,8 @@ turn_off() {
   R=$(grep -o '^REMOTE=[0-9.]*' "$MOD/service.sh" | cut -d= -f2)
   iptables -t nat -S OUTPUT | grep -F -e "${S:-x.x}" -e "${R:-x.x}" -e "127.0.0.1:5300" | sed 's/^-A/-D/' |
     while read -r r; do eval iptables -t nat $r; done
+  ip6tables -S OUTPUT | grep -e "--dport 53" | grep REJECT | sed 's/^-A/-D/' |
+    while read -r r; do eval ip6tables $r; done
   D=$(libdir); [ "$(sha "$D/libsodium.so")" = "$(sha $SOD/libsodium_phantom.so)" ] && put_lib $SOD/libsodium_orig.so
   [ -n "$STATE" ] && reconnect
   echo "$(date) Phantom OFF (official)" >> $LOG
