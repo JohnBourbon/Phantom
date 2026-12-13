@@ -13,9 +13,8 @@ internal sealed class FriendService(User user, GameContext context)
     private const int MaxClaims = 15;
     private const int PointsPerGift = 2;
 
-    // The protobuf fields are integers. Leave zero unset for request rows so
-    // each pending request has an explicit state and direction on the wire.
-    private enum RelationshipState { Pending = 1, Accepted = 2 }
+    // The client displayed a row with state 1 as an accepted friendship.
+    private enum RelationshipState { Accepted = 1, Pending = 2 }
     private enum RequestDirection { Outgoing = 1, Incoming = 2 }
     private enum GiftState { Unavailable, Available, Claimed }
 
