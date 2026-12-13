@@ -47,7 +47,7 @@ NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre 
 
 ## Instalar en el teléfono para jugar (con root)
 
-1. Copia el módulo a `/data/adb/modules/00_nikke_phantom_route/` con esta estructura y pon la IP del servidor en `SERVER=` de `service.sh` y en `phantom_dns.py`:
+1. Copia el módulo a `/data/adb/modules/00_nikke_phantom_route/` con esta estructura y pon la IP **de tu propio servidor** en `SERVER=` de `service.sh` y en `SERVER_IP` de `phantom_dns.py`. Vienen vacías a propósito: si `SERVER=` está vacía, el módulo no hace nada y lo anota en `/data/local/tmp/nikke_phantom_route.log`. `REMOTE=` es opcional; déjala vacía si no tienes VPS:
    ```
    module.prop
    service.sh                                  (00_nikke_phantom_route.service.sh)
@@ -85,7 +85,7 @@ La actualización vuelve a poner el `libsodium.so` original ("Failed to load" y 
 ## Cuando cambia algo del SERVIDOR
 
 - **Otra IP:** `SERVER=` en `service.sh` del módulo y `SERVER_IP` en `phantom_dns.py`. Reinicia el DNS y el teléfono.
-- **Otra VPS para datos móviles:** `REMOTE=` en `service.sh`. La VPS solo tiene que dejar pasar el puerto 8443 (el túnel `frp` del servidor).
+- **VPS para datos móviles (opcional):** `REMOTE=` en `service.sh`; vacía, el módulo solo funciona en tu wifi. La VPS solo tiene que dejar pasar el puerto 8443 (el túnel `frp` del servidor).
 - **Otra llave del servidor** (`JsonDb.ServerPublicKey`): `python -I patch_libsodium.py libsodium_orig.so libsodium_phantom.so <pubkey_base64>` y vuelve a instalarlo.
 - **Otra CA de Phantom:** cambia `eeb98093.0` en el módulo (nuevo hash) y reinicia.
 

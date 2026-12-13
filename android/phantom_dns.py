@@ -2,7 +2,7 @@
 """Tiny DNS for Phantom: NIKKE's login and lobby domains resolve to this server, the rest is forwarded."""
 import socket, struct, threading
 
-SERVER_IP = "YOUR_SERVER_IP"
+SERVER_IP = ""  # REQUIRED: this server's LAN IP, e.g. "192.168.1.50"
 PORT = 5300
 UPSTREAM = ("8.8.8.8", 53)
 NAMES = {
@@ -47,6 +47,8 @@ def handle(sock, d, addr):
         pass
 
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+if not SERVER_IP:
+    raise SystemExit("phantom_dns.py: set SERVER_IP at the top of this file")
 s.bind(("0.0.0.0", PORT))
 while True:
     d, addr = s.recvfrom(4096)
