@@ -183,6 +183,24 @@ internal class Program
             app.MapGet("/prdenv/{**all}", AssetDownloadUtil.HandleReq);
             app.MapGet("/PC/{**all}", AssetDownloadUtil.HandleReq);
             app.MapGet("/media/{**all}", AssetDownloadUtil.HandleReq);
+            app.MapGet("/cash-shop/complete", () => Results.Content(
+                """
+                <!doctype html>
+                <html lang="en">
+                <head><meta charset="utf-8"><title>Phantom Cash Shop</title></head>
+                <body>
+                  <p>Returning to the Cash Shop. Close this window if it stays open.</p>
+                  <script>
+                    const message = JSON.stringify({ INTLMethod: "closeWebView" });
+                    if (window.chrome?.webview) {
+                      window.chrome.webview.postMessage(message);
+                    } else if (window.tbs_external?.nativeCall) {
+                      window.tbs_external.nativeCall("closeWebView", [message]);
+                    }
+                  </script>
+                </body>
+                </html>
+                """, "text/html; charset=utf-8"));
             app.MapPost("/rqd/sync", HandleRqd);
 
             // Diagnostic: echo the received request body's length + SHA256 so we can
