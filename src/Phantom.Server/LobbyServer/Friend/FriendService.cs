@@ -71,7 +71,8 @@ internal sealed class FriendService(User user, GameContext context)
         var eligible = EligibleGifts().Select(x => x.Sender).ToHashSet();
         var response = new ResGetFriendData
         {
-            SendFriendshipCount = SentToday,
+            // The client subtracts this remaining quota to show how many sends were used.
+            SendFriendshipCount = Math.Max(0, MaxFriends - SentToday),
             ReceiveFriendshipCount = ClaimedToday,
             StackedFriendshipCount = Math.Min(MaxClaims - ClaimedToday, eligible.Count) * PointsPerGift,
             TodayFriendshipCount = state.Gifts.Count(x => x.Recipient == Me && x.SentDay == Day && !x.Revoked) * PointsPerGift
