@@ -45,7 +45,7 @@ public sealed class RecommendFriends : FriendMessage<ReqRecommendFriendList, Res
         => new() { Users = { service.Find() } };
 }
 
-[GameRequest("/friend/request")]
+[GameRequest("/Friend/SendRequest")]
 public sealed class RequestFriend : FriendMessage<ReqRequestFriend, ResRequestFriend>
 {
     private protected override ResRequestFriend Handle(FriendService service, ReqRequestFriend request)
