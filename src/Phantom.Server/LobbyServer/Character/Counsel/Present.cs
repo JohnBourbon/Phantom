@@ -102,7 +102,12 @@ public class Present : LobbyMessage
             user.AddTrigger(Trigger.CharacterAttractiveLevelMax, bondInfo.Lv, req.NameCode);
         }
 
-        response.Attractive = bondInfo;
+        lock (user)
+        {
+            user.ResetDataIfNeeded();
+            response.Attractive = bondInfo.Clone();
+            response.Attractive.CanCounselToday = user.CanCounselToday(req.NameCode);
+        }
         response.Exp = new NetIncreaseExpData
         {
             NameCode = bondInfo.NameCode,

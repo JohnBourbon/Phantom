@@ -14,7 +14,7 @@ public class QuickCounsel : LobbyMessage
         lock (user)
         {
             user.ResetDataIfNeeded();
-            response = user.TryConsumeDailyCounsel() ? PerformCounsel(user, req) : new();
+            response = user.TryConsumeDailyCounsel(req.NameCode) ? PerformCounsel(user, req) : new();
         }
 
         await WriteDataAsync(response);
@@ -23,7 +23,7 @@ public class QuickCounsel : LobbyMessage
     private ResCharacterQuickCounsel PerformCounsel(User user, ReqCharacterQuickCounsel req)
     {
         ResCharacterQuickCounsel response = new();
-        bool hasCounselRemaining = user.GetDailyCounselCount() > 0;
+        bool canCounselToday = user.CanCounselToday(req.NameCode);
 
         foreach (KeyValuePair<CurrencyType, long> currency in user.Currency)
         {
@@ -38,7 +38,7 @@ public class QuickCounsel : LobbyMessage
             int beforeExp = bondInfo.Exp;
 
             bondInfo.CounseledCount++;
-            bondInfo.CanCounselToday = hasCounselRemaining;
+            bondInfo.CanCounselToday = canCounselToday;
             if (bondInfo.Lv < user.GetMaxAttractiveLevel(req.NameCode))
             {
                 bondInfo.Exp += 100;
@@ -64,7 +64,7 @@ public class QuickCounsel : LobbyMessage
                 Exp = 100,
                 CounseledCount = 1,
                 IsFavorites = false,
-                CanCounselToday = hasCounselRemaining,
+                CanCounselToday = canCounselToday,
                 Lv = 1
             };
             UpdateAttractiveLevel(data);

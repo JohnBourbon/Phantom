@@ -17,7 +17,7 @@ public class GetCharacterAttractiveList : LobbyMessage
             foreach (var item in user.BondInfo)
             {
                 var snapshot = item.Clone();
-                snapshot.CanCounselToday = response.CounselAvailableCount > 0;
+                snapshot.CanCounselToday = user.CanCounselToday(item.NameCode);
                 response.Attractives.Add(snapshot);
             }
         }

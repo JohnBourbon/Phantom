@@ -14,7 +14,7 @@ public class DoCounsel : LobbyMessage
         lock (user)
         {
             user.ResetDataIfNeeded();
-            response = user.TryConsumeDailyCounsel() ? PerformCounsel(user, req) : new();
+            response = user.TryConsumeDailyCounsel(req.NameCode) ? PerformCounsel(user, req) : new();
         }
 
         await WriteDataAsync(response);
@@ -23,7 +23,7 @@ public class DoCounsel : LobbyMessage
     private ResCharacterCounsel PerformCounsel(User user, ReqCharacterCounsel req)
     {
         ResCharacterCounsel response = new();
-        bool hasCounselRemaining = user.GetDailyCounselCount() > 0;
+        bool canCounselToday = user.CanCounselToday(req.NameCode);
 
         foreach (KeyValuePair<CurrencyType, long> currency in user.Currency)
         {
@@ -40,7 +40,7 @@ public class DoCounsel : LobbyMessage
             currentBondInfo.CounseledCount++;
             if (!currentBondInfo.CounselDialogCompleteIds.Contains(req.CounselTid))
                 currentBondInfo.CounselDialogCompleteIds.Add(req.CounselTid);
-            currentBondInfo.CanCounselToday = hasCounselRemaining;
+            currentBondInfo.CanCounselToday = canCounselToday;
             if (currentBondInfo.Lv < user.GetMaxAttractiveLevel(req.NameCode))
             {
                 currentBondInfo.Exp += 100;
@@ -73,7 +73,7 @@ public class DoCounsel : LobbyMessage
                 Exp = 100,
                 CounseledCount = 1,
                 IsFavorites = false,
-                CanCounselToday = hasCounselRemaining,
+                CanCounselToday = canCounselToday,
                 Lv = 1
             };
             data.CounselDialogCompleteIds.Add(req.CounselTid);
