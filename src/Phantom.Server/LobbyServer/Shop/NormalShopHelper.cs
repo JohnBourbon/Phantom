@@ -189,6 +189,13 @@ public static class NormalShopHelper
     public static bool TryPurchase(User user, int shopCategory, IReadOnlyCollection<PurchaseRequest> requests,
         out List<PurchasedProduct> purchased, out List<NetUserCurrencyData> currencies, out List<NetUserItemData> items)
     {
+        lock (user)
+            return TryPurchaseLocked(user, shopCategory, requests, out purchased, out currencies, out items);
+    }
+
+    private static bool TryPurchaseLocked(User user, int shopCategory, IReadOnlyCollection<PurchaseRequest> requests,
+        out List<PurchasedProduct> purchased, out List<NetUserCurrencyData> currencies, out List<NetUserItemData> items)
+    {
         purchased = [];
         currencies = [];
         items = [];
@@ -227,25 +234,35 @@ public static class NormalShopHelper
 
         var currencyCosts = resolved
             .Where(x => x.Product.PriceType == PriceType.Currency)
-            .GroupBy(x => x.Product.PriceId)
-            .ToDictionary(x => x.Key, x => x.Sum(y => checked(y.Product.PriceValue * y.Request.Quantity)));
+            .GroupBy(x => (CurrencyType)x.Product.PriceId)
+            .ToDictionary(x => x.Key, x => x.Sum(y => (long)y.Product.PriceValue * y.Request.Quantity));
         var itemCosts = resolved
             .Where(x => x.Product.PriceType == PriceType.Item)
             .GroupBy(x => x.Product.PriceId)
             .ToDictionary(x => x.Key, x => x.Sum(y => checked(y.Product.PriceValue * y.Request.Quantity)));
 
-        if (currencyCosts.Any(x => !user.CanSubtractCurrency((CurrencyType)x.Key, x.Value)))
-            return false;
-        if (itemCosts.Any(x => (user.Items.FirstOrDefault(i => i.ItemType == x.Key)?.Count ?? 0) < x.Value))
+        if (currencyCosts.TryGetValue(CurrencyType.FreeCash, out long gemCost))
+        {
+            long freeGemCost = Math.Min(gemCost, user.Currency.GetValueOrDefault(CurrencyType.FreeCash));
+            long paidGemCost = gemCost - freeGemCost;
+            currencyCosts[CurrencyType.FreeCash] = freeGemCost;
+            if (paidGemCost > 0)
+                currencyCosts[CurrencyType.ChargeCash] =
+                    checked(currencyCosts.GetValueOrDefault(CurrencyType.ChargeCash) + paidGemCost);
+        }
+
+        if (currencyCosts.Any(x => !user.CanSubtractCurrency(x.Key, x.Value)) ||
+            itemCosts.Any(x => (user.Items.FirstOrDefault(i => i.ItemType == x.Key)?.Count ?? 0) < x.Value))
             return false;
 
         foreach (var cost in currencyCosts)
         {
-            user.SubtractCurrency((CurrencyType)cost.Key, cost.Value);
+            if (cost.Value > 0)
+                user.SubtractCurrency(cost.Key, cost.Value);
             currencies.Add(new NetUserCurrencyData
             {
-                Type = cost.Key,
-                Value = user.GetCurrencyVal((CurrencyType)cost.Key),
+                Type = (int)cost.Key,
+                Value = user.GetCurrencyVal(cost.Key),
             });
         }
 
