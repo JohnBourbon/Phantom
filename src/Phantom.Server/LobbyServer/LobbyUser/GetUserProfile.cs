@@ -18,6 +18,7 @@ public class GetUserProfile : LobbyMessage
             {
                 User = LobbyHandler.CreateWholeUserDataFromDbUser(user),
                 LastActionAt = DateTimeOffset.UtcNow.Ticks,
+                Exp = user.userPointData.ExperiencePoint,
             };
             response.Data.CharacterCount.Add(new NetCharacterCount() { Count = user.Characters.Count });
             response.Data.CostumeCount = user.CostumeList.Count;
