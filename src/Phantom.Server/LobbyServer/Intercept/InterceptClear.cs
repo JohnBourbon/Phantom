@@ -34,6 +34,12 @@ public class ClearInterceptData : LobbyMessage
         };
 
         user.AddTrigger(Data.Trigger.InterceptClear, 1);
+        if (req.Damage > 0 && user.ResetableData.InterceptionTickets >= 0)
+        {
+            user.AddTrigger(req.Intercept is 0 or 1
+                ? Data.Trigger.InterceptNormalClearWithCondition
+                : Data.Trigger.InterceptSpecialClearWithCondition, 1);
+        }
 
         JsonDb.Save();
 

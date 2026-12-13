@@ -135,6 +135,7 @@ public class LoginEventData
 // EventMissionData
 public class EventMissionData
 {
+    public long DailyEventJoinedAt { get; set; }
     public List<int> MissionIdList { get; set; } = [];
     public List<int> DailyMissionIdList { get; set; } = [];
     public int LastDay { get; set; } = 0; // yyyyMMdd
