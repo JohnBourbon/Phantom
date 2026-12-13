@@ -93,7 +93,7 @@ public sealed class DeleteFriends : FriendMessage<ReqDeleteFriendList, ResDelete
     }
 }
 
-[GameRequest("/friend/blacklist/add")]
+[GameRequest("/friend/addblacklist")]
 public sealed class BlockFriend : FriendMessage<ReqAddBlacklist, ResAddBlacklist>
 {
     private protected override ResAddBlacklist Handle(FriendService service, ReqAddBlacklist request)
