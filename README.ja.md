@@ -18,8 +18,17 @@
 ![Android](https://img.shields.io/badge/Android-client-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 
 <a href="https://github.com/jhon1466/Phantom/releases/latest"><img src="https://img.shields.io/badge/Phantom%20GM%20Tools%20%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-7c3aed?style=for-the-badge&logo=github&logoColor=white" alt="Phantom GM Tools をダウンロード" /></a>
+<a href="https://discord.gg/sfPVdxpv98"><img src="https://img.shields.io/badge/Discord%20%E3%81%AB%E5%8F%82%E5%8A%A0-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord" /></a>
 
 [Español](README.md) · [English](README.en.md) · [中文](README.zh.md) · **日本語**
+
+</div>
+
+<div align="center">
+
+<a href="https://discord.gg/sfPVdxpv98"><img src="https://img.shields.io/badge/Discord-Discord%20%E3%81%AB%E5%8F%82%E5%8A%A0-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=404EED" alt="Discord" height="40" /></a>
+
+質問・不具合・アイデアがあれば **Discord サーバー**へどうぞ。最新情報のお知らせ、不具合の報告、インストールのサポートを行っています。
 
 </div>
 
