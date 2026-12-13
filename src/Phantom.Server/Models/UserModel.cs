@@ -11,6 +11,8 @@ public class ClearedTutorialData
 }
 public class User
 {
+    private const int BaseDailyCounselCount = 3;
+
     // User info
     [Obsolete]
     public string? Username { get; set; }
@@ -36,6 +38,7 @@ public class User
     [Obsolete]
     public bool IsAdmin { get; set; } = false;
     public bool sickpulls { get; set; } = false;
+    public bool UnlimitedAdvise { get; set; }
     public bool IsBanned { get; set; } = false;
     public int TitleId { get; set; } = 1;
     public DateTime BanStart { get; set; }
@@ -652,7 +655,44 @@ public class User
         JsonDb.Save();
     }*/
 
+    public int GetDailyCounselCount() => UnlimitedAdvise
+        ? BaseDailyCounselCount
+        : ResetableData.DailyCounselCount.GetValueOrDefault(1, BaseDailyCounselCount);
+
+    internal void SetUnlimitedAdvise(bool enabled)
+    {
+        lock (this)
+        {
+            if (UnlimitedAdvise == enabled)
+                return;
+
+            ResetData();
+            ResetableData.DailyCounselCount[1] = BaseDailyCounselCount;
+            UnlimitedAdvise = enabled;
+        }
+    }
+
+    // Call while holding the user's lock so the session and its cost are saved together.
+    internal bool TryConsumeDailyCounsel()
+    {
+        if (UnlimitedAdvise)
+            return true;
+
+        int remaining = GetDailyCounselCount();
+        if (remaining <= 0)
+            return false;
+
+        ResetableData.DailyCounselCount[1] = remaining - 1;
+        return true;
+    }
+
     public void ResetDataIfNeeded()
+    {
+        lock (this)
+            ResetData();
+    }
+
+    private void ResetData()
     {
         bool needsSave = false;
         if (InfraCoreExp > 0)
@@ -678,6 +718,7 @@ public class User
             currentSeasonData.LatestOption = new();
             ResetableData = new()
             {
+                DailyCounselCount = ResetableData.DailyCounselCount,
                 SimRoomData = new()
                 {
                     // Retain old LegacyBuffs data and currentSeason data
@@ -713,7 +754,7 @@ public class User
 
             DispatchResetCount = 0;
             ResetableData.DispatchCount = GetDispatchCount() + infracore.FunctionList[1].Function;
-            ResetableData.DailyCounselCount[1] = 3 + infracore.FunctionList[2].Function;
+            ResetableData.DailyCounselCount[1] = BaseDailyCounselCount + infracore.FunctionList[2].Function;
             GachaDailyFreePulls.Clear();
             DailyDiscountUsed = false;
 

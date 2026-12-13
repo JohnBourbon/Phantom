@@ -169,6 +169,7 @@ public partial class AdminApiController
                 isAdmin = sdk.IsAdmin,
                 isBanned = ju?.IsBanned ?? false,
                 sickpulls = ju?.sickpulls ?? false,
+                unlimitedAdvise = ju?.UnlimitedAdvise ?? false,
                 registerTime = sdk.RegisterTime,
                 characterCount = ju?.Characters.Count ?? 0,
                 lastNormalStageCleared = ju?.LastNormalStageCleared ?? 0
@@ -197,6 +198,7 @@ public partial class AdminApiController
             isAdmin = sdk.IsAdmin,
             isBanned = ju.IsBanned,
             sickpulls = ju.sickpulls,
+            unlimitedAdvise = ju.UnlimitedAdvise,
             characterCount = ju.Characters.Count,
             lastNormalStageCleared = ju.LastNormalStageCleared,
             currencies = ju.Currency.Select(kv => new { type = (int)kv.Key, name = kv.Key.ToString(), amount = kv.Value }).OrderBy(x => x.type)
@@ -218,6 +220,8 @@ public partial class AdminApiController
         if (req.Description != null) gu.Description = req.Description;
         if (req.IsBanned.HasValue) ju.IsBanned = req.IsBanned.Value;
         if (req.Sickpulls.HasValue) ju.sickpulls = req.Sickpulls.Value;
+        if (req.UnlimitedAdvise is bool unlimitedAdvise)
+            ju.SetUnlimitedAdvise(unlimitedAdvise);
 
         dbContext.SaveChanges();
         JsonDb.Save();
@@ -530,6 +534,7 @@ public class GmUserUpdateRequest
     public bool? IsAdmin { get; set; }
     public bool? IsBanned { get; set; }
     public bool? Sickpulls { get; set; }
+    public bool? UnlimitedAdvise { get; set; }
 }
 
 public class GmSetPasswordRequest
