@@ -13,8 +13,10 @@ internal sealed class FriendService(User user, GameContext context)
     private const int MaxClaims = 15;
     private const int PointsPerGift = 2;
 
-    private enum RelationshipState { Pending, Accepted }
-    private enum RequestDirection { Outgoing, Incoming }
+    // The protobuf fields are integers. Leave zero unset for request rows so
+    // each pending request has an explicit state and direction on the wire.
+    private enum RelationshipState { Pending = 1, Accepted = 2 }
+    private enum RequestDirection { Outgoing = 1, Incoming = 2 }
     private enum GiftState { Unavailable, Available, Claimed }
 
     private readonly FriendState state = JsonDb.Instance.Friends.Copy();
@@ -86,7 +88,8 @@ internal sealed class FriendService(User user, GameContext context)
             {
                 User = Profiles[other],
                 State = (int)(relationship.AcceptedAt.HasValue ? RelationshipState.Accepted : RelationshipState.Pending),
-                Type = (int)(relationship.Sender == Me ? RequestDirection.Outgoing : RequestDirection.Incoming),
+                Type = relationship.AcceptedAt.HasValue ? 0
+                    : (int)(relationship.Sender == Me ? RequestDirection.Outgoing : RequestDirection.Incoming),
                 IsSend = state.Gifts.Any(x => x.Sender == Me && x.Recipient == other && x.SentDay == Day),
                 ReceiveState = (int)(claimed ? GiftState.Claimed :
                     eligible.Contains(other) && ClaimedToday < MaxClaims ? GiftState.Available : GiftState.Unavailable)
