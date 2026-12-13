@@ -13,9 +13,9 @@ internal sealed class FriendService(User user, GameContext context)
     private const int MaxClaims = 15;
     private const int PointsPerGift = 2;
 
-    // The client displayed a row with state 1 as an accepted friendship.
-    private enum RelationshipState { Accepted = 1, Pending = 2 }
-    // For pending rows the client puts type 2 under Sent.
+    // In the client, state 1 appears in the friend list and state 2 appears
+    // under Sent regardless of the Type value.
+    private enum RelationshipState { Accepted = 1, Sent = 2, Received = 3 }
     private enum RequestDirection { Incoming = 1, Outgoing = 2 }
     private enum GiftState { Unavailable, Available, Claimed }
 
@@ -83,13 +83,15 @@ internal sealed class FriendService(User user, GameContext context)
             if (!Exists(other) || Blocked(Me, other))
                 continue;
 
+            bool accepted = relationship.AcceptedAt.HasValue;
+            bool sentByMe = relationship.Sender == Me;
             bool claimed = state.Gifts.Any(x => x.Sender == other && x.Recipient == Me && x.ClaimedDay == Day);
             response.Friend.Add(new NetUserFriendData
             {
                 User = Profiles[other],
-                State = (int)(relationship.AcceptedAt.HasValue ? RelationshipState.Accepted : RelationshipState.Pending),
-                Type = relationship.AcceptedAt.HasValue ? 0
-                    : (int)(relationship.Sender == Me ? RequestDirection.Outgoing : RequestDirection.Incoming),
+                State = (int)(accepted ? RelationshipState.Accepted
+                    : sentByMe ? RelationshipState.Sent : RelationshipState.Received),
+                Type = accepted ? 0 : (int)(sentByMe ? RequestDirection.Outgoing : RequestDirection.Incoming),
                 IsSend = state.Gifts.Any(x => x.Sender == Me && x.Recipient == other && x.SentDay == Day),
                 ReceiveState = (int)(claimed ? GiftState.Claimed :
                     eligible.Contains(other) && ClaimedToday < MaxClaims ? GiftState.Available : GiftState.Unavailable)
