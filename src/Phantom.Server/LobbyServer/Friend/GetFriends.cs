@@ -59,7 +59,7 @@ public sealed class AcceptFriend : FriendMessage<ReqAcceptFriend, ResAcceptFrien
         => service.Accept(Target(request.Fusn), request.IsAccept);
 }
 
-[GameRequest("/friend/acceptall")]
+[GameRequest("/friend/allaccept")]
 public sealed class AcceptAllFriends : FriendMessage<ReqAllAcceptFriend, ResAllAcceptFriend>
 {
     private protected override ResAllAcceptFriend Handle(FriendService service, ReqAllAcceptFriend request)
