@@ -183,7 +183,7 @@ public static class LobbyHandler
             UserTitleId = user.TitleId,
             Nickname = userDB.Nickname,
             Usn = (long)user.ID,
-            LastActionAt = DateTimeOffset.UtcNow.Ticks,
+            LastActionAt = user.LastLogin.Ticks,
             Server = 1001
         };
 
@@ -204,7 +204,7 @@ public static class LobbyHandler
             UserTitleId = user.TitleId,
             Nickname = userDB.Nickname,
             Usn = (long)user.ID,
-            LastActionAt = DateTimeOffset.UtcNow.Ticks,
+            LastActionAt = user.LastLogin.Ticks,
             Server = 1001
         };
 
