@@ -1,48 +1,135 @@
-using System.Collections.Concurrent;
+using Google.Protobuf;
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.Models;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Shop.InApp;
 
 internal static class InAppPurchaseHelper
 {
-    private static readonly ConcurrentDictionary<(ulong UserId, string ProductId), NetRewardData> PendingRewards = new();
-
-    public static bool TrySimulatePurchase(User user, string productId, NetStartPurchaseExtraData? extraData,
-        out NetRewardData reward)
+    public static string? SimulatePurchase(User user, string productId, NetStartPurchaseExtraData? extraData)
     {
-        reward = new NetRewardData { PassPoint = new NetPassPointData() };
         if (!GameConfig.Root.EnablePurchaseSimulation)
-            return false;
+            return null;
 
         var midas = FindMidasProduct(productId);
-        if (midas == null || !midas.IsActive)
-            return false;
+        if (midas == null || !midas.IsActive || midas.IsFree)
+            return null;
 
-        bool granted = midas.ProductType switch
+        lock (user)
         {
-            ProductType.CashShop => GrantCashShop(user, midas.ProductId, ref reward),
-            ProductType.PackageShop => GrantPackageShop(user, midas.ProductId, ref reward),
-            ProductType.CostumeShop => GrantCostumeShop(user, midas.ProductId, ref reward),
-            ProductType.PassCostumeShop => GrantPassCostumeShop(user, midas.ProductId, ref reward),
-            _ => false,
-        };
+            var now = DateTime.UtcNow;
+            int listTid = extraData?.PackageListTableId ?? 0;
+            var pending = user.CashShopReceipts.FirstOrDefault(entry =>
+                entry.Value.ProductId == productId && entry.Value.ListTid == listTid);
+            if (pending.Key != null)
+                return pending.Key;
 
-        if (!granted)
-            return false;
+            var reward = new NetRewardData { PassPoint = new NetPassPointData() };
+            bool granted = midas.ProductType switch
+            {
+                ProductType.CashShop => GrantCashShop(user, midas.ProductId, ref reward),
+                ProductType.PackageShop => GrantPaidPackage(user, midas.ProductId, listTid, now, ref reward),
+                ProductType.MonthlyAmount => GrantSubscription(user, midas.ProductId, now, ref reward),
+                ProductType.CostumeShop => GrantCostumeShop(user, midas.ProductId, ref reward),
+                ProductType.PassCostumeShop => GrantPassCostumeShop(user, midas.ProductId, ref reward),
+                _ => false,
+            };
+            if (!granted)
+                return null;
 
-        PendingRewards[(user.ID, productId)] = reward.Clone();
-        JsonDb.Save();
-        return true;
+            string referenceId = $"dev-{Guid.NewGuid():N}";
+            user.CashShopReceipts[referenceId] = new CashShopReceipt(productId, listTid, reward.ToByteArray());
+            JsonDb.Save();
+            return referenceId;
+        }
     }
 
-    public static NetRewardData TakePendingReward(ulong userId, string productId)
+    public static ResGetJupiterOrderDetail GetSimulatedOrderDetail(User user, string referenceId)
     {
-        return PendingRewards.TryRemove((userId, productId), out var reward)
-            ? reward
-            : new NetRewardData { IsEmptyReward = true, PassPoint = new NetPassPointData() };
+        var response = new ResGetJupiterOrderDetail { ReferenceId = referenceId };
+        if (!GameConfig.Root.EnablePurchaseSimulation)
+            return response;
+
+        lock (user)
+        {
+            if (!user.CashShopReceipts.TryGetValue(referenceId, out var receipt))
+                return response;
+
+            response.Status = "PAY_SUCCESS";
+            response.TransactionId = referenceId;
+            response.OriginAmount = FindMidasProduct(receipt.ProductId)?.Cost?.Replace(',', '.') ?? "0";
+            // Use the catalog amount as order metadata for the simulation.
+            response.PayAmount = response.OriginAmount;
+            response.PreferentialAmount = "0";
+            response.CurrencyType = "USD";
+            response.OrderInfo = "{}";
+            if (!receipt.JupiterConfirmed)
+            {
+                user.CashShopReceipts[referenceId] = receipt with { JupiterConfirmed = true };
+                JsonDb.Save();
+            }
+            return response;
+        }
     }
+
+    public static void AcknowledgeChargePurchase(User user, NetCentauriPurchaseExtraData? purchase)
+    {
+        if (purchase == null || !GameConfig.Root.EnablePurchaseSimulation ||
+            !long.TryParse(purchase.ChargeAmount, out long amount) || amount <= 0)
+            return;
+
+        var midas = FindMidasProduct(purchase.ProductId);
+        if (midas?.ProductType != ProductType.CashShop ||
+            !GameData.Instance.CashShopRecords.TryGetValue(midas.ProductId, out var offer) ||
+            offer.ProductType != CashShopProductType.Currency || offer.ProductId != (int)CurrencyType.ChargeCash ||
+            offer.ProductValue != amount)
+            return;
+
+        lock (user)
+        {
+            var receipt = user.CashShopReceipts.FirstOrDefault(entry =>
+                entry.Value.JupiterConfirmed && entry.Value.ProductId == purchase.ProductId &&
+                (string.IsNullOrEmpty(purchase.BillId) || entry.Key == purchase.BillId));
+            if (receipt.Key != null)
+            {
+                user.CashShopReceipts.Remove(receipt.Key);
+                JsonDb.Save();
+            }
+        }
+    }
+
+    public static NetRewardData TakePendingReward(User user, string productId, string token)
+    {
+        lock (user)
+        {
+            string? receiptToken = string.IsNullOrEmpty(token)
+                ? user.CashShopReceipts.FirstOrDefault(entry => entry.Value.ProductId == productId).Key
+                : token;
+
+            if (receiptToken == null || !user.CashShopReceipts.TryGetValue(receiptToken, out var receipt) || receipt.ProductId != productId)
+                return EmptyReward();
+
+            var reward = NetRewardData.Parser.ParseFrom(receipt.Reward);
+            user.CashShopReceipts.Remove(receiptToken);
+            JsonDb.Save();
+            return reward;
+        }
+    }
+
+    public static NetInAppShopReceivableProductData[] GetPendingPurchases(User user)
+    {
+        lock (user)
+            return user.CashShopReceipts.Select(entry => new NetInAppShopReceivableProductData
+            {
+                ProductId = entry.Value.ProductId,
+                Token = entry.Key,
+                SubTid = entry.Value.ListTid,
+            }).ToArray();
+    }
+
+    private static NetRewardData EmptyReward() => new() { IsEmptyReward = true, PassPoint = new NetPassPointData() };
 
     private static MidasProductRecord? FindMidasProduct(string productId)
     {
@@ -74,10 +161,132 @@ internal static class InAppPurchaseHelper
         }
     }
 
-    private static bool GrantPackageShop(User user, int packageShopId, ref NetRewardData reward)
+    public static NetRewardData ClaimFreePackage(User user, ReqGetFreePackage request)
     {
-        return GameData.Instance.PackageShopTable.TryGetValue(packageShopId, out var package) &&
-               GrantPackageGroup(user, package.PackageGroupId, ref reward);
+        var data = GameData.Instance;
+        if (request.ProductType != (int)ProductType.PackageShop ||
+            !data.PackageListTable.TryGetValue(request.PackageListTid, out var list) ||
+            (request.PackageShopTid != list.ProductId && request.PackageShopTid != list.PackageShopId) ||
+            !data.PackageShopTable.TryGetValue(list.ProductId, out var package) || !package.IsFree)
+            return EmptyReward();
+
+        lock (user)
+        {
+            var reward = new NetRewardData { PassPoint = new NetPassPointData() };
+            if (!GrantListedPackage(user, list, package, DateTime.UtcNow, ref reward))
+                return EmptyReward();
+            JsonDb.Save();
+            return reward;
+        }
+    }
+
+    private static bool GrantPaidPackage(User user, int packageShopId, int listTid, DateTime now, ref NetRewardData reward)
+    {
+        var data = GameData.Instance;
+        if (!data.PackageShopTable.TryGetValue(packageShopId, out var package) || package.IsFree)
+            return false;
+
+        var list = listTid == 0
+            ? data.PackageListTable.Values.FirstOrDefault(x => x.ProductId == packageShopId && x.IsActive)
+            : data.PackageListTable.GetValueOrDefault(listTid);
+        return list != null && list.ProductId == packageShopId &&
+               GrantListedPackage(user, list, package, now, ref reward);
+    }
+
+    private static bool GrantListedPackage(User user, PackageListRecord list, PackageShopRecord package,
+        DateTime now, ref NetRewardData reward)
+    {
+        if (!list.IsActive)
+            return false;
+        var periodStart = GetPeriodStart(list.BuyLimitType, now);
+        var previous = user.CashShopPackagePurchases.GetValueOrDefault(list.Id);
+        int count = GetPurchaseCount(previous, periodStart);
+        if ((list.IsLimit && count >= list.BuyLimitCount) || !GrantPackageGroup(user, package.PackageGroupId, ref reward))
+            return false;
+        user.CashShopPackagePurchases[list.Id] = new CashShopPackagePurchase(periodStart, count + 1);
+        return true;
+    }
+
+    public static NetInAppShopBuyData[] GetPackageBuyData(User user, DateTime now)
+    {
+        lock (user)
+        {
+            var result = new List<NetInAppShopBuyData>();
+            foreach (var (id, purchase) in user.CashShopPackagePurchases)
+            {
+                if (GameData.Instance.PackageListTable.TryGetValue(id, out var list))
+                {
+                    // The client updates cached counters from the entries it receives.
+                    result.Add(new NetInAppShopBuyData
+                    {
+                        ProductType = (int)ProductType.PackageShop,
+                        ShopTid = list.ProductId,
+                        ListTid = list.Id,
+                        BuyCount = GetPurchaseCount(purchase, GetPeriodStart(list.BuyLimitType, now)),
+                    });
+                }
+            }
+            return result.ToArray();
+        }
+    }
+
+    private static int GetPurchaseCount(CashShopPackagePurchase? purchase, DateTime periodStart)
+    {
+        // Counts saved with the former Tuesday or first-day reset stay valid through their current cycle.
+        return purchase != null && purchase.PeriodStart >= periodStart ? purchase.Count : 0;
+    }
+
+    private static DateTime GetPeriodStart(ShopBuyLimitType limit, DateTime now)
+    {
+        var resetDate = now.AddHours(-JsonDb.Instance.ResetHourUtcTime).Date;
+        var nextCalendarDate = resetDate.AddDays(1);
+        return limit switch
+        {
+            ShopBuyLimitType.Daily => resetDate,
+            ShopBuyLimitType.Weekly => resetDate.AddDays(-(((int)resetDate.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7)),
+            // At the evening UTC reset, the client's shop calendar has entered the next day.
+            ShopBuyLimitType.Monthly => nextCalendarDate.AddDays(-nextCalendarDate.Day),
+            _ => DateTime.MinValue,
+        };
+    }
+
+    private static bool GrantSubscription(User user, int id, DateTime now, ref NetRewardData reward)
+    {
+        if (!GameData.Instance.MonthlyAmountTable.TryGetValue(id, out var offer) || offer.Period <= 0 ||
+            !GrantPackageGroup(user, offer.BuyPackageGroupId, ref reward))
+            return false;
+
+        var current = user.CashShopSubscriptions.GetValueOrDefault(id);
+        var start = current != null && current.ExpiresAt > now ? current.ExpiresAt : now;
+        user.CashShopSubscriptions[id] = new CashShopSubscription(start.AddDays(offer.Period),
+            current?.LastRewardDate ?? DateTime.MinValue);
+        return true;
+    }
+
+    public static ResGetMonthlySubscriptionReward ClaimSubscriptionRewards(User user)
+    {
+        var response = new ResGetMonthlySubscriptionReward();
+        var now = DateTime.UtcNow;
+        var rewardDate = GetPeriodStart(ShopBuyLimitType.Daily, now);
+        lock (user)
+        {
+            foreach (var (id, state) in user.CashShopSubscriptions.ToArray())
+            {
+                if (state.ExpiresAt <= now)
+                    continue;
+                response.DataList.Add(new NetMonthlySubscriptionData { Tid = id, ExpiredAt = state.ExpiresAt.Ticks });
+                if (state.LastRewardDate >= rewardDate || !GameData.Instance.MonthlyAmountTable.TryGetValue(id, out var offer))
+                    continue;
+                var reward = new NetRewardData { PassPoint = new NetPassPointData() };
+                if (!GrantPackageGroup(user, offer.DailyPackageGroupId, ref reward))
+                    continue;
+                user.CashShopSubscriptions[id] = state with { LastRewardDate = rewardDate };
+                response.RewardList.Add(new NetMonthlySubscriptionReward { Tid = id, Reward = reward });
+            }
+            if (response.RewardList.Count > 0)
+                JsonDb.Save();
+        }
+        return response;
     }
 
     private static bool GrantCostumeShop(User user, int costumeShopId, ref NetRewardData reward)

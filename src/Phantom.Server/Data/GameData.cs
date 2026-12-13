@@ -224,6 +224,9 @@ public class GameData
     [LoadRecord("PackageGroupTable.json", "Id")]
     public readonly Dictionary<int, PackageGroupRecord> PackageGroupTable = [];
 
+    [LoadRecord("MonthlyAmountTable.json", "Id")]
+    public readonly Dictionary<int, MonthlyAmountRecord> MonthlyAmountTable = [];
+
     [LoadRecord("CampaignPackageShopTable.json", "Id")]
     public readonly Dictionary<int, CampaignPackageShopRecord> CampaignPackageShopTable = [];
 

@@ -5,10 +5,10 @@ public class GetRetrivableProductList : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqGetInAppShopReceivableProductList x = await ReadData<ReqGetInAppShopReceivableProductList>();
+        _ = await ReadData<ReqGetInAppShopReceivableProductList>();
 
         ResGetInAppShopReceivableProductList response = new();
-        // TODO
+        response.DataList.AddRange(InAppPurchaseHelper.GetPendingPurchases(GetUser()));
 
         await WriteDataAsync(response);
     }

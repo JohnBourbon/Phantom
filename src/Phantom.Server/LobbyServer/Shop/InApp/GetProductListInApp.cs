@@ -52,6 +52,8 @@ public class GetProductList : LobbyMessage
             });
         }
 
+        if (GetUser(UserId) is { } user)
+            response.BuyDataList.AddRange(InAppPurchaseHelper.GetPackageBuyData(user, now));
         await WriteDataAsync(response);
     }
 }

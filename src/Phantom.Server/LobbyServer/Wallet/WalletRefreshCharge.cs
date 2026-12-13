@@ -1,4 +1,5 @@
 using Phantom.Server.Data;
+using Phantom.Server.LobbyServer.Shop.InApp;
 
 namespace Phantom.Server.LobbyServer.Wallet;
 
@@ -9,6 +10,7 @@ public class WalletRefreshCharge : LobbyMessage
     {
         ReqRefreshChargeCurrencyData req = await ReadData<ReqRefreshChargeCurrencyData>();
         User user = GetUser();
+        InAppPurchaseHelper.AcknowledgeChargePurchase(user, req.TxCentauriExtra);
 
         ResRefreshChargeCurrencyData response = new()
         {
