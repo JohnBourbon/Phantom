@@ -175,8 +175,6 @@ public class ExecuteEventGacha : LobbyMessage
 
             gacha.Corporation = 1;
             response.Gacha.Add(gacha);
-
-            user.AddTrigger(Trigger.GachaCharacter, 0, 0);
         }
 
         if (totalBodyLabels > 0)
@@ -191,7 +189,7 @@ public class ExecuteEventGacha : LobbyMessage
 
         user.GachaDailyFreePulls.Add(req.EventId);
 
-        user.AddGachaPullCount(bannerID, numberOfPulls);
+        user.RecordGachaRecruitment(bannerID, response.Gacha.Count);
 
         JsonDb.Save();
 

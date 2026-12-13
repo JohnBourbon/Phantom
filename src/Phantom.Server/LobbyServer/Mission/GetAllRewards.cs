@@ -7,6 +7,7 @@ public class GetAllRewards : LobbyMessage
     {
         ReqGetRewardedData req = await ReadData<ReqGetRewardedData>();
         User user = GetUser();
+        user.ResetDataIfNeeded();
 
         ResGetRewardedData response = new();
 

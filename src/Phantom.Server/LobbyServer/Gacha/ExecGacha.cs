@@ -230,8 +230,6 @@ public class ExecGacha : LobbyMessage
             }
 
             response.Gacha.Add(gacha);
-
-            user.AddTrigger(Trigger.GachaCharacter, 0, 0);
         }
 
         // A newly obtained character may satisfy a room unlock condition while
@@ -362,8 +360,6 @@ public class ExecGacha : LobbyMessage
             ApplyCurrency(CurrencyType.GoldMileageTicket, numberOfPulls);
 
          
-        user.AddGachaPullCount(bannerID, numberOfPulls);
-
         // ==========================
         // BANNER PAYBACK RECORDS
         // ==========================
@@ -398,6 +394,7 @@ public class ExecGacha : LobbyMessage
             paybackState.GachaCount += req.Count;
         }
 
+        user.RecordGachaRecruitment(bannerID, response.Gacha.Count);
         JsonDb.Save();
 
         await WriteDataAsync(response);

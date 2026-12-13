@@ -11,8 +11,19 @@ public class DoLimitBreak : LobbyMessage
     {
         // Read the incoming request that contains the current CSN and ISN
         ReqCharacterUpgrade req = await ReadData<ReqCharacterUpgrade>(); // Contains csn and isn (read-only)
-        ResCharacterUpgrade response = new();
         User user = GetUser();
+        ResCharacterUpgrade response;
+        lock (user)
+            response = Upgrade(user, req);
+
+        await WriteDataAsync(response);
+    }
+
+    private static ResCharacterUpgrade Upgrade(User user, ReqCharacterUpgrade req)
+    {
+        ResCharacterUpgrade response = new();
+        if (req.Count <= 0)
+            return response;
 
         // Get all character data from the game's character table
         List<CharacterRecord> fullchardata = [.. GameData.Instance.CharacterTable.Values];
@@ -27,8 +38,7 @@ public class DoLimitBreak : LobbyMessage
             if (currentCharacter.GradeCoreId == 103 || currentCharacter.GradeCoreId == 11 || currentCharacter.GradeCoreId == 201)
             {
                 Console.WriteLine("cannot limit break any further!");
-                await WriteDataAsync(response);
-                return;
+                return response;
             }
 
             // Find a new CSN based on the `NameCode` of the current character and `GradeCoreId + req.Count`
@@ -38,6 +48,12 @@ public class DoLimitBreak : LobbyMessage
 
             if (newCharacter != null)
             {
+                DbItemData? bodyItem = user.Items.FirstOrDefault(i => i.Isn == req.Isn);
+                if (bodyItem == null || bodyItem.Count < req.Count ||
+                    !fullchardata.Any(c => c.NameCode == currentCharacter.NameCode &&
+                        c.PieceId > 0 && c.PieceId == bodyItem.ItemType))
+                    return response;
+
                 // replace character in DB with new character
                 targetCharacter.Grade += req.Count;
                 targetCharacter.Tid = newCharacter.Id;
@@ -55,15 +71,14 @@ public class DoLimitBreak : LobbyMessage
                 };
 
                 // remove spare body item
-                DbItemData bodyItem = user.Items.FirstOrDefault(i => i.Isn == req.Isn) ?? throw new NullReferenceException();
                 user.RemoveItemBySerialNumber(req.Isn, req.Count);
                 response.Items.Add(NetUtils.ToNet(bodyItem));
 
+                user.AddTrigger(Trigger.CharacterGradeUpCount, req.Count);
                 JsonDb.Save();
             }
         }
 
-        // Send the response back to the client
-        await WriteDataAsync(response);
+        return response;
     }
 }

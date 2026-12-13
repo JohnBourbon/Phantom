@@ -12,22 +12,41 @@ public class Present : LobbyMessage
         ReqCharacterPresent req = await ReadData<ReqCharacterPresent>();
         User user = GetUser();
 
+        ResCharacterPresent? response;
+        lock (user)
+            response = GivePresents(user, req);
+
+        if (response != null)
+            await WriteDataAsync(response);
+    }
+
+    private ResCharacterPresent? GivePresents(User user, ReqCharacterPresent req)
+    {
         ResCharacterPresent response = new();
 
         NetUserAttractiveData? bondInfo = user.BondInfo.FirstOrDefault(x => x.NameCode == req.NameCode);
         if (bondInfo == null)
         {
-            return;
+            return null;
         }
 
         int totalExpGained = 0;
+        int presentsUsed = 0;
+        var updatedItems = new Dictionary<long, DbItemData>();
         CharacterRecord? characterRecord = GameData.Instance.CharacterTable.Values.FirstOrDefault(x => x.NameCode == req.NameCode);
 
         foreach (NetItemData item in req.Items)
         {
             ItemMaterialRecord? materialInfo = GameData.Instance.itemMaterialTable.GetValueOrDefault(item.Tid);
-            if (materialInfo != null && materialInfo.ItemSubType == ItemSubType.AttractiveMaterial)
+            if (item.Count > 0 && materialInfo != null && materialInfo.ItemSubType == ItemSubType.AttractiveMaterial)
             {
+                var stacks = user.Items
+                    .Where(stack => stack.ItemType == item.Tid && stack.Count > 0)
+                    .OrderByDescending(stack => stack.Isn == item.Isn)
+                    .ToArray();
+                if (stacks.Sum(stack => (long)stack.Count) < item.Count)
+                    continue;
+
                 int expGained = materialInfo.ItemValue * item.Count;
 
                 if (characterRecord != null)
@@ -51,15 +70,18 @@ public class Present : LobbyMessage
                 }
 
                 totalExpGained += expGained;
-
-                DbItemData? userItem = user.Items.FirstOrDefault(x => x.ItemType == item.Tid);
-                if (userItem != null)
+                presentsUsed += item.Count;
+                int remaining = item.Count;
+                foreach (var stack in stacks)
                 {
-                    userItem.Count -= item.Count;
-                    if (userItem.Count <= 0)
-                    {
-                        user.Items.Remove(userItem);
-                    }
+                    int consumed = Math.Min(stack.Count, remaining);
+                    stack.Count -= consumed;
+                    remaining -= consumed;
+                    updatedItems[stack.Isn] = stack;
+                    if (stack.Count == 0)
+                        user.Items.Remove(stack);
+                    if (remaining == 0)
+                        break;
                 }
             }
         }
@@ -80,7 +102,12 @@ public class Present : LobbyMessage
             user.AddTrigger(Trigger.CharacterAttractiveLevelMax, bondInfo.Lv, req.NameCode);
         }
 
-        response.Attractive = bondInfo;
+        lock (user)
+        {
+            user.ResetDataIfNeeded();
+            response.Attractive = bondInfo.Clone();
+            response.Attractive.CanCounselToday = user.CanCounselToday(req.NameCode);
+        }
         response.Exp = new NetIncreaseExpData
         {
             NameCode = bondInfo.NameCode,
@@ -91,11 +118,13 @@ public class Present : LobbyMessage
             GainExp = totalExpGained
         };
 
-        response.Items.AddRange(NetUtils.GetUserItems(user));
+        response.Items.AddRange(updatedItems.Values.Select(NetUtils.UserItemDataToNet));
+        if (presentsUsed > 0)
+            user.AddTrigger(Trigger.CharacterAttractivePresent, presentsUsed);
 
         JsonDb.Save();
 
-        await WriteDataAsync(response);
+        return response;
     }
 
     private void UpdateAttractiveLevel(NetUserAttractiveData attractiveData)

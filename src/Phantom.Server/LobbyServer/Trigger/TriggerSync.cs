@@ -8,11 +8,19 @@ namespace Phantom.Server.LobbyServer.TriggerController;
 [GameRequest("/trigger/sync")]
 public class TriggerSync : LobbyMessage
 {
+    private const int CurrentTriggerHistoryVersion = 2;
+    // Store mission workarounds separately from Alice Diary and real Arena activity.
+    private const int RookieArenaDailyMissionId = 10018;
+    private const int RookieArenaWeeklyMissionId = 20016;
+    private const Trigger RookieArenaDailyCredit = (Trigger)(-RookieArenaDailyMissionId);
+    private const Trigger RookieArenaWeeklyCredit = (Trigger)(-RookieArenaWeeklyMissionId);
+
     protected override async Task HandleAsync()
     {
         ReqSyncTrigger req = await ReadData<ReqSyncTrigger>();
         User user = GetUser();
         AliceDiaryProgress.Sync(user, GameContext);
+        SyncRookieArenaMissions(user);
 
         // This request is responsible for fetching a log for
         // daily, weekly, challenge mission completion.
@@ -33,11 +41,10 @@ public class TriggerSync : LobbyMessage
             .Max() ?? 0;
 
         long effectiveSeq = req.Seq;
-        if (effectiveSeq > maxId)
+        bool needsHistorySync = user.TriggerHistoryVersion < CurrentTriggerHistoryVersion;
+        if (effectiveSeq > maxId || (needsHistorySync && effectiveSeq > 0))
         {
-            // The client's cached sequence is ahead of the database (e.g. after trigger cleanup or save restore).
-            // Request the client to restart trigger sync from 0.
-            Logging.WriteLine($"[TriggerSync] Client seq ({req.Seq}) > maxId ({maxId}) for user {user.ID}; requesting restart from 0", LogType.Info);
+            Logging.WriteLine($"[TriggerSync] Restarting from seq 0 for user {user.ID} (client seq {req.Seq}, max seq {maxId}, history update: {needsHistorySync})", LogType.Info);
             response.Restart = true;
             effectiveSeq = 0;
         }
@@ -60,6 +67,21 @@ public class TriggerSync : LobbyMessage
                 // The client uses the shared Arena counter to render diary progress.
                 trigger.Trigger = (int)Trigger.RookieArenaPlayCount;
             }
+            else if (item.Type is RookieArenaDailyCredit or RookieArenaWeeklyCredit)
+            {
+                trigger.Trigger = (int)Trigger.RookieArenaPlayCount;
+            }
+            else if (item.Type == TriggerModelNew.RecordedRecruitment)
+            {
+                trigger.Trigger = (int)Trigger.GachaCharacter;
+            }
+            else if (item.Type == Trigger.GachaCharacter && item.Value > 0 && trigger.CreatedAt > 0)
+            {
+                // Lifetime totals have no pull dates. Keep them outside the week
+                // in which they were imported so they never count as new pulls.
+                var importedAt = new DateTime(trigger.CreatedAt, DateTimeKind.Utc);
+                trigger.CreatedAt = User.GetWeeklyResetTime(importedAt).Ticks - 1;
+            }
 
             triggerCount++;
             response.Triggers.Add(trigger);
@@ -71,6 +93,54 @@ public class TriggerSync : LobbyMessage
             }
         }
         await WriteDataAsync(response);
+
+        if (needsHistorySync)
+        {
+            lock (user)
+            {
+                if (user.TriggerHistoryVersion < CurrentTriggerHistoryVersion)
+                {
+                    user.TriggerHistoryVersion = CurrentTriggerHistoryVersion;
+                    JsonDb.Save();
+                }
+            }
+        }
+    }
+
+    private void SyncRookieArenaMissions(User user)
+    {
+        DateTime now = DateTime.UtcNow;
+        int resetHour = JsonDb.Instance.ResetHourUtcTime;
+        DateTime dayStart = now.AddHours(-resetHour).Date.AddHours(resetHour);
+
+        lock (user)
+        {
+            FillRookieArenaMission(user, RookieArenaDailyMissionId, HandlerType.MissionDaily,
+                RookieArenaDailyCredit, dayStart);
+            FillRookieArenaMission(user, RookieArenaWeeklyMissionId, HandlerType.MissionWeekly,
+                RookieArenaWeeklyCredit, User.GetWeeklyResetTime(now));
+        }
+    }
+
+    private void FillRookieArenaMission(User user, int missionId, HandlerType period, Trigger credit, DateTime start)
+    {
+        if (!GameData.Instance.TriggerTable.TryGetValue(missionId, out var mission) ||
+            mission.HandlerType != period || mission.Trigger != Trigger.RookieArenaPlayCount ||
+            mission.ConditionValue <= 0)
+            return;
+
+        long startTicks = TriggerModelNew.GetStoredTimestamp(start);
+        var progress = GameContext.Triggers.Where(trigger =>
+            trigger.UserId == user.ID && trigger.CreatedAt >= startTicks &&
+            trigger.ConditionId == mission.ConditionId);
+
+        // The weekly counter already includes the daily credits in the same week.
+        long count = progress.Where(trigger => trigger.Type == Trigger.RookieArenaPlayCount ||
+            trigger.Type == RookieArenaDailyCredit ||
+            (period == HandlerType.MissionWeekly && trigger.Type == RookieArenaWeeklyCredit))
+            .Sum(trigger => (long)trigger.Value);
+        if (count < mission.ConditionValue)
+            user.AddTrigger(credit, (int)(mission.ConditionValue - count), mission.ConditionId);
     }
 }
 

@@ -23,10 +23,14 @@ public class RunDispatchList : LobbyMessage
             var dispatchData = user.UserDispatchData.dispatchDatas.FirstOrDefault(x => x.Tid == item.Tid);
             if (dispatchData != null)
             {
+                bool isNewDispatch = dispatchData.IsRun == 0;
                 dispatchData.IsRun = 1;
                 dispatchData.StartAt = startTime.Ticks;
                 dispatchData.EndAt = startTime.AddMinutes(dispatch.TimeMin).Ticks;
                 //dispatchData.EndAt = startTime.AddSeconds(dispatch.TimeMin).Ticks;
+
+                if (isNewDispatch)
+                    user.AddTrigger(Trigger.SendDispatch, 1);
             }
 
             user.SelectableDispatchData.Add(new NetSelectableDispatchData()

@@ -26,7 +26,6 @@ public class ObtainDispatchReward : LobbyMessage
             user.UserDispatchData.dispatchDatas.RemoveAll(x => x.Tid == item);
             dispatchDatas.RemoveAll(x => x.Tid == item);
 
-            user.AddTrigger(Trigger.SendDispatch, 1, 0);
             user.AddTrigger(Trigger.SendDispatchGrade, 1, dispatch.DispatchGradeId);
         }
 
