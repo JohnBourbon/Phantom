@@ -72,6 +72,29 @@ fn netsh(args: &[&str]) -> std::io::Result<std::process::Output> {
     cmd.output()
 }
 
+/// Creates the 127.0.0.1:443 forward when the saved settings use a remote server on another
+/// port, so Play and Create account work even if Activate Phantom was not pressed again.
+pub fn ensure_forward(settings: &ActivatorSettings) -> Result<(), String> {
+    if !uses_forward(settings) {
+        return Ok(());
+    }
+    let wanted = format!("{}", settings.server_port);
+    let current = netsh(&["interface", "portproxy", "show", "v4tov4"])
+        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
+        .unwrap_or_default();
+    let present = current.lines().any(|l| {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        f.len() >= 4 && f[0] == "127.0.0.1" && f[1] == "443" && f[2] == settings.server_ip.trim() && f[3] == wanted
+    });
+    if present {
+        return Ok(());
+    }
+    if !server_pids().is_empty() {
+        return Err("Detén el servidor local (Paso 2) antes de usar un servidor remoto: los dos usan el puerto 443 de este PC.".to_string());
+    }
+    add_forward(&settings.server_ip, settings.server_port)
+}
+
 /// Removes GM Tools' 127.0.0.1:443 forward, if any.
 fn remove_forward() {
     let _ = netsh(&["interface", "portproxy", "delete", "v4tov4", "listenaddress=127.0.0.1", "listenport=443"]);

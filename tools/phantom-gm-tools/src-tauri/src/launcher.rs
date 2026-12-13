@@ -47,6 +47,7 @@ fn server_addr(server_ip: &str) -> Result<SocketAddr, String> {
     // A remote server on another port is reached through GM Tools' 127.0.0.1:443 forward.
     let mut settings = crate::activator::load_settings();
     settings.server_ip = server_ip.trim().to_string();
+    crate::activator::ensure_forward(&settings)?;
     let host = crate::activator::connect_host(&settings);
     let ip = host.as_str();
     if ip.is_empty() {
