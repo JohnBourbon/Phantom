@@ -28,6 +28,11 @@ for p in udp tcp; do
   iptables -t nat -C OUTPUT -o wlan0 -p $p --dport 53 -j DNAT --to-destination $SERVER:$DNS_PORT 2>/dev/null || \
     iptables -t nat -A OUTPUT -o wlan0 -p $p --dport 53 -j DNAT --to-destination $SERVER:$DNS_PORT
 done
+# IPv6 DNS servers would bypass these IPv4 redirects and there is no IPv6 NAT table, so IPv6 DNS
+# is refused and Android falls back to the IPv4 servers: all of it on Wi-Fi, NIKKE's names on mobile data.
+for p in udp tcp; do
+  ip6tables -C OUTPUT -o wlan0 -p $p --dport 53 -j REJECT 2>/dev/null || ip6tables -A OUTPUT -o wlan0 -p $p --dport 53 -j REJECT
+done
 # Mobile data: the relay's port 53 only answers the home IP, so NIKKE's names are answered on the phone
 # (busybox dnsd) and only DNS queries for those exact names go to it; everything else resolves normally.
 NAMES="aws-na-dr.intlgame.com aws-na.intlgame.com common-web.intlgame.com data-aws-na.intlgame.com li-sg.intlgame.com sg-vas.intlgame.com global-lobby.nikke-kr.com hmt-lobby.nikke-kr.com jp-lobby.nikke-kr.com kr-lobby.nikke-kr.com sea-lobby.nikke-kr.com us-lobby.nikke-kr.com na-community.playerinfinite.com www.jupiterlauncher.com"
@@ -38,6 +43,8 @@ pkill -f "busybox dnsd" 2>/dev/null
 for h in '|096177732d6e612d647208696e746c67616d6503636f6d00|' '|066177732d6e6108696e746c67616d6503636f6d00|' '|0a636f6d6d6f6e2d77656208696e746c67616d6503636f6d00|' '|0b646174612d6177732d6e6108696e746c67616d6503636f6d00|' '|056c692d736708696e746c67616d6503636f6d00|' '|0673672d76617308696e746c67616d6503636f6d00|' '|0c676c6f62616c2d6c6f626279086e696b6b652d6b7203636f6d00|' '|09686d742d6c6f626279086e696b6b652d6b7203636f6d00|' '|086a702d6c6f626279086e696b6b652d6b7203636f6d00|' '|086b722d6c6f626279086e696b6b652d6b7203636f6d00|' '|097365612d6c6f626279086e696b6b652d6b7203636f6d00|' '|0875732d6c6f626279086e696b6b652d6b7203636f6d00|' '|0c6e612d636f6d6d756e6974790e706c61796572696e66696e69746503636f6d00|' '|037777770f6a7570697465726c61756e6368657203636f6d00|'; do
   iptables -t nat -C OUTPUT ! -o wlan0 -p udp --dport 53 -m string --algo bm --hex-string "$h" -j DNAT --to-destination 127.0.0.1:5300 2>/dev/null || \
     iptables -t nat -A OUTPUT ! -o wlan0 -p udp --dport 53 -m string --algo bm --hex-string "$h" -j DNAT --to-destination 127.0.0.1:5300
+  ip6tables -C OUTPUT ! -o wlan0 -p udp --dport 53 -m string --algo bm --hex-string "$h" -j REJECT 2>/dev/null || \
+    ip6tables -A OUTPUT ! -o wlan0 -p udp --dport 53 -m string --algo bm --hex-string "$h" -j REJECT
 done
 iptables -t nat -C OUTPUT -p tcp -d $REMOTE --dport 443 -j DNAT --to-destination $REMOTE:$PORT 2>/dev/null || \
   iptables -t nat -A OUTPUT -p tcp -d $REMOTE --dport 443 -j DNAT --to-destination $REMOTE:$PORT
