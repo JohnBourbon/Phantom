@@ -10,8 +10,20 @@ public class QuickCounsel : LobbyMessage
     {
         ReqCharacterQuickCounsel req = await ReadData<ReqCharacterQuickCounsel>();
         User user = GetUser();
+        ResCharacterQuickCounsel response;
+        lock (user)
+        {
+            user.ResetDataIfNeeded();
+            response = user.TryConsumeDailyCounsel() ? PerformCounsel(user, req) : new();
+        }
 
+        await WriteDataAsync(response);
+    }
+
+    private ResCharacterQuickCounsel PerformCounsel(User user, ReqCharacterQuickCounsel req)
+    {
         ResCharacterQuickCounsel response = new();
+        bool hasCounselRemaining = user.GetDailyCounselCount() > 0;
 
         foreach (KeyValuePair<CurrencyType, long> currency in user.Currency)
         {
@@ -26,7 +38,7 @@ public class QuickCounsel : LobbyMessage
             int beforeExp = bondInfo.Exp;
 
             bondInfo.CounseledCount++;
-            bondInfo.CanCounselToday = true; // Always allow counseling
+            bondInfo.CanCounselToday = hasCounselRemaining;
             if (bondInfo.Lv < user.GetMaxAttractiveLevel(req.NameCode))
             {
                 bondInfo.Exp += 100;
@@ -52,7 +64,7 @@ public class QuickCounsel : LobbyMessage
                 Exp = 100,
                 CounseledCount = 1,
                 IsFavorites = false,
-                CanCounselToday = true,
+                CanCounselToday = hasCounselRemaining,
                 Lv = 1
             };
             UpdateAttractiveLevel(data);
@@ -71,7 +83,8 @@ public class QuickCounsel : LobbyMessage
 
         JsonDb.Save();
 
-        await WriteDataAsync(response);
+        response.Attractive = response.Attractive.Clone();
+        return response;
     }
 
     private void UpdateAttractiveLevel(NetUserAttractiveData attractiveData)

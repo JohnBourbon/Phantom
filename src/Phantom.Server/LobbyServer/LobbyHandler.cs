@@ -174,7 +174,7 @@ public static class LobbyHandler
             });
         }
 
-        ret.CounselCount = user.ResetableData.DailyCounselCount[1];
+        ret.CounselCount = user.GetDailyCounselCount();
         ret.OutpostFastBattleCount = user.ResetableData.WipeoutCount;        
         return ret;
     }

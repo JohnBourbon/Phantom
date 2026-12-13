@@ -650,7 +650,26 @@ public class User
         JsonDb.Save();
     }*/
 
+    public int GetDailyCounselCount() => ResetableData.DailyCounselCount.GetValueOrDefault(1, 3);
+
+    // Call while holding the user's lock so the session and its cost are saved together.
+    internal bool TryConsumeDailyCounsel()
+    {
+        int remaining = GetDailyCounselCount();
+        if (remaining <= 0)
+            return false;
+
+        ResetableData.DailyCounselCount[1] = remaining - 1;
+        return true;
+    }
+
     public void ResetDataIfNeeded()
+    {
+        lock (this)
+            ResetData();
+    }
+
+    private void ResetData()
     {
         bool needsSave = false;
         if (InfraCoreExp > 0)
@@ -676,6 +695,7 @@ public class User
             currentSeasonData.LatestOption = new();
             ResetableData = new()
             {
+                DailyCounselCount = ResetableData.DailyCounselCount,
                 SimRoomData = new()
                 {
                     // Retain old LegacyBuffs data and currentSeason data

@@ -5,22 +5,23 @@ public class GetCharacterAttractiveList : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqGetAttractiveList req = await ReadData<ReqGetAttractiveList>();
+        await ReadData<ReqGetAttractiveList>();
         User user = GetUser();
 
-        ResGetAttractiveList response = new()
+        var response = new ResGetAttractiveList();
+        lock (user)
         {
-            CounselAvailableCount = user.ResetableData.DailyCounselCount.GetValueOrDefault(1, 3)
-        };
+            user.ResetDataIfNeeded();
+            response.CounselAvailableCount = user.GetDailyCounselCount();
 
-        foreach (NetUserAttractiveData item in user.BondInfo)
-        {
-            response.Attractives.Add(item);
-            item.CanCounselToday = true;
-
+            foreach (var item in user.BondInfo)
+            {
+                var snapshot = item.Clone();
+                snapshot.CanCounselToday = response.CounselAvailableCount > 0;
+                response.Attractives.Add(snapshot);
+            }
         }
 
-        // TODO: Validate response from real server and pull info from user info
         await WriteDataAsync(response);
     }
 }
