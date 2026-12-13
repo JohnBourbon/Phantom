@@ -100,7 +100,7 @@ public sealed class BlockFriend : FriendMessage<ReqAddBlacklist, ResAddBlacklist
         => new() { Result = service.Block(Target(request.BlackUsn)) };
 }
 
-[GameRequest("/friend/blacklist/clear")]
+[GameRequest("/Friend/ClearBlacklist")]
 public sealed class UnblockFriend : FriendMessage<ReqClearBlacklist, ResClearBlacklist>
 {
     private protected override ResClearBlacklist Handle(FriendService service, ReqClearBlacklist request)
