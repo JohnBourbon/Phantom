@@ -20,8 +20,7 @@ internal static class AliceDiaryProgress
         {
             SyncRookieArenaMissions(user, context);
 
-            // Existing recruits are saved by banner even when their old trigger had value zero.
-            Report(user, context, Trigger.GachaCharacter, user.GetGachaTotalCount());
+            ReportRecruitmentHistory(user, context);
 
             if (user.CompletedTacticAcademyLessons.Contains(AcademyLesson94))
                 Report(user, context, Trigger.TacticAcademyFinish94, 1);
@@ -59,6 +58,16 @@ internal static class AliceDiaryProgress
                     Report(user, context, Trigger.LostSectorClear, 1, sector);
             }
         }
+    }
+
+    private static void ReportRecruitmentHistory(User user, GameContext context)
+    {
+        long recorded = context.Triggers.Where(trigger => trigger.UserId == user.ID &&
+            (trigger.Type == Trigger.GachaCharacter || trigger.Type == TriggerModelNew.RecordedRecruitment))
+            .Sum(trigger => (long)trigger.Value);
+        int total = user.GetGachaTotalCount();
+        if (recorded < total)
+            user.AddTrigger(Trigger.GachaCharacter, (int)(total - recorded));
     }
 
     internal static bool IsRookieArenaMission(DailyEventRecord mission) =>

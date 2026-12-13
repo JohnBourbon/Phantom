@@ -292,6 +292,7 @@ public class ResetableData
 }
 public class WeeklyResetableData
 {
+    public DateTime WeekStartedAt { get; set; }
     public List<int> CompletedWeeklyMissions { get; set; } = [];
     public int WeeklyMissionPoints { get; set; }
 }

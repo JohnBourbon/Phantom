@@ -81,6 +81,7 @@ public class QuickCounsel : LobbyMessage
             };
         }
 
+        user.AddTrigger(Trigger.CharacterCounsel, 1);
         JsonDb.Save();
 
         response.Attractive = response.Attractive.Clone();

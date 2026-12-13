@@ -31,6 +31,7 @@ public class Present : LobbyMessage
         }
 
         int totalExpGained = 0;
+        int presentsUsed = 0;
         var updatedItems = new Dictionary<long, DbItemData>();
         CharacterRecord? characterRecord = GameData.Instance.CharacterTable.Values.FirstOrDefault(x => x.NameCode == req.NameCode);
 
@@ -69,7 +70,7 @@ public class Present : LobbyMessage
                 }
 
                 totalExpGained += expGained;
-
+                presentsUsed += item.Count;
                 int remaining = item.Count;
                 foreach (var stack in stacks)
                 {
@@ -113,6 +114,8 @@ public class Present : LobbyMessage
         };
 
         response.Items.AddRange(updatedItems.Values.Select(NetUtils.UserItemDataToNet));
+        if (presentsUsed > 0)
+            user.AddTrigger(Trigger.CharacterAttractivePresent, presentsUsed);
 
         JsonDb.Save();
 

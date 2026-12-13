@@ -40,6 +40,9 @@ public class BuyMultipleProduct : LobbyMessage
             GrantProduct(user, ref response, purchase.Product, purchase.Quantity);
         }
 
+        if (req.ShopCategory == (int)ShopCategoryType.ShopNormal)
+            user.AddTrigger(Trigger.MainShopBuy, 1);
+
         JsonDb.Save();
         await WriteDataAsync(response);
     }

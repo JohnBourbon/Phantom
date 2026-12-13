@@ -46,6 +46,7 @@ public class User
     public int BanId { get; set; } = 0;
     public DateTime LastReset { get; set; } = DateTime.MinValue;
     public DateTime LastWeeklyReset { get; set; } = DateTime.MinValue;
+    public int TriggerHistoryVersion { get; set; }
 
     // Game data
     public List<string> CompletedScenarios { get; set; } = [];
@@ -250,7 +251,7 @@ public class User
         {
             Type = type,
             ConditionId = conditionId,
-            CreatedAt = DateTime.UtcNow.AddHours(9).Ticks,
+            CreatedAt = TriggerModelNew.GetStoredTimestamp(DateTime.UtcNow),
             Value = value
         };
 
@@ -615,33 +616,13 @@ public class User
         return LastReset < todayResetTime;
     }
 
-    private bool ShouldResetWeekly()
+    private bool ShouldResetWeekly() => LastWeeklyReset < GetWeeklyResetTime(DateTime.UtcNow);
+
+    internal static DateTime GetWeeklyResetTime(DateTime utcNow)
     {
-        var nowLocal = DateTime.UtcNow;
-
-        // Calculate the most recent Tuesday reset time
-        DayOfWeek currentDay = nowLocal.DayOfWeek;
-        int daysSinceTuesday = ((int)currentDay - (int)DayOfWeek.Tuesday + 7) % 7;
-
-        // Get the date of the most recent Tuesday
-        DateTime thisTuesday = nowLocal.Date.AddDays(-daysSinceTuesday);
-
-        // Compute the weekly reset time
-        DateTime weeklyResetTime = new(
-            thisTuesday.Year,
-            thisTuesday.Month,
-            thisTuesday.Day,
-            JsonDb.Instance.ResetHourUtcTime, 0, 0
-        );
-
-        // If nowLocal is before the weekly reset time, subtract a week
-        if (nowLocal < weeklyResetTime)
-        {
-            weeklyResetTime = weeklyResetTime.AddDays(-7);
-        }
-
-        // If user's last reset was before the last scheduled 2 PM, they need reset
-        return LastWeeklyReset < weeklyResetTime;
+        int daysSinceTuesday = ((int)utcNow.DayOfWeek - (int)DayOfWeek.Tuesday + 7) % 7;
+        DateTime resetTime = utcNow.Date.AddDays(-daysSinceTuesday).AddHours(JsonDb.Instance.ResetHourUtcTime);
+        return utcNow < resetTime ? resetTime.AddDays(-7) : resetTime;
     }
 
     /*public void ResetDataIfNeeded()
@@ -694,7 +675,7 @@ public class User
 
     private void ResetData()
     {
-        bool needsSave = false;
+        bool needsSave = ResetWeeklyMissions(GetWeeklyResetTime(DateTime.UtcNow));
         if (InfraCoreExp > 0)
         {
             int correctLvl = GameData.Instance.GetInfraCoreLev(InfraCoreExp);
@@ -767,6 +748,31 @@ public class User
             JsonDb.Save();
         }
     }
+
+    private bool ResetWeeklyMissions(DateTime weekStart)
+    {
+        if (WeeklyResetableData.WeekStartedAt == weekStart)
+            return false;
+
+        if (WeeklyResetableData.WeekStartedAt == default &&
+            WeeklyResetableData.CompletedWeeklyMissions.Count > 0)
+        {
+            // Legacy saves didn't date individual claims. Preserve the list if there
+            // is evidence of a claim this week, so upgrading cannot grant it twice.
+            using var context = GameContext.CreateNew();
+            long startTicks = TriggerModelNew.GetStoredTimestamp(weekStart);
+            if (context.Triggers.Any(trigger => trigger.UserId == ID &&
+                trigger.Type == Trigger.PointRewardWeekly && trigger.Value > 0 &&
+                trigger.CreatedAt >= startTicks))
+            {
+                WeeklyResetableData.WeekStartedAt = weekStart;
+                return true;
+            }
+        }
+
+        WeeklyResetableData = new() { WeekStartedAt = weekStart };
+        return true;
+    }
     public int GetDateDay()
     {
         // +4 每天4点重新计算 yyyyMMdd
@@ -827,6 +833,18 @@ public class User
     {
         var bannerID = GameData.Instance.gachaTypes.Where(gt => gt.Value.Type == GachaPremiumType.GachaTutorial).Select(gt => gt.Key).First();
         AddGachaPullCount(bannerID, pullCount);
+    }
+
+    internal void RecordGachaRecruitment(int bannerId, int pullCount)
+    {
+        if (pullCount <= 0)
+            return;
+
+        lock (this)
+        {
+            AddGachaPullCount(bannerId, pullCount);
+            AddTrigger(TriggerModelNew.RecordedRecruitment, pullCount);
+        }
     }
 
     /// <summary>

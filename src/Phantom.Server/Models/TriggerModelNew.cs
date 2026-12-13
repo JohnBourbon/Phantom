@@ -4,6 +4,14 @@ using Phantom.Server.Data;
 namespace Phantom.Server.Models;
 public class TriggerModelNew
 {
+    // Distinguish actual dated pulls from the legacy lifetime progress imported for Alice Diary.
+    internal const Trigger RecordedRecruitment = (Trigger)(-20001);
+
+    // Keep the existing database format, but expose UTC on the wire.
+    private static readonly long StoredTimeOffset = TimeSpan.FromHours(9).Ticks;
+
+    internal static long GetStoredTimestamp(DateTime utcTime) => utcTime.Ticks + StoredTimeOffset;
+
     public Trigger Type { get; set; }
     public long Id { get; set; }
     public long CreatedAt { get; set; }
@@ -19,7 +27,7 @@ public class TriggerModelNew
         return new()
         {
             ConditionId = ConditionId,
-            CreatedAt = CreatedAt,
+            CreatedAt = CreatedAt > StoredTimeOffset ? CreatedAt - StoredTimeOffset : CreatedAt,
             Seq = Id,
             Trigger = (int)Type,
             UserValue = Value
