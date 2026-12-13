@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Event.Mission;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.FavoriteItem;
@@ -103,6 +104,7 @@ public class IncreaseExpFavoriteItem : LobbyMessage
         response.LoopCount = actualLoopsUsed;
 
         JsonDb.Save();
+        AliceDiaryProgress.RecordCollection(user, GameContext, favoriteItem);
 
         await WriteDataAsync(response);
     }

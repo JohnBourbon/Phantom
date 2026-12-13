@@ -40,7 +40,7 @@ public class EventHelper
             AddEvents(ref response, challengeEvents);
         }
         // add daily mission events
-        List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(eventManagers);
+        List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddEvents(ref response, dailyMissionEvents);
     }
@@ -76,9 +76,9 @@ public class EventHelper
             AddJoinedEvents(ref response, challengeEvents);
         }
         // add daily mission events
-        List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(eventManagers);
+        List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
-        AddJoinedEvents(ref response, dailyMissionEvents);
+        AddJoinedEvents(ref response, dailyMissionEvents, useStartAsJoinDate: true);
     }
 
     private static List<NetEventData> GetEventData(LobbyPrivateBannerRecord banner, List<EventManagerRecord> eventManagers)
@@ -263,7 +263,8 @@ public class EventHelper
         }
     }
 
-    private static void AddJoinedEvents(ref ResGetJoinedEvent response, List<NetEventData> eventDatas)
+    private static void AddJoinedEvents(ref ResGetJoinedEvent response, List<NetEventData> eventDatas,
+        bool useStartAsJoinDate = false)
     {
         foreach (var eventData in eventDatas)
         {
@@ -279,7 +280,7 @@ public class EventHelper
                 {
 
                     EventData = eventData,
-                    JoinAt = 0
+                    JoinAt = useStartAsJoinDate ? eventData.EventStartDate : 0
                 });
             }
             else
@@ -289,11 +290,18 @@ public class EventHelper
         }
     }
 
-    private static List<NetEventData> GetDailyMissionEventData(List<EventManagerRecord> eventManagers)
+    private static List<NetEventData> GetDailyMissionEventData(User user, List<EventManagerRecord> eventManagers)
     {
         List<NetEventData> events = [];
 
-        var dailyEventIds = GameData.Instance.DailyMissionEventSettingTable.Values.Select(de => de.EventId).ToList();
+        List<int> dailyEventIds;
+        lock (user)
+        {
+            dailyEventIds = GameData.Instance.DailyMissionEventSettingTable.Values
+                .Where(setting => Mission.ObtainDailyMissionReward.HasUnlockedEvent(user, setting))
+                .Select(setting => setting.EventId)
+                .ToList();
+        }
         log.Debug($"Daily Mission Event IDs: {JsonConvert.SerializeObject(dailyEventIds)}");
         var dailyEvents = eventManagers.Where(em => dailyEventIds.Contains(em.Id)).ToList();
         log.Debug($"Found {dailyEvents.Count} daily events: {JsonConvert.SerializeObject(dailyEvents)}");
@@ -303,20 +311,49 @@ public class EventHelper
             return events;
         }
 
-        // Add each daily event to the list
+        // Keep the event available while retaining the player's original join date.
+        var end = DateTime.UtcNow.AddDays(30);
         foreach (var dailyEvent in dailyEvents)
         {
+            var start = GetDailyMissionEventStart(user, dailyEvent.Id);
             events.Add(new NetEventData()
             {
                 Id = dailyEvent.Id,
                 EventSystemType = (int)dailyEvent.EventSystemType,
-                EventStartDate = DateTime.UtcNow.Ticks,
-                EventVisibleDate = DateTime.UtcNow.Ticks,
-                EventDisableDate = DateTime.UtcNow.AddDays(30).Ticks,
-                EventEndDate = DateTime.UtcNow.AddDays(30).Ticks
+                EventStartDate = start.Ticks,
+                EventVisibleDate = start.Ticks,
+                EventDisableDate = end.Ticks,
+                EventEndDate = end.Ticks
             });
         }
         return events;
+    }
+
+    internal static DateTime GetDailyMissionEventStart(User user, int eventId)
+    {
+        lock (user)
+        {
+            if (!user.EventMissionInfo.TryGetValue(eventId, out var state))
+            {
+                state = new EventMissionData();
+                user.EventMissionInfo.Add(eventId, state);
+            }
+
+            if (state.DailyEventJoinedAt == 0)
+            {
+                // Older saves only have the latest claim time. Keep the event
+                // start before that time so existing claim records stay valid.
+                var reference = state.LastDate > 0
+                    ? new DateTime(state.LastDate, DateTimeKind.Utc)
+                    : DateTime.UtcNow;
+                int resetHour = JsonDb.Instance.ResetHourUtcTime;
+                var start = reference.AddHours(-resetHour).Date.AddHours(resetHour);
+                state.DailyEventJoinedAt = start.Ticks;
+                JsonDb.Save();
+            }
+
+            return new DateTime(state.DailyEventJoinedAt, DateTimeKind.Utc);
+        }
     }
 
 }

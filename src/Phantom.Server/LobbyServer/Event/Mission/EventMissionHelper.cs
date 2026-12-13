@@ -16,6 +16,12 @@ public static class EventMissionHelper
 
     public static RepeatedField<NetEventMissionClearData> GetCleared(User user, int eventId)
     {
+        lock (user)
+            return ReadCleared(user, eventId);
+    }
+
+    private static RepeatedField<NetEventMissionClearData> ReadCleared(User user, int eventId)
+    {
         var clearData = new RepeatedField<NetEventMissionClearData>();
         if (!user.EventMissionInfo.TryGetValue(eventId, out var userEvent)) return clearData;
         log.Debug($"GetClear UserEvent: {JsonConvert.SerializeObject(userEvent)}");
@@ -59,6 +65,7 @@ public static class EventMissionHelper
                 EventId = eventId
             };
             clearData.EventMissionClearList.AddRange(GetCleared(user, eventId));
+            clearDatas.Add(clearData);
         }
 
         return clearDatas;
