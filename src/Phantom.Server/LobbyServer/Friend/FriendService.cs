@@ -15,7 +15,8 @@ internal sealed class FriendService(User user, GameContext context)
 
     // The client displayed a row with state 1 as an accepted friendship.
     private enum RelationshipState { Accepted = 1, Pending = 2 }
-    private enum RequestDirection { Outgoing = 1, Incoming = 2 }
+    // For pending rows the client puts type 2 under Sent.
+    private enum RequestDirection { Incoming = 1, Outgoing = 2 }
     private enum GiftState { Unavailable, Available, Claimed }
 
     private readonly FriendState state = JsonDb.Instance.Friends.Copy();

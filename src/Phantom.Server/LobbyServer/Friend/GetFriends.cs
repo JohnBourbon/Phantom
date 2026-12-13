@@ -69,7 +69,7 @@ public sealed class AcceptAllFriends : FriendMessage<ReqAllAcceptFriend, ResAllA
     }
 }
 
-[GameRequest("/friend/cancel")]
+[GameRequest("/friend/cancelrequest")]
 public sealed class CancelFriendRequest : FriendMessage<ReqCancelRequestFriend, ResCancelRequestFriend>
 {
     private protected override ResCancelRequestFriend Handle(FriendService service, ReqCancelRequestFriend request)
