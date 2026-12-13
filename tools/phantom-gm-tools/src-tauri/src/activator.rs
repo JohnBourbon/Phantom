@@ -24,6 +24,97 @@ pub struct ActivatorSettings {
     pub api_base_url: String,
     pub offline_mode: bool,
     pub server_exe_path: String,
+    /// HTTPS port of the Phantom server. Not 443 (e.g. 8443 on an Android or VPS server):
+    /// the game is pointed at 127.0.0.1 and Windows forwards 127.0.0.1:443 to server_ip:port.
+    #[serde(default = "default_port")]
+    pub server_port: u16,
+    /// CA that issued a remote server's certificate (PEM), trusted by the game besides this PC's.
+    #[serde(default)]
+    pub remote_ca_pem: String,
+}
+
+fn default_port() -> u16 {
+    443
+}
+
+fn is_loopback(ip: &str) -> bool {
+    let ip = ip.trim();
+    ip.eq_ignore_ascii_case("localhost") || ip.starts_with("127.") || ip == "::1"
+}
+
+/// True when the game reaches the server through the 127.0.0.1:443 port forward.
+pub fn uses_forward(settings: &ActivatorSettings) -> bool {
+    settings.server_port != 443 && !is_loopback(&settings.server_ip)
+}
+
+/// Address GM Tools and the game connect to on port 443 for the configured server.
+pub fn connect_host(settings: &ActivatorSettings) -> String {
+    if uses_forward(settings) {
+        "127.0.0.1".to_string()
+    } else {
+        settings.server_ip.trim().to_string()
+    }
+}
+
+fn hidden(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let _ = cmd;
+}
+
+fn netsh(args: &[&str]) -> std::io::Result<std::process::Output> {
+    let mut cmd = Command::new("netsh");
+    cmd.args(args);
+    hidden(&mut cmd);
+    cmd.output()
+}
+
+/// Removes GM Tools' 127.0.0.1:443 forward, if any.
+fn remove_forward() {
+    let _ = netsh(&["interface", "portproxy", "delete", "v4tov4", "listenaddress=127.0.0.1", "listenport=443"]);
+}
+
+/// Forwards 127.0.0.1:443 to the remote server (Windows' built-in portproxy, kept across reboots).
+fn add_forward(ip: &str, port: u16) -> Result<(), String> {
+    remove_forward();
+    // portproxy needs the IP Helper service.
+    let mut sc = Command::new("sc");
+    sc.args(["start", "iphlpsvc"]);
+    hidden(&mut sc);
+    let _ = sc.output();
+    let connect_address = format!("connectaddress={}", ip.trim());
+    let connect_port = format!("connectport={port}");
+    let out = netsh(&[
+        "interface", "portproxy", "add", "v4tov4",
+        "listenaddress=127.0.0.1", "listenport=443",
+        &connect_address, &connect_port,
+    ])
+    .map_err(|e| format!("No se pudo ejecutar netsh: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "No se pudo redirigir el puerto 443 a {}:{port} (ejecuta GM Tools como Administrador): {}",
+            ip.trim(),
+            String::from_utf8_lossy(&out.stdout).trim()
+        ));
+    }
+    Ok(())
+}
+
+fn base64_encode(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if chunk.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 2 { T[n as usize & 63] as char } else { '=' });
+    }
+    out
 }
 
 impl Default for ActivatorSettings {
@@ -41,6 +132,8 @@ impl Default for ActivatorSettings {
             api_base_url: "https://127.0.0.1".to_string(),
             offline_mode: false,
             server_exe_path: default_exe,
+            server_port: 443,
+            remote_ca_pem: String::new(),
         }
     }
 }
@@ -286,6 +379,46 @@ fn kill_pid(pid: u32) {
 #[cfg(not(windows))]
 fn kill_pid(_pid: u32) {}
 
+fn hosts_points_to_phantom() -> bool {
+    fs::read_to_string(hosts_file_path())
+        .map(|t| t.contains(HOSTS_START))
+        .unwrap_or(false)
+}
+
+/// Reads a CA certificate file (PEM, or DER like Android's eeb98093.0) and stores it as PEM.
+pub fn import_remote_ca(path: &str) -> Result<String, String> {
+    let bytes = fs::read(path.trim()).map_err(|e| format!("No se pudo leer {path}: {e}"))?;
+    let text = String::from_utf8_lossy(&bytes);
+    let pem = if let Some(start) = text.find("-----BEGIN CERTIFICATE-----") {
+        let end_marker = "-----END CERTIFICATE-----";
+        let end = text[start..]
+            .find(end_marker)
+            .map(|e| start + e + end_marker.len())
+            .ok_or("El archivo PEM está incompleto.")?;
+        text[start..end].replace("\r\n", "\n")
+    } else if bytes.first() == Some(&0x30) {
+        let b64 = base64_encode(&bytes);
+        let lines: Vec<String> = b64
+            .as_bytes()
+            .chunks(64)
+            .map(|c| String::from_utf8_lossy(c).to_string())
+            .collect();
+        format!("-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----", lines.join("\n"))
+    } else {
+        return Err("El archivo no es un certificado (PEM o DER).".to_string());
+    };
+    let mut settings = load_settings();
+    settings.remote_ca_pem = pem;
+    save_settings(&settings)?;
+    Ok("Certificado del servidor importado. Pulsa Activar Phantom para aplicarlo.".to_string())
+}
+
+pub fn clear_remote_ca() -> Result<(), String> {
+    let mut settings = load_settings();
+    settings.remote_ca_pem.clear();
+    save_settings(&settings)
+}
+
 pub fn check_status(state: &ServerProcessState) -> ActivatorStatus {
     let settings = load_settings();
     let hosts_text = fs::read_to_string(hosts_file_path()).unwrap_or_default();
@@ -360,11 +493,14 @@ pub fn apply_switch(
     game_root: String,
     server_ip: String,
     offline_mode: bool,
+    server_port: u16,
 ) -> Result<String, String> {
     let mut settings = load_settings();
     settings.game_root = game_root.trim().to_string();
     settings.server_ip = server_ip.trim().to_string();
     settings.offline_mode = offline_mode;
+    settings.server_port = if server_port == 0 { 443 } else { server_port };
+    settings.api_base_url = format!("https://{}", connect_host(&settings));
     save_settings(&settings)?;
 
     let paths = resolve_nikke_paths(&settings.game_root)?;
@@ -372,6 +508,7 @@ pub fn apply_switch(
 
     if use_official {
         revert_hosts(&hosts_path)?;
+        remove_forward();
         if paths.sodium_backup.exists() {
             fs::copy(&paths.sodium_backup, &paths.sodium_path)
                 .map_err(|e| format!("No se pudo restaurar sodium.dll: {e}"))?;
@@ -393,9 +530,17 @@ pub fn apply_switch(
         if settings.server_ip.is_empty() {
             return Err("Debes ingresar una IP de servidor válida.".to_string());
         }
+        if uses_forward(&settings) {
+            if !server_pids().is_empty() {
+                return Err("Detén el servidor local (Paso 2) antes de usar un servidor remoto: los dos usan el puerto 443 de este PC.".to_string());
+            }
+            add_forward(&settings.server_ip, settings.server_port)?;
+        } else {
+            remove_forward();
+        }
         revert_hosts(&hosts_path)?;
         let current = fs::read_to_string(&hosts_path).unwrap_or_default();
-        let entries = build_hosts_entries(&settings.server_ip, offline_mode);
+        let entries = build_hosts_entries(&connect_host(&settings), offline_mode);
         let new_hosts = format!("{}\r\n{}\r\n", current.trim_end(), entries);
         fs::write(&hosts_path, new_hosts).map_err(|e| {
             format!(
@@ -431,12 +576,21 @@ pub fn apply_switch(
         if let Some(lc) = &paths.launcher_cert {
             ensure_launcher_cert(lc, None)?;
         }
-        append_ca_to_bundle(&paths.game_cert, &crate::certs::ca_pem_text()?)?;
+        let mut ca = crate::certs::ca_pem_text()?;
+        let remote_ca = settings.remote_ca_pem.trim();
+        if !remote_ca.is_empty() && !ca.contains(remote_ca) {
+            ca = format!("{}\n{}", ca.trim_end(), remote_ca);
+        }
+        append_ca_to_bundle(&paths.game_cert, &ca)?;
 
-        Ok(format!(
-            "Servidor Phantom activado ({}) y parches aplicados.",
-            settings.server_ip
-        ))
+        Ok(if uses_forward(&settings) {
+            format!(
+                "Servidor Phantom activado ({}:{}) y parches aplicados.",
+                settings.server_ip, settings.server_port
+            )
+        } else {
+            format!("Servidor Phantom activado ({}) y parches aplicados.", settings.server_ip)
+        })
     }
 }
 
@@ -454,6 +608,9 @@ pub fn start_local_server(exe_path: &str, state: &ServerProcessState) -> Result<
     }
     if !server_pids().is_empty() {
         return Err("Phantom.Server ya está en ejecución (en segundo plano). Pulsa Detener para pararlo.".to_string());
+    }
+    if uses_forward(&load_settings()) && hosts_points_to_phantom() {
+        return Err("Phantom está activado con un servidor remoto. Para usar el servidor local, pon 127.0.0.1 y el puerto 443 en el Paso 1 y pulsa Activar Phantom.".to_string());
     }
 
     if let Ok(mut logs) = state.logs.lock() {

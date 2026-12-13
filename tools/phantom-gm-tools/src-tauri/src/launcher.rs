@@ -44,7 +44,11 @@ pub fn md5_hex(input: &str) -> String {
 }
 
 fn server_addr(server_ip: &str) -> Result<SocketAddr, String> {
-    let ip = server_ip.trim();
+    // A remote server on another port is reached through GM Tools' 127.0.0.1:443 forward.
+    let mut settings = crate::activator::load_settings();
+    settings.server_ip = server_ip.trim().to_string();
+    let host = crate::activator::connect_host(&settings);
+    let ip = host.as_str();
     if ip.is_empty() {
         return Err("Configura la IP del servidor Phantom primero.".to_string());
     }
