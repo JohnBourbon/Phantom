@@ -10,7 +10,7 @@ public class GetBirthday : LobbyMessage
     {
         await ReadData<ReqGetBirthday>();
         var user = GetUser();
-        NetUserBirthdayData birthday;
+        NetUserBirthdayData? birthday;
         lock (user)
             birthday = Birthday.CreateResponse(user.BirthdayMonth, user.BirthdayDay, DateTime.UtcNow);
 
@@ -25,7 +25,7 @@ public class SetBirthday : LobbyMessage
     {
         var request = await ReadData<ReqSetBirthday>();
         var user = GetUser();
-        NetUserBirthdayData birthday;
+        NetUserBirthdayData? birthday;
 
         lock (user)
         {
@@ -49,19 +49,19 @@ internal static class Birthday
     internal static bool IsValid(int month, int day) =>
         month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(2000, month);
 
-    internal static NetUserBirthdayData CreateResponse(int month, int day, DateTime utcNow)
+    internal static NetUserBirthdayData? CreateResponse(int month, int day, DateTime utcNow)
     {
+        // A present birthday message puts the client in edit mode.
+        // Omit it until the player has saved a valid date.
+        if (!IsValid(month, day))
+            return null;
+
         var data = new NetUserBirthdayData
         {
-            NextBirthdayAt = new Timestamp(),
+            Month = month,
+            Day = day,
             ChangeableAt = new Timestamp()
         };
-
-        if (!IsValid(month, day))
-            return data;
-
-        data.Month = month;
-        data.Day = day;
 
         // Keep today's birthday active throughout the UTC calendar day.
         for (int year = utcNow.Year; ; year++)
