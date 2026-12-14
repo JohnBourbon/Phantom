@@ -241,6 +241,29 @@ internal class JsonDb
         }
     }
 
+    internal static void SaveInterception(User user, InterceptionAttemptState attempts, int normalTickets, params TriggerModelNew[] triggers)
+    {
+        lock (SaveLock)
+        {
+            using var context = GameContext.CreateNew();
+            var previousAttempts = user.ResetableData.InterceptionAttempts;
+            var previousTickets = user.ResetableData.InterceptionTickets;
+            user.ResetableData.InterceptionAttempts = attempts;
+            user.ResetableData.InterceptionTickets = normalTickets;
+            try
+            {
+                context.Triggers.AddRange(triggers);
+                WriteChanges(context, Instance);
+            }
+            catch
+            {
+                user.ResetableData.InterceptionAttempts = previousAttempts;
+                user.ResetableData.InterceptionTickets = previousTickets;
+                throw;
+            }
+        }
+    }
+
     private static void WriteChanges(GameContext context, CoreInfo info)
     {
         var now = DateTime.UtcNow;

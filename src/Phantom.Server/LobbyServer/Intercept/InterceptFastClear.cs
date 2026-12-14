@@ -10,18 +10,42 @@ public class FastClearInterceptData : LobbyMessage
         ReqFastClearIntercept req = await ReadData<ReqFastClearIntercept>();
         var user = GetUser();
 
-        ResFastClearIntercept response = new()
-        {
-            TicketCount = user.ResetableData.InterceptionTickets,
-            MaxTicketCount = JsonDb.Instance.MaxInterceptionCount,
-            Damage = 0
-        };
-
-        // Quick Battle represents completed interception clears. The client sends
-        // the number of selected clears in Count, so record that amount for mission
-        // triggers just as the regular /intercept/clear route does.
-        InterceptionMissionProgress.AddClearProgress(user, req.Count, req.Intercept);
+        ResFastClearIntercept response;
+        lock (user)
+            response = ClearBatch(user, req);
 
         await WriteDataAsync(response);
+    }
+
+    private static ResFastClearIntercept ClearBatch(User user, ReqFastClearIntercept req)
+    {
+        user.ResetDataIfNeeded();
+        var daily = user.ResetableData;
+        var state = daily.InterceptionAttempts;
+        string boss = InterceptionMissionProgress.NormalBossKey(req.Intercept, req.InterceptId);
+        string batch = $"normal:{boss}:{req.Count}";
+        var response = new ResFastClearIntercept
+        {
+            TicketCount = daily.InterceptionTickets,
+            MaxTicketCount = JsonDb.Instance.MaxInterceptionCount,
+            Result = FastClearResult.NoRecordToday
+        };
+
+        if (req.Intercept is < 0 or > 2)
+            return response;
+        if (!state.QuickClears.TryGetValue(batch, out long damage))
+        {
+            if (req.Count <= 0 || req.Count > daily.InterceptionTickets ||
+                !state.NormalDamage.TryGetValue(boss, out damage))
+                return response;
+
+            var batches = new Dictionary<string, long>(state.QuickClears) { [batch] = damage };
+            InterceptionMissionProgress.SaveAcceptedClear(user, state with { QuickClears = batches },
+                daily.InterceptionTickets - req.Count, req.Count, req.Intercept);
+        }
+        response.Result = FastClearResult.Success;
+        response.Damage = damage;
+        response.TicketCount = daily.InterceptionTickets;
+        return response;
     }
 }

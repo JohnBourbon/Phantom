@@ -10,7 +10,16 @@ public class ClearInterceptData : LobbyMessage
     {
         ReqClearIntercept req = await ReadData<ReqClearIntercept>();
         User user = GetUser();
+        ResClearIntercept response;
+        lock (user)
+            response = ClearBattle(user, req);
 
+        await WriteDataAsync(response);
+    }
+
+    private static ResClearIntercept ClearBattle(User user, ReqClearIntercept req)
+    {
+        user.ResetDataIfNeeded();
         if (user.ResetableData.InterceptionTickets == 0)
         {
             Logging.WriteLine("Attempted to clear interception when 0 tickets remain", LogType.WarningAntiCheat);
@@ -33,14 +42,22 @@ public class ClearInterceptData : LobbyMessage
             }
         };
 
+        bool qualified = req.Damage > 0 && user.ResetableData.InterceptionTickets >= 0;
+        if (qualified)
+        {
+            var state = user.ResetableData.InterceptionAttempts;
+            string boss = InterceptionMissionProgress.NormalBossKey(req.Intercept, req.InterceptId);
+            state.NormalDamage[boss] = Math.Max(state.NormalDamage.GetValueOrDefault(boss), req.Damage);
+        }
+
         InterceptionMissionProgress.AddClearProgress(
             user,
             count: 1,
             interceptType: req.Intercept,
-            metClearCondition: req.Damage > 0 && user.ResetableData.InterceptionTickets >= 0);
+            metClearCondition: qualified);
 
         JsonDb.Save();
 
-        await WriteDataAsync(response);
+        return response;
     }
 }

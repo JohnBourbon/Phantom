@@ -1,3 +1,5 @@
+using Phantom.Server.Models;
+
 namespace Phantom.Server.LobbyServer.Intercept;
 
 [GameRequest("/intercept/Anomalous/Finish")]
@@ -8,15 +10,42 @@ public class FinishAnomalousIntercept : LobbyMessage
         ReqFinishInterceptAnomalous req = await ReadData<ReqFinishInterceptAnomalous>();
         User user = GetUser();
 
-        ResFinishInterceptAnomalous response = new();
+        ResFinishInterceptAnomalous response;
+        lock (user)
+            response = FinishBattle(user, req);
+        await WriteDataAsync(response);
+    }
 
-        // Anomalous Interception has no dedicated mission trigger in the protocol;
-        // record successful clears through the shared interception trigger.
-        if (req.DamageDealt > 0)
+    private static ResFinishInterceptAnomalous FinishBattle(User user, ReqFinishInterceptAnomalous req)
+    {
+        user.ResetDataIfNeeded();
+        var daily = user.ResetableData;
+        var state = daily.InterceptionAttempts;
+        long finishedAt = req.AntiCheatBattleTLogAdditionalInfo?.ClientLocalTime ?? 0;
+        string finish = InterceptionMissionProgress.FinishKey(req);
+        if (state.AnomalousTickets > 0 && req.DamageDealt > 0 &&
+            req.InterceptAnomalousId > 0 && state.PendingAnomalousBoss == req.InterceptAnomalousId &&
+            (finishedAt == 0 || finishedAt >= state.PendingAnomalousEnteredAt) &&
+            !state.AnomalousFinishes.Contains(finish))
         {
-            InterceptionMissionProgress.AddClearProgress(user, count: 1);
+            var damage = new Dictionary<int, long>(state.AnomalousDamage);
+            damage[req.InterceptAnomalousId] = Math.Max(damage.GetValueOrDefault(req.InterceptAnomalousId), req.DamageDealt);
+            state = state with
+            {
+                AnomalousTickets = state.AnomalousTickets - 1,
+                AnomalousDamage = damage,
+                AnomalousFinishes = [.. state.AnomalousFinishes, finish],
+                LastFinishedAnomalousEnteredAt = Math.Max(state.LastFinishedAnomalousEnteredAt, state.PendingAnomalousEnteredAt),
+                PendingAnomalousBoss = 0,
+                PendingAnomalousEnteredAt = 0
+            };
+            InterceptionMissionProgress.SaveAcceptedClear(user, state, daily.InterceptionTickets, count: 1);
         }
 
-        await WriteDataAsync(response);
+        return new()
+        {
+            TodayRemainingTickets = state.AnomalousTickets,
+            MaxTicketCount = InterceptionAttemptState.MaxAnomalousTickets
+        };
     }
 }
