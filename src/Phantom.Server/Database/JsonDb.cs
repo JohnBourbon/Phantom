@@ -205,6 +205,42 @@ internal class JsonDb
         }
     }
 
+    // Serialize friend changes with regular saves and commit the balance and mission
+    // triggers in the same SQLite transaction as the relationship and gift state.
+    internal static T ReadFriends<T>(Func<GameContext, T> read)
+    {
+        lock (SaveLock)
+        {
+            using var context = GameContext.CreateNew();
+            return read(context);
+        }
+    }
+
+    internal static void SaveFriends(GameContext context, FriendState state, User user, int points)
+    {
+        var previousState = Instance.Friends;
+        var hadBalance = user.Currency.TryGetValue(CurrencyType.FriendshipPoint, out var previousBalance);
+        Instance.Friends = state;
+        try
+        {
+            if (points > 0)
+                user.Currency[CurrencyType.FriendshipPoint] = checked(previousBalance + points);
+            WriteChanges(context, Instance);
+        }
+        catch
+        {
+            Instance.Friends = previousState;
+            if (points > 0)
+            {
+                if (hadBalance)
+                    user.Currency[CurrencyType.FriendshipPoint] = previousBalance;
+                else
+                    user.Currency.Remove(CurrencyType.FriendshipPoint);
+            }
+            throw;
+        }
+    }
+
     private static void WriteChanges(GameContext context, CoreInfo info)
     {
         var now = DateTime.UtcNow;

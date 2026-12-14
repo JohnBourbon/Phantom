@@ -9,6 +9,8 @@ type ActivatorSettings = {
   apiBaseUrl: string;
   offlineMode: boolean;
   serverExePath: string;
+  serverPort: number;
+  remoteCaPem: string;
 };
 
 type ActivatorStatus = {
@@ -33,6 +35,16 @@ export default function ActivatorPanel(props: {
   const [status, setStatus] = createSignal<ActivatorStatus | null>(null);
   const [gameRoot, setGameRoot] = createSignal('C:\\NIKKE');
   const [serverIp, setServerIp] = createSignal('127.0.0.1');
+  const [serverPort, setServerPort] = createSignal('443');
+  const portNum = () => {
+    const n = parseInt(serverPort().trim(), 10);
+    return n > 0 && n < 65536 ? n : 443;
+  };
+  const isLoopback = (ip: string) => /^(127\.|localhost$|::1$)/i.test(ip.trim());
+  // A remote server on another port is reached through GM Tools' 127.0.0.1:443 forward.
+  const apiUrlFor = (ip: string, port: number) =>
+    port !== 443 && !isLoopback(ip) ? 'https://127.0.0.1' : `https://${ip.trim()}`;
+  let fieldsLoaded = false;
   const [offlineMode, setOfflineMode] = createSignal(false);
   const [serverExe, setServerExe] = createSignal('');
   const [busy, setBusy] = createSignal(false);
@@ -131,10 +143,15 @@ export default function ActivatorPanel(props: {
     try {
       const s = await invoke<ActivatorStatus>('get_activator_status');
       setStatus(s);
-      setGameRoot(s.settings.gameRoot || 'C:\\NIKKE');
-      setServerIp(s.settings.serverIp || '127.0.0.1');
-      setOfflineMode(s.settings.offlineMode);
-      setServerExe(s.settings.serverExePath || '');
+      // Fill the fields once (and on a manual refresh) so the 1.5 s poll does not undo typing.
+      if (!fieldsLoaded || manual === true) {
+        fieldsLoaded = true;
+        setGameRoot(s.settings.gameRoot || 'C:\\NIKKE');
+        setServerIp(s.settings.serverIp || '127.0.0.1');
+        setServerPort(String(s.settings.serverPort || 443));
+        setOfflineMode(s.settings.offlineMode);
+        setServerExe(s.settings.serverExePath || '');
+      }
       if (manual === true) props.onNotify(tr('Estado actualizado.'));
     } catch (err) {
       props.onNotify(String(err), true);
@@ -192,9 +209,11 @@ export default function ActivatorPanel(props: {
         settings: {
           gameRoot: root,
           serverIp: ip,
-          apiBaseUrl: `https://${ip}`,
+          apiBaseUrl: apiUrlFor(ip, portNum()),
           offlineMode: offline,
           serverExePath: exe,
+          serverPort: portNum(),
+          remoteCaPem: status()?.settings.remoteCaPem ?? '',
         },
       });
       await refreshStatus();
@@ -211,9 +230,10 @@ export default function ActivatorPanel(props: {
         gameRoot: gameRoot(),
         serverIp: serverIp(),
         offlineMode: offlineMode(),
+        serverPort: portNum(),
       });
       if (!useOfficial && serverIp().trim()) {
-        props.onSyncApiUrl(`https://${serverIp().trim()}`);
+        props.onSyncApiUrl(apiUrlFor(serverIp(), portNum()));
       }
       props.onNotify(msg);
       await refreshStatus();
@@ -221,6 +241,26 @@ export default function ActivatorPanel(props: {
       props.onNotify(String(err), true);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function importRemoteCa() {
+    try {
+      const msg = await invoke<string | null>('pick_remote_ca', { title: tr('Certificado del servidor remoto') });
+      if (msg) props.onNotify(tr(msg));
+      await refreshStatus();
+    } catch (err) {
+      props.onNotify(String(err), true);
+    }
+  }
+
+  async function clearRemoteCa() {
+    try {
+      await invoke('clear_remote_ca');
+      props.onNotify(tr('Certificado del servidor remoto quitado.'));
+      await refreshStatus();
+    } catch (err) {
+      props.onNotify(String(err), true);
     }
   }
 
@@ -478,15 +518,46 @@ export default function ActivatorPanel(props: {
               </Show>
             </label>
 
-            <label class="field-label">
-              {tr('IP del servidor Phantom (local o VPS)')}
-              <input
-                class="input-field w-full"
-                value={serverIp()}
-                onInput={(e) => setServerIp(e.currentTarget.value)}
-                placeholder="127.0.0.1"
-              />
-            </label>
+            <div class="grid grid-cols-[1fr_7rem] gap-2">
+              <label class="field-label">
+                {tr('IP del servidor Phantom (local o VPS)')}
+                <input
+                  class="input-field w-full"
+                  value={serverIp()}
+                  onInput={(e) => setServerIp(e.currentTarget.value)}
+                  placeholder="127.0.0.1"
+                />
+              </label>
+              <label class="field-label">
+                {tr('Puerto')}
+                <input
+                  class="input-field w-full"
+                  value={serverPort()}
+                  onInput={(e) => setServerPort(e.currentTarget.value.replace(/[^0-9]/g, ''))}
+                  placeholder="443"
+                />
+              </label>
+            </div>
+            <span class="text-[11px] text-ice-300/80 -mt-1">
+              {tr('Servidor en otro equipo (Android, VPS): su IP y su puerto, por ejemplo 8443. Así juegas la misma partida en PC y en el teléfono.')}
+            </span>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-ice-300">
+                {tr('Certificado del servidor remoto')}:{' '}
+                <b class={status()?.settings.remoteCaPem ? 'text-emerald-300' : 'text-ice-300/70'}>
+                  {status()?.settings.remoteCaPem ? tr('importado') : tr('ninguno')}
+                </b>
+              </span>
+              <button class="secondary-button !py-1 !text-xs" onClick={importRemoteCa}>
+                <FolderOpen size={13} /> {tr('Importar')}
+              </button>
+              <Show when={status()?.settings.remoteCaPem}>
+                <button class="secondary-button !py-1 !text-xs" onClick={clearRemoteCa}>
+                  {tr('Quitar')}
+                </button>
+              </Show>
+            </div>
 
             <label class="flex items-center gap-2 text-xs text-ice-300 cursor-pointer select-none pt-1">
               <input

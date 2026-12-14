@@ -14,9 +14,9 @@ public static class LocaleNameResolver
         var key = localKey;
         var table = "Locale_System";
         var colon = localKey.IndexOf(':');
-        if (colon > 0) { table = localKey[..colon]; key = localKey[(colon + 1)..]; }
+        if (colon > 0) { table = localKey[..colon]; key = localKey[(colon + 1)..]; if (!table.StartsWith("Locale_", StringComparison.OrdinalIgnoreCase)) table = "Locale_" + table; }
         EnsureLoaded(table);
-        var lang = language?.ToLowerInvariant() switch { "zh" or "zh-cn" => "zh-CN", "zhtw" or "zh-tw" => "zh-TW", "ko" => "ko", "ja" => "ja", "de" => "de", "th" => "th", "fr" => "fr", "en" => "en", _ => "zh-CN" };
+        var lang = language?.ToLowerInvariant() switch { "zh" or "zh-cn" => "zh-CN", "zhtw" or "zh-tw" => "zh-TW", "ko" => "ko", "ja" => "ja", "de" => "de", "th" => "th", "fr" => "fr", "en" => "en", "zh" or "zh-cn" or "" => "zh-CN", _ => "en" };
         if (!Tables.TryGetValue(table + "|" + lang, out var rows) || !rows.TryGetValue(key, out var value))
             return localKey;
         return value;

@@ -10,7 +10,7 @@ namespace Phantom.Server.LobbyServer;
 
 public static class LobbyHandler
 {
-    public static readonly Dictionary<string, LobbyMessage> Handlers = [];
+    private static readonly Dictionary<string, Type> Handlers = [];
     static LobbyHandler()
     {
         foreach (System.Type type in typeof(LobbyMessage).Assembly.GetTypes())
@@ -25,10 +25,9 @@ public static class LobbyHandler
                 }
 
 
-                object? instance = Activator.CreateInstance(type);
-                if (instance is LobbyMessage handler)
+                if (!type.IsAbstract && typeof(LobbyMessage).IsAssignableFrom(type))
                 {
-                    Handlers.Add(attrib.Url, handler);
+                    Handlers.Add(attrib.Url, type);
                 }
                 else
                 {
@@ -39,7 +38,6 @@ public static class LobbyHandler
     }
     public static async Task DispatchSingle(HttpContext ctx)
     {
-        LobbyMessage? handler = null;
 
         string fullPath = ctx.Request.Path.Value ?? throw new Exception();
         string path = fullPath.Replace("/v1", "");
@@ -69,17 +67,10 @@ public static class LobbyHandler
             }
         }
 
-        foreach (KeyValuePair<string, LobbyMessage> item in Handlers)
-        {
-            if (path == item.Key)
-            {
-                handler = item.Value;
-            }
-        }
-
-        if (handler == null)
+        if (!Handlers.TryGetValue(path, out var handlerType))
         {
             Logging.WriteLine($"[LobbyHandler] No handler for: {path}", LogType.Error);
+            log4net.LogManager.GetLogger(typeof(LobbyHandler)).Warn($"No handler for: {path}");
             //ctx.Response.StatusCode = 404;
 
             // to prevent "reloading" of the game for now, return empty response
@@ -91,6 +82,8 @@ public static class LobbyHandler
         {
             try
             {
+                // LobbyMessage stores the request context and authenticated user on the instance.
+                var handler = (LobbyMessage)Activator.CreateInstance(handlerType)!;
                 await handler.HandleAsync(ctx);
             }
             catch (Exception ex)
@@ -191,7 +184,7 @@ public static class LobbyHandler
             UserTitleId = user.TitleId,
             Nickname = userDB.Nickname,
             Usn = (long)user.ID,
-            LastActionAt = DateTimeOffset.UtcNow.Ticks,
+            LastActionAt = user.LastLogin.Ticks,
             Server = 1001
         };
 
@@ -212,7 +205,7 @@ public static class LobbyHandler
             UserTitleId = user.TitleId,
             Nickname = userDB.Nickname,
             Usn = (long)user.ID,
-            LastActionAt = DateTimeOffset.UtcNow.Ticks,
+            LastActionAt = user.LastLogin.Ticks,
             Server = 1001
         };
 

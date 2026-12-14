@@ -208,8 +208,27 @@ fn apply_game_switch(
     game_root: String,
     server_ip: String,
     offline_mode: bool,
+    server_port: Option<u16>,
 ) -> Result<String, String> {
-    activator::apply_switch(use_official, game_root, server_ip, offline_mode)
+    activator::apply_switch(use_official, game_root, server_ip, offline_mode, server_port.unwrap_or(443))
+}
+
+#[tauri::command]
+fn pick_remote_ca(title: String) -> Result<Option<String>, String> {
+    let Some(path) = rfd::FileDialog::new()
+        .set_title(&title)
+        .add_filter("Certificate", &["pem", "crt", "cer", "0"])
+        .add_filter("All", &["*"])
+        .pick_file()
+    else {
+        return Ok(None);
+    };
+    activator::import_remote_ca(&path.to_string_lossy()).map(Some)
+}
+
+#[tauri::command]
+fn clear_remote_ca() -> Result<(), String> {
+    activator::clear_remote_ca()
 }
 
 #[derive(serde::Serialize)]
@@ -445,6 +464,8 @@ fn main() {
             get_server_logs,
             pick_folder,
             pick_server_exe,
+            pick_remote_ca,
+            clear_remote_ca,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Phantom GM Tools");

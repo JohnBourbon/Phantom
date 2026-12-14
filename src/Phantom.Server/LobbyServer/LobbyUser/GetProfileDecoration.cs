@@ -6,15 +6,20 @@ public class GetProfileDecoration : LobbyMessage
     protected override async Task HandleAsync()
     {
         ReqProfileCardDecorationLayout req = await ReadData<ReqProfileCardDecorationLayout>();
-        var user = GetUser();
-        ResProfileCardDecorationLayout res = new();
-        res.Layout = user.ProfileCardDecoration is not null && user.ProfileCardDecoration.BackgroundId != 0
-            ? user.ProfileCardDecoration
-            : res.Layout = new ProfileCardDecorationLayout
+        var user = req.TargetUsn switch
+        {
+            0 => GetUser(),
+            > 0 => GetUser((ulong)req.TargetUsn),
+            _ => null
+        };
+        var layout = user?.ProfileCardDecoration;
+        await WriteDataAsync(new ResProfileCardDecorationLayout
+        {
+            Layout = layout is { BackgroundId: not 0 } ? layout : new ProfileCardDecorationLayout
             {
                 BackgroundId = 301001,
                 ShowCharacterSpine = true
-            };
-        await WriteDataAsync(res);
+            }
+        });
     }
 }

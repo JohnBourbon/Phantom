@@ -65,6 +65,8 @@ public class User
 
     public ResetableData ResetableData { get; set; } = new();
     public WeeklyResetableData WeeklyResetableData { get; set; } = new();
+    /// <summary>Best co-op (multi raid) damage per event, for its ranking.</summary>
+    public Dictionary<int, long> MultiRaidBestDamage { get; set; } = [];
     public List<DbItemData> Items { get; set; } = [];
     public List<CharacterModel> Characters { get; set; } = [];
     public List<EquipmentAwakeningData> EquipmentAwakenings { get; set; } = [];

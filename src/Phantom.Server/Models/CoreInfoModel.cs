@@ -10,6 +10,11 @@ public class CoreInfo
     // TODO: Move to GameContext
     public List<User> Users { get; set; } = [];
     public RankData RankDatas { get; set; } = new();
+    public FriendState Friends { get; set; } = new();
+    /// <summary>Co-op (Cooperation Event) chosen in GM Tools; 0 = the newest one.</summary>
+    public int CoopEventId { get; set; }
+    /// <summary>Which day of the co-op event is running (its daily rules change by day).</summary>
+    public int CoopEventDay { get; set; } = 1;
 
     // General configuration will stay here
     public byte[] LauncherTokenKey { get; set; } = [];

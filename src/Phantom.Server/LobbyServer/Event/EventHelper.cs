@@ -43,6 +43,7 @@ public class EventHelper
         List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddEvents(ref response, dailyMissionEvents);
+        AddEvents(ref response, GetCoopEventData(eventManagers));
     }
 
     public static void AddJoinedEvents(User user, ref ResGetJoinedEvent response)
@@ -79,6 +80,40 @@ public class EventHelper
         List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddJoinedEvents(ref response, dailyMissionEvents, useStartAsJoinDate: true);
+        AddJoinedEvents(ref response, GetCoopEventData(eventManagers), useStartAsJoinDate: true);
+    }
+
+    /// <summary>
+    /// The standalone co-op event (EventSystemType.CooperationEvent without a parent event). The official
+    /// server rotates them; Phantom keeps the newest one open.
+    /// </summary>
+    public static IEnumerable<EventManagerRecord> CoopEvents(IEnumerable<EventManagerRecord> eventManagers) =>
+        eventManagers.Where(em => em.EventSystemType == EventSystemType.CooperationEvent && em.ParentsEventId == 0 && em.Id < 100000);
+
+    public static EventManagerRecord? GetCurrentCoopEvent(IEnumerable<EventManagerRecord> eventManagers)
+    {
+        var all = CoopEvents(eventManagers).ToList();
+        int chosen = JsonDb.Instance?.CoopEventId ?? 0;
+        return all.FirstOrDefault(em => em.Id == chosen) ?? all.OrderByDescending(em => em.Id).FirstOrDefault();
+    }
+
+    private static List<NetEventData> GetCoopEventData(List<EventManagerRecord> eventManagers)
+    {
+        var coop = GetCurrentCoopEvent(eventManagers);
+        if (coop == null) return [];
+        // Start the event (day - 1) days ago so the game shows the chosen day and its daily rules.
+        int day = Math.Max(1, JsonDb.Instance?.CoopEventDay ?? 1);
+        var start = DateTime.UtcNow.Date.AddDays(-(day - 1));
+        var end = start.AddDays(30);
+        return [new NetEventData
+        {
+            Id = coop.Id,
+            EventSystemType = (int)coop.EventSystemType,
+            EventStartDate = start.Ticks,
+            EventVisibleDate = start.Ticks,
+            EventEndDate = end.Ticks,
+            EventDisableDate = end.Ticks,
+        }];
     }
 
     private static List<NetEventData> GetEventData(LobbyPrivateBannerRecord banner, List<EventManagerRecord> eventManagers)

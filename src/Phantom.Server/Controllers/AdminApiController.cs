@@ -81,7 +81,8 @@ public partial class AdminApiController(GameContext DbContext, MessengerAdminSer
     /// </summary>
     public void OnActionExecuting(ActionExecutingContext context)
     {
-        SetRequestLanguage(LanguageFromRequest(context.HttpContext) ?? "zh-CN");
+        var q = context.HttpContext.Request.Query["lang"].ToString();
+        SetRequestLanguage(!string.IsNullOrWhiteSpace(q) ? q : LanguageFromRequest(context.HttpContext) ?? "en");
     }
 
     public void OnActionExecuted(ActionExecutedContext context)
@@ -285,7 +286,7 @@ public partial class AdminApiController(GameContext DbContext, MessengerAdminSer
         return Ok(GameData.Instance.MuseumStageTable.Values
             .OrderBy(x => groups.GetValueOrDefault(x.GroupId, int.MaxValue))
             .ThenBy(x => x.Order)
-            .Select(x => new { id = x.Id, groupId = x.GroupId, order = x.Order, name = x.StageName ?? $"Stage {x.Id}" }));
+            .Select(x => new { id = x.Id, groupId = x.GroupId, order = x.Order, name = string.IsNullOrWhiteSpace(x.StageName) ? $"Stage {x.Id}" : LookupRealName(x.StageName) }));
     }
 
     [HttpPost("soloRaidMuseum")]
