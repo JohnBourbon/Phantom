@@ -185,6 +185,9 @@ export default function GMApp() {
   const [banners, setBanners] = createSignal<EventBanner[]>([]);
   const [eventSearch, setEventSearch] = createSignal('');
   const [museumStages, setMuseumStages] = createSignal<{ id: number; name: string }[]>([]);
+  const [coopEvents, setCoopEvents] = createSignal<{ id: number; name: string; boss: string }[]>([]);
+  const [coopEventId, setCoopEventId] = createSignal(0);
+  const [coopDay, setCoopDay] = createSignal(1);
   const [museumStageId, setMuseumStageId] = createSignal<number>(0);
   const [museumNoLimit, setMuseumNoLimit] = createSignal(false);
   const [museumData, setMuseumData] = createSignal<any>(null);
@@ -559,11 +562,15 @@ export default function GMApp() {
 
   async function loadEventsAndMuseum() {
     try {
-      const [ev, stages] = await Promise.all([
-        api<{ banners: EventBanner[] }>('GET', '/adminapi/events'),
-        api<{ id: number; name: string }[]>('GET', '/adminapi/soloRaidMuseum/stages'),
+      const [ev, stages, coop] = await Promise.all([
+        api<{ banners: EventBanner[] }>('GET', `/adminapi/events?lang=${gameLang()}`),
+        api<{ id: number; name: string }[]>('GET', `/adminapi/soloRaidMuseum/stages?lang=${gameLang()}`),
+        api<{ currentId: number; day: number; events: { id: number; name: string; boss: string }[] }>('GET', `/adminapi/coop?lang=${gameLang()}`),
       ]);
       setBanners(ev.banners);
+      setCoopEvents(coop.events);
+      setCoopEventId(coop.currentId);
+      setCoopDay(coop.day);
       setMuseumStages(stages);
       if (stages.length > 0 && museumStageId() === 0) setMuseumStageId(stages[0].id);
     } catch (err) {
@@ -576,6 +583,15 @@ export default function GMApp() {
       const activeBannerIds = banners().filter((b) => b.active).map((b) => b.id);
       await api('PUT', '/adminapi/events', { activeBannerIds });
       notify(`Eventos guardados (${activeBannerIds.length} activos).`);
+    } catch (err) {
+      notify(String(err), true);
+    }
+  }
+
+  async function saveCoop() {
+    try {
+      await api('POST', '/adminapi/coop', { eventId: coopEventId(), day: coopDay() });
+      notify(tr('Operación coordinada guardada. Vuelve a entrar al lobby del juego.'));
     } catch (err) {
       notify(String(err), true);
     }
@@ -1359,6 +1375,22 @@ export default function GMApp() {
                 </div>
               </section>
 
+              <div class="space-y-4">
+              <section class="surface-card p-5 space-y-3">
+                <h3 class="card-title">{tr('Operación coordinada (coop)')}</h3>
+                <select class="input-field w-full" value={coopEventId()} onChange={(e) => setCoopEventId(Number(e.currentTarget.value))}>
+                  <For each={coopEvents()}>
+                    {(c) => <option value={c.id}>{(c.boss || c.name || tr('Evento'))} (#{c.id})</option>}
+                  </For>
+                </select>
+                <label class="flex items-center justify-between gap-2 text-xs text-ice-300">
+                  <span>{tr('Día del evento (cambia las reglas especiales)')}</span>
+                  <input type="number" min="1" max="30" class="input-field w-20" value={coopDay()}
+                    onInput={(e) => setCoopDay(Math.min(30, Math.max(1, Number(e.currentTarget.value) || 1)))} />
+                </label>
+                <button class="primary-button w-full" onClick={saveCoop}>{tr('Guardar coop')}</button>
+              </section>
+
               <section class="surface-card p-5 space-y-3">
                 <h3 class="card-title">{tr('Solo Raid Museum')}</h3>
                 <select class="input-field w-full" value={museumStageId()} onChange={(e) => setMuseumStageId(Number(e.currentTarget.value))}>
@@ -1376,6 +1408,7 @@ export default function GMApp() {
                   <pre class="command-output">{JSON.stringify(museumData(), null, 2)}</pre>
                 </Show>
               </section>
+              </div>
             </div>
           </Show>
 

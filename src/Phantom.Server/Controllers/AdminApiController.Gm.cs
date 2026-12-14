@@ -437,12 +437,60 @@ public partial class AdminApiController
             .Select(b => new
             {
                 id = b.Id,
-                name = !string.IsNullOrWhiteSpace(b.PrivateBannerResource) ? b.PrivateBannerResource : $"Banner #{b.Id}",
+                name = BannerName(b),
                 eventId = b.EventId,
                 active = active.Contains(b.Id)
             }).ToList();
 
         return Ok(new { activeIds = JsonDb.Instance.ActiveEventBannerIds, banners });
+    }
+
+    private static string BannerName(LobbyPrivateBannerRecord b)
+    {
+        if (GameData.Instance.eventManagers.TryGetValue(b.EventId, out var em) && !string.IsNullOrWhiteSpace(em.NameLocalkey))
+        {
+            var name = LookupRealName(em.NameLocalkey);
+            if (!string.IsNullOrWhiteSpace(name)) return name;
+        }
+        return !string.IsNullOrWhiteSpace(b.PrivateBannerResource) ? b.PrivateBannerResource : $"Banner #{b.Id}";
+    }
+
+    [HttpGet("coop")]
+    public IActionResult GetCoop()
+    {
+        if (!CheckAuth(HttpContext)) return Unauthorized(new { error = "unauthorized" });
+        var current = LobbyServer.Event.EventHelper.GetCurrentCoopEvent(GameData.Instance.eventManagers.Values);
+        var events = LobbyServer.Event.EventHelper.CoopEvents(GameData.Instance.eventManagers.Values)
+            .OrderByDescending(em => em.Id)
+            .Select(em =>
+            {
+                var raid = LobbyServer.PartyMatch.MultiRaidHelper.RaidForEvent(em.Id);
+                string boss = raid?.Name is { Length: > 0 } n && n.Contains(':') ? LookupRealName(n) : "";
+                if (boss.Contains(':')) boss = "";
+                string name = !string.IsNullOrWhiteSpace(em.NameLocalkey) ? LookupRealName(em.NameLocalkey) : "";
+                if (name.Contains(':')) name = "";
+                return new { id = em.Id, name, boss };
+            }).ToList();
+        return Ok(new { currentId = current?.Id ?? 0, day = JsonDb.Instance.CoopEventDay, events });
+    }
+
+    [HttpPost("coop")]
+    public IActionResult SetCoop([FromBody] GmCoopRequest req)
+    {
+        if (!CheckAuth(HttpContext)) return Unauthorized(new { error = "unauthorized" });
+        if (req.EventId != 0 && !LobbyServer.Event.EventHelper.CoopEvents(GameData.Instance.eventManagers.Values).Any(em => em.Id == req.EventId))
+            return BadRequest(new { error = "not a co-op event" });
+        if (req.Day is < 1 or > 30) return BadRequest(new { error = "day must be 1-30" });
+        JsonDb.Instance.CoopEventId = req.EventId;
+        JsonDb.Instance.CoopEventDay = req.Day;
+        JsonDb.Save();
+        return Ok(new { ok = true });
+    }
+
+    public class GmCoopRequest
+    {
+        public int EventId { get; set; }
+        public int Day { get; set; } = 1;
     }
 
     [HttpPut("events")]
