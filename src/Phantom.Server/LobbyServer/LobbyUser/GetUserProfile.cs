@@ -8,7 +8,6 @@ public class GetUserProfile : LobbyMessage
     protected override async Task HandleAsync()
     {
         ReqGetProfileData req = await ReadData<ReqGetProfileData>();
-        User callingUser = GetUser();
         User? user = GetUser((ulong)req.TargetUsn);
         ResGetProfileData response = new();
 
@@ -17,7 +16,8 @@ public class GetUserProfile : LobbyMessage
             response.Data = new NetProfileData
             {
                 User = LobbyHandler.CreateWholeUserDataFromDbUser(user),
-                LastActionAt = DateTimeOffset.UtcNow.Ticks,
+                LastActionAt = user.LastLogin.Ticks,
+                Exp = user.userPointData.ExperiencePoint,
             };
             response.Data.CharacterCount.Add(new NetCharacterCount() { Count = user.Characters.Count });
             response.Data.CostumeCount = user.CostumeList.Count;
@@ -25,7 +25,8 @@ public class GetUserProfile : LobbyMessage
             response.Data.LastCampaignNormalStageId = user.LastNormalStageCleared;
             response.Data.LastCampaignHardStageId = user.LastHardStageCleared;
             response.Data.OutpostOpenState = user.MainQuestData.ContainsKey(25);
-            response.Data.Desc = GameContext.Users.Where(u => u.ID == UserId).First().Description;
+            response.Data.Desc = GameContext.Users.Where(u => u.ID == user.ID)
+                .Select(u => u.Description).FirstOrDefault() ?? string.Empty;
             response.Data.SynchroLv = user.Characters.Max(c => c.Level) < 200 ? user.Characters.Max(c => c.Level) : user.SynchroDeviceLevel;
             response.Data.SynchroSlotCount = user.SynchroSlots.Count(x => x.CharacterSerialNumber != 0);
             for (int i = 0; i < user.RepresentationTeamDataNew.Length; i++)

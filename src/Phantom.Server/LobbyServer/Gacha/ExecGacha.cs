@@ -39,6 +39,16 @@ public class ExecGacha : LobbyMessage
         // Get the request data
         ReqExecuteGacha req = await ReadData<ReqExecuteGacha>();
 
+        User user = GetUser();
+        ResExecuteGacha response;
+        lock (user)
+            response = Execute(user, req);
+
+        await WriteDataAsync(response);
+    }
+
+    private static ResExecuteGacha Execute(User user, ReqExecuteGacha req)
+    {
         // Count determines whether we select 1 or 10 characters
         int numberOfPulls = req.Count == 1 ? 1 : 10;
 
@@ -48,8 +58,16 @@ public class ExecGacha : LobbyMessage
         GachaTypeRecord gachaType = GameData.Instance.gachaTypes[bannerID];
         Logging.WriteLine($"Banner Type: {gachaType.Type}");
 
-        // Get the user so that we can check for wishlisted characters (if needed)
-        User user = GetUser();
+        if (gachaType.Type == GachaPremiumType.GachaFriend)
+        {
+            if (req.CurrencyType != (int)CurrencyType.FriendshipPoint)
+                throw new BadHttpRequestException("Social Point Recruit requires Friendship Points.");
+
+            var price = gachaType.GachaPriceGroup.First(x => x.GachaPriceType == (int)CurrencyType.FriendshipPoint);
+            long cost = (long)numberOfPulls * price.GachaPriceValueCount1;
+            if (user.Currency.GetValueOrDefault(CurrencyType.FriendshipPoint) < cost)
+                throw new BadHttpRequestException("Insufficient Friendship Points.");
+        }
 
         ResExecuteGacha response = new() { Reward = new NetRewardData() { PassPoint = new() } };
 
@@ -397,7 +415,7 @@ public class ExecGacha : LobbyMessage
         user.RecordGachaRecruitment(bannerID, response.Gacha.Count);
         JsonDb.Save();
 
-        await WriteDataAsync(response);
+        return response;
     }
 
 }

@@ -10,6 +10,7 @@ public class CoreInfo
     // TODO: Move to GameContext
     public List<User> Users { get; set; } = [];
     public RankData RankDatas { get; set; } = new();
+    public FriendState Friends { get; set; } = new();
 
     // General configuration will stay here
     public byte[] LauncherTokenKey { get; set; } = [];
