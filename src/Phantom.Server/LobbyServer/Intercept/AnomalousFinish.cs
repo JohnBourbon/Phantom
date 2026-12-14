@@ -23,10 +23,15 @@ public class FinishAnomalousIntercept : LobbyMessage
         var state = daily.InterceptionAttempts;
         long finishedAt = req.AntiCheatBattleTLogAdditionalInfo?.ClientLocalTime ?? 0;
         string finish = InterceptionMissionProgress.FinishKey(req);
-        if (state.AnomalousTickets > 0 && req.DamageDealt > 0 &&
+        string receiptKey = $"anomalous-finish:{finish}";
+        NetInterceptSingleBattleReward? reward = null;
+        if (state.AnomalousFinishes.Contains(finish))
+        {
+            reward = InterceptionMissionProgress.ReadRewards(state, receiptKey).FirstOrDefault();
+        }
+        else if (state.AnomalousTickets > 0 && req.DamageDealt > 0 &&
             req.InterceptAnomalousId > 0 && state.PendingAnomalousBoss == req.InterceptAnomalousId &&
-            (finishedAt == 0 || finishedAt >= state.PendingAnomalousEnteredAt) &&
-            !state.AnomalousFinishes.Contains(finish))
+            (finishedAt == 0 || finishedAt >= state.PendingAnomalousEnteredAt))
         {
             var damage = new Dictionary<int, long>(state.AnomalousDamage);
             damage[req.InterceptAnomalousId] = Math.Max(damage.GetValueOrDefault(req.InterceptAnomalousId), req.DamageDealt);
@@ -39,13 +44,16 @@ public class FinishAnomalousIntercept : LobbyMessage
                 PendingAnomalousBoss = 0,
                 PendingAnomalousEnteredAt = 0
             };
-            InterceptionMissionProgress.SaveAcceptedClear(user, state, daily.InterceptionTickets, count: 1);
+            reward = InterceptionMissionProgress.SaveAcceptedClear(
+                user, state, daily.InterceptionTickets, 1, receiptKey,
+                inventory => InterceptionRewards.Anomalous(inventory, req.InterceptAnomalousId, req.DamageDealt))[0];
         }
 
         return new()
         {
             TodayRemainingTickets = state.AnomalousTickets,
-            MaxTicketCount = InterceptionAttemptState.MaxAnomalousTickets
+            MaxTicketCount = InterceptionAttemptState.MaxAnomalousTickets,
+            Reward = reward
         };
     }
 }

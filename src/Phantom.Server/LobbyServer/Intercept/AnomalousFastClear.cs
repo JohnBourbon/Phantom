@@ -22,19 +22,27 @@ public class AnomalousFastClear : LobbyMessage
         var daily = user.ResetableData;
         var state = daily.InterceptionAttempts;
         string batch = $"anomalous:{req.InterceptAnomalousId}:{req.Count}";
-        if (!state.QuickClears.TryGetValue(batch, out long damage) &&
-            req.Count > 0 && req.Count <= state.AnomalousTickets &&
+        var response = new ResFastClearInterceptAnomalous
+        {
+            TodayRemainingTickets = state.AnomalousTickets,
+            MaxTicketCount = InterceptionAttemptState.MaxAnomalousTickets
+        };
+        if (state.QuickClears.TryGetValue(batch, out long damage))
+        {
+            response.DamageDealt = damage;
+            response.RewardList.AddRange(InterceptionMissionProgress.ReadRewards(state, batch));
+        }
+        else if (req.Count > 0 && req.Count <= state.AnomalousTickets &&
             state.AnomalousDamage.TryGetValue(req.InterceptAnomalousId, out damage))
         {
             var batches = new Dictionary<string, long>(state.QuickClears) { [batch] = damage };
             state = state with { AnomalousTickets = state.AnomalousTickets - req.Count, QuickClears = batches };
-            InterceptionMissionProgress.SaveAcceptedClear(user, state, daily.InterceptionTickets, req.Count);
+            response.RewardList.AddRange(InterceptionMissionProgress.SaveAcceptedClear(
+                user, state, daily.InterceptionTickets, req.Count, batch,
+                inventory => InterceptionRewards.Anomalous(inventory, req.InterceptAnomalousId, damage)));
+            response.DamageDealt = damage;
+            response.TodayRemainingTickets = state.AnomalousTickets;
         }
-        return new()
-        {
-            DamageDealt = state.QuickClears.GetValueOrDefault(batch),
-            TodayRemainingTickets = state.AnomalousTickets,
-            MaxTicketCount = InterceptionAttemptState.MaxAnomalousTickets
-        };
+        return response;
     }
 }

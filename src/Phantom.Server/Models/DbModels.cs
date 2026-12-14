@@ -63,6 +63,8 @@ public class DbItemData
 
     // For harmony cubes that can be equipped to multiple characters
     public List<long> CsnList { get; set; } = [];
+
+    internal DbItemData CopyForInventoryReward() => (DbItemData)MemberwiseClone();
 }
 
 public class EquipmentAwakeningData
@@ -307,6 +309,7 @@ public record InterceptionAttemptState
     public HashSet<string> AnomalousFinishes { get; init; } = [];
     // The fast-clear protocol has no request ID. Identical batches in the same daily window share a receipt.
     public Dictionary<string, long> QuickClears { get; init; } = [];
+    public Dictionary<string, byte[][]> RewardReceipts { get; init; } = [];
 }
 
 public class WeeklyResetableData

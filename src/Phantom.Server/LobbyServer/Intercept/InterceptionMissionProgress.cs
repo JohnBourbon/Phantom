@@ -14,9 +14,28 @@ internal static class InterceptionMissionProgress
     public static string FinishKey(IMessage request) =>
         Convert.ToHexString(SHA256.HashData(request.ToByteArray()));
 
-    public static void SaveAcceptedClear(User user, InterceptionAttemptState attempts, int tickets,
-        int count, int? interceptType = null)
+    public static NetInterceptSingleBattleReward[] ReadRewards(InterceptionAttemptState attempts, string key) =>
+        attempts.RewardReceipts.TryGetValue(key, out var receipt)
+            ? receipt.Select(bytes => NetInterceptSingleBattleReward.Parser.ParseFrom(bytes)).ToArray()
+            : [];
+
+    public static NetInterceptSingleBattleReward[] SaveAcceptedClear(User user, InterceptionAttemptState attempts,
+        int tickets, int count, string key, Func<User, NetInterceptSingleBattleReward> grantReward, int? interceptType = null)
     {
+        // Stage inventory changes until the receipt, tickets and triggers can be saved together.
+        User inventory = new()
+        {
+            Items = user.Items.Select(item => item.CopyForInventoryReward()).ToList(),
+            Currency = new(user.Currency)
+        };
+        var rewards = new NetInterceptSingleBattleReward[count];
+        for (int i = 0; i < count; i++)
+            rewards[i] = grantReward(inventory);
+        var receipts = new Dictionary<string, byte[][]>(attempts.RewardReceipts)
+        {
+            [key] = rewards.Select(reward => reward.ToByteArray()).ToArray()
+        };
+
         var timestamp = TriggerModelNew.GetStoredTimestamp(DateTime.UtcNow);
         List<TriggerModelNew> triggers = [CreateTrigger(Trigger.InterceptClear)];
         if (interceptType is int type)
@@ -24,9 +43,11 @@ internal static class InterceptionMissionProgress
                 ? Trigger.InterceptNormalClearWithCondition
                 : Trigger.InterceptSpecialClearWithCondition));
 
-        JsonDb.SaveInterception(user, attempts, tickets, [.. triggers]);
+        JsonDb.SaveInterception(user, attempts with { RewardReceipts = receipts }, tickets, inventory, [.. triggers]);
         foreach (var trigger in triggers)
             MessengerMessageCreator.OnTriggerAdded(user, trigger, logToConsole: false);
+
+        return rewards;
 
         TriggerModelNew CreateTrigger(Trigger type) => new()
         {

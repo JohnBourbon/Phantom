@@ -40,8 +40,14 @@ public class FastClearInterceptData : LobbyMessage
                 return response;
 
             var batches = new Dictionary<string, long>(state.QuickClears) { [batch] = damage };
-            InterceptionMissionProgress.SaveAcceptedClear(user, state with { QuickClears = batches },
-                daily.InterceptionTickets - req.Count, req.Count, req.Intercept);
+            response.RewardList.AddRange(InterceptionMissionProgress.SaveAcceptedClear(
+                user, state with { QuickClears = batches }, daily.InterceptionTickets - req.Count, req.Count,
+                batch, inventory => InterceptionRewards.Regular(inventory, req.Intercept, req.InterceptId, damage),
+                req.Intercept));
+        }
+        else
+        {
+            response.RewardList.AddRange(InterceptionMissionProgress.ReadRewards(state, batch));
         }
         response.Result = FastClearResult.Success;
         response.Damage = damage;
