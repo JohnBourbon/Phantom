@@ -732,6 +732,8 @@ public class User
                 DailyCounselCount = ResetableData.DailyCounselCount,
                 DailyCounselLimitAtLastUpdate = ResetableData.DailyCounselLimitAtLastUpdate,
                 CounseledNikkesToday = ResetableData.CounseledNikkesToday,
+                InterceptionTickets = ResetableData.InterceptionTickets,
+                InterceptionAttempts = ResetableData.InterceptionAttempts with { AnomalousDamage = [] },
                 SimRoomData = new()
                 {
                     // Retain old LegacyBuffs data and currentSeason data
@@ -756,6 +758,7 @@ public class User
             LastReset = DateTime.UtcNow;
             ResetableData = new()
             {
+                InterceptionAttempts = new() { AnomalousDamage = ResetableData.InterceptionAttempts.AnomalousDamage },
                 SimRoomData = new()
                 {
                     LegacyBuffs = ResetableData.SimRoomData.LegacyBuffs, // Retain old LegacyBuffs data
