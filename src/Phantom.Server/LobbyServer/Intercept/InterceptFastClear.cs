@@ -17,6 +17,11 @@ public class FastClearInterceptData : LobbyMessage
             Damage = 0
         };
 
+        // Quick Battle represents completed interception clears. The client sends
+        // the number of selected clears in Count, so record that amount for mission
+        // triggers just as the regular /intercept/clear route does.
+        InterceptionMissionProgress.AddClearProgress(user, req.Count, req.Intercept);
+
         await WriteDataAsync(response);
     }
 }
