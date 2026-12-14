@@ -7,9 +7,8 @@ public class GetServerInfo : LobbyMessage
     {
         ResGetServerInfo r = new()
         {
-            // todo: reimplement this as well
-            // Keep match traffic on the same private VPS route as the lobby API.
-            MatchUrl = "https://34-66-37-214.sslip.io:8445",
+            // The co-op match API (MatchService) is served by this same server.
+            MatchUrl = "https://global-lobby.nikke-kr.com",
             WorldId = 84
         };
 

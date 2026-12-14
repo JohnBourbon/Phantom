@@ -108,6 +108,9 @@ internal class Program
                {
                    listenOptions.Protocols = HttpProtocols.Http1;
                });
+                // Co-op room server: the game speaks gRPC over cleartext HTTP/2 here.
+                serverOptions.Listen(IPAddress.Any, Phantom.Server.LobbyServer.PartyMatch.CoopRoomProbe.Port,
+                    listenOptions => listenOptions.Protocols = HttpProtocols.Http2);
                 // TODO
                 serverOptions.AllowSynchronousIO = true;
             });
@@ -120,6 +123,7 @@ internal class Program
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddScoped<IUserService, UserService>();
             builder.Services.AddSingleton<MessengerAdminService>();
+            builder.Services.AddHostedService<Phantom.Server.LobbyServer.PartyMatch.CoopRoomProbe>();
             builder.Services.AddDbContext<GameContext>(options =>
             {
                 switch (connectionType?.ToLowerInvariant())
@@ -171,6 +175,20 @@ internal class Program
             using IServiceScope gameContextScope = app.Services.CreateScope();
             GameContext.SetInstance(gameContextScope.ServiceProvider.GetRequiredService<GameContext>());
 
+            app.Use(async (ctx, next) =>
+            {
+                if (ctx.Connection.LocalPort == Phantom.Server.LobbyServer.PartyMatch.CoopRoomProbe.Port)
+                    await Phantom.Server.LobbyServer.PartyMatch.CoopRoomProbe.HandleGrpcAsync(ctx);
+                else
+                    await next();
+            });
+            app.Use(async (ctx, next) =>
+            {
+                if (Phantom.Server.LobbyServer.PartyMatch.MatchService.IsMatchPath(ctx.Request.Path))
+                    await Phantom.Server.LobbyServer.PartyMatch.MatchService.HandleAsync(ctx);
+                else
+                    await next();
+            });
             app.UseMiddleware<EncryptionMiddleware>();
 
 
@@ -217,7 +235,7 @@ internal class Program
             // NOTE: pub prefixes shows public (production server), local is local server (does not have any effect), dev is development server, etc.
             // It does not have any effect, except for the publisher server, which adds a watermark?
 
-            app.MapGet("/route/{**all}", () => @"{
+            app.MapGet("/route/{**all}", (HttpContext ctx) => @"{
           ""Config"": [
             {
               ""VersionRange"": {
@@ -229,35 +247,35 @@ internal class Program
                 {
                   ""WorldId"": 81,
                   ""Name"": ""pub:live-jp"",
-                  ""Url"": ""https://34-66-37-214.sslip.io:8445/"",
+                  ""Url"": ""{ServerUrl}"",
                   ""Description"": ""JAPAN"",
                   ""Tags"": []
                 },
                 {
                   ""WorldId"": 82,
                   ""Name"": ""pub:live-na"",
-                  ""Url"": ""https://34-66-37-214.sslip.io:8445/"",
+                  ""Url"": ""{ServerUrl}"",
                   ""Description"": ""NA"",
                   ""Tags"": []
                 },
                 {
                   ""WorldId"": 83,
                   ""Name"": ""pub:live-kr"",
-                  ""Url"": ""https://34-66-37-214.sslip.io:8445/"",
+                  ""Url"": ""{ServerUrl}"",
                   ""Description"": ""KOREA"",
                   ""Tags"": []
                 },
                 {
                   ""WorldId"": 84,
                   ""Name"": ""pub:live-global"",
-                  ""Url"": ""https://34-66-37-214.sslip.io:8445/"",
+                  ""Url"": ""{ServerUrl}"",
                   ""Description"": ""GLOBAL"",
                   ""Tags"": []
                 },
                 {
                   ""WorldId"": 85,
                   ""Name"": ""pub:live-sea"",
-                  ""Url"": ""https://34-66-37-214.sslip.io:8445/"",
+                  ""Url"": ""{ServerUrl}"",
                   ""Description"": ""SEA"",
                   ""Tags"": []
                 }
@@ -273,14 +291,14 @@ internal class Program
                 {
                   ""WorldId"": 91,
                   ""Name"": ""pub:live-hmt"",
-                  ""Url"": ""https://34-66-37-214.sslip.io:8445/"",
+                  ""Url"": ""{ServerUrl}"",
                   ""Description"": ""HMT"",
                   ""Tags"": []
                 }
               ]
             }
           ]
-        }".Replace("{GameMinVer}", GameConfig.Root.GameMinVer).Replace("{GameMaxVer}", GameConfig.Root.GameMaxVer));
+        }".Replace("{GameMinVer}", GameConfig.Root.GameMinVer).Replace("{GameMaxVer}", GameConfig.Root.GameMaxVer).Replace("{ServerUrl}", "https://global-lobby.nikke-kr.com/"));
 
             // Respond to GET/POST/HEAD on the root so health-check probes from proxies
             // (e.g. AnimeGamesProxy on Android) that POST/HEAD the base URL get a 200

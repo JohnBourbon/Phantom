@@ -44,17 +44,29 @@ if [ -n "$REMOTE" ]; then
 fi
 
 # At home when SERVER is on the Wi-Fi's own subnet (reached directly, not through a gateway).
+# Prints nothing while there is no network at all (Wi-Fi reconnecting): keep the current route then.
 target() {
   if ip route get "$SERVER" 2>/dev/null | grep -q "dev wlan0" && ! ip route get "$SERVER" 2>/dev/null | grep -q " via "; then
     echo "$SERVER"
-  else
+  elif ip route get 1.1.1.1 >/dev/null 2>&1; then
     echo "$REMOTE"
   fi
 }
 TARGET=none
+PENDING=""
+PENDING_COUNT=0
 update_dns() {
   NEW=$(target)
-  [ "$NEW" = "$TARGET" ] && return
+  [ -z "$NEW" ] && return
+  [ "$NEW" = "$TARGET" ] && { PENDING=""; return; }
+  # Switching while NIKKE runs breaks its session (it caches the addresses it got): wait until it closes.
+  # A Wi-Fi blip is not a move either: the new network must hold for 3 checks (~9 s) in a row.
+  if [ "$TARGET" != "none" ]; then
+    pidof com.proximabeta.nikke >/dev/null 2>&1 && { PENDING=""; return; }
+    if [ "$NEW" = "$PENDING" ]; then PENDING_COUNT=$((PENDING_COUNT+1)); else PENDING=$NEW; PENDING_COUNT=1; fi
+    [ "$PENDING_COUNT" -lt 3 ] && return
+  fi
+  PENDING=""
   TARGET=$NEW
   : > /data/local/nk_dnsd.conf
   if [ -n "$TARGET" ]; then

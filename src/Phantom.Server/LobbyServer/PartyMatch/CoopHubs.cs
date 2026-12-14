@@ -1,0 +1,298 @@
+using System.Collections.Concurrent;
+using log4net;
+using Microsoft.AspNetCore.Http;
+
+namespace Phantom.Server.LobbyServer.PartyMatch;
+
+/// <summary>Co-op real-time hubs: IPartyHub (party lobby), IRoomHub (character select), ISpotHub (battle relay).</summary>
+public static class CoopHubs
+{
+    private static readonly ILog log = LogManager.GetLogger(typeof(CoopHubs));
+    private static readonly ConcurrentDictionary<string, List<HubConnection>> Groups = new();
+
+    private static List<HubConnection> Group(string hub, string room) => Groups.GetOrAdd(hub + "/" + room, _ => []);
+    private static HubConnection[] Members(HubConnection c) { var g = Group(c.Hub, c.Room); lock (g) return [.. g]; }
+
+    private static Task ToAll(HubConnection c, string m, params object?[] a) => Task.WhenAll(Members(c).Select(x => x.SendAsync(m, a)));
+    private static Task ToOthers(HubConnection c, string m, params object?[] a) => Task.WhenAll(Members(c).Where(x => x != c).Select(x => x.SendAsync(m, a)));
+
+    public static async Task HandleAsync(HttpContext ctx)
+    {
+        string hub = ctx.Request.Path.Value!.Trim('/').Split('/')[0];
+        var c = new HubConnection { Hub = hub, Ctx = ctx };
+        long.TryParse(ctx.Request.Headers["usn"].ToString(), out c.Usn);
+        c.Room = ctx.Request.Headers["roomname"].ToString();
+        log.Info($"[Hub] {hub} connect usn={c.Usn} room={c.Room} from {ctx.Connection.RemoteIpAddress}");
+
+        // Hub streams stay open with little traffic: drop Kestrel's minimum data rates, which abort them after ~5 s.
+        if (ctx.Features.Get<Microsoft.AspNetCore.Server.Kestrel.Core.Features.IHttpMinRequestBodyDataRateFeature>() is { } inRate) inRate.MinDataRate = null;
+        if (ctx.Features.Get<Microsoft.AspNetCore.Server.Kestrel.Core.Features.IHttpMinResponseDataRateFeature>() is { } outRate) outRate.MinDataRate = null;
+        log.Info($"[Hub] {hub} headers: {string.Join(" | ", ctx.Request.Headers.Where(h => h.Key is not ("user-agent" or "te")).Select(h => $"{h.Key}={h.Value}"))}");
+        ctx.Response.ContentType = "application/grpc";
+        ctx.Response.Headers["x-magiconion-streaminghub-version"] = "2";
+        ctx.Response.AppendTrailer("grpc-status", "0");
+        await ctx.Response.StartAsync();
+        await ctx.Response.Body.FlushAsync();
+
+        try
+        {
+            await foreach (var (msgId, methodId, args, raw) in c.ReadAsync(ctx.RequestAborted))
+            {
+                object? result;
+                try { result = await DispatchAsync(c, methodId, args, raw); }
+                catch (Exception ex) { log.Warn($"[Hub] {hub} method {methodId} failed: {ex}"); result = null; }
+                if (msgId >= 0) await c.RespondAsync(msgId, methodId, result);
+            }
+        }
+        finally
+        {
+            log.Info($"[Hub] {hub} disconnect usn={c.Usn} room={c.Room}");
+            await OnDisconnectAsync(c);
+        }
+    }
+
+    private static readonly Dictionary<int, string> Names = new[]
+    {
+        "JoinAsync", "LeaveAsync", "SendFixChat", "StartMatch", "ChangeLeader", "ChangePublicOption", "KickUserAsync",
+        "AnnounceEventEnded", "AnnouncePartyBreakUp", "CancelMatch", "GetPartyHubData", "SendPing", "AnnounceBlockedUser",
+        "ForceMatch", "ChangeCharacterAsync", "ReadyAsync", "EnableNoMasterChange", "JoinSpotHub", "Reconnected",
+        "StartSpot", "GetSpotEvents",
+    }.ToDictionary(HubConnection.MethodId);
+
+    private static async Task<object?> DispatchAsync(HubConnection c, int methodId, object? args, byte[] raw)
+    {
+        string name = Names.GetValueOrDefault(methodId, methodId.ToString());
+        log.Info($"[Hub] {c.Hub} usn={c.Usn} -> {name}");
+        return c.Hub switch
+        {
+            "IPartyHub" => await Party(c, name, args),
+            "IRoomHub" => await Room(c, name, args),
+            "ISpotHub" => await Spot(c, name, args, raw),
+            _ => null,
+        };
+    }
+
+    private static void Join(HubConnection c, string room)
+    {
+        c.Room = room;
+        var g = Group(c.Hub, room);
+        lock (g) { g.RemoveAll(x => x.Usn == c.Usn); g.Add(c); }
+    }
+
+    private static async Task OnDisconnectAsync(HubConnection c)
+    {
+        var g = Group(c.Hub, c.Room);
+        bool removed; lock (g) removed = g.Remove(c);
+        if (!removed) return;
+        if (c.Hub == "IPartyHub") await ToAll(c, "OnLeave", c.Usn, PartyData(c.Room));
+        if (c.Hub == "IRoomHub") await ToAll(c, "OnPlayerDisconnect", RoomIndex(c));
+        if (c.Hub == "ISpotHub") await ToAll(c, "OnDisconnected", c.State);
+    }
+
+    // ---------------- IPartyHub ----------------
+    private static readonly ConcurrentDictionary<string, object?[]> PartyPlayers = new(); // key room/usn -> PartyPlayerShareInfo
+    private static readonly ConcurrentDictionary<string, (long leader, bool isPublic)> PartyMeta = new();
+
+    private static object?[] PartyData(string room)
+    {
+        var party = PartyManager.Get(room);
+        var infos = PartyPlayers.Where(kv => kv.Key.StartsWith(room + "/")).Select(kv => kv.Value)
+            .OrderBy(p => Mp.I(p[1])).Cast<object?>().ToArray();
+        (long leader, bool isPublic) meta = PartyMeta.TryGetValue(room, out var m) ? m : ((long)(party?.Leader ?? 0), true);
+        return [infos, meta.leader, meta.isPublic];
+    }
+
+    private static async Task<object?> Party(HubConnection c, string name, object? a)
+    {
+        switch (name)
+        {
+            case "JoinAsync":
+            {
+                string room = Mp.S(Mp.At(a, 0)); c.Usn = Mp.L(Mp.At(a, 1));
+                var info = (object?[])Mp.Arr(Mp.At(a, 2)).Clone();
+                if (info.Length < 4) Array.Resize(ref info, 4);
+                var party = PartyManager.Get(room);
+                int slot = party == null ? 0 : Math.Max(0, party.Members.IndexOf((ulong)c.Usn));
+                info[0] = c.Usn; info[1] = slot; info[2] ??= Mp.S(Mp.At(a, 3));
+                PartyPlayers[room + "/" + c.Usn] = info;
+                PartyMeta.TryAdd(room, ((long)(party?.Leader ?? (ulong)c.Usn), true));
+                Join(c, room);
+                await ToOthers(c, "OnJoin", (object)info);
+                return PartyData(room);
+            }
+            case "LeaveAsync":
+                PartyPlayers.TryRemove(c.Room + "/" + c.Usn, out _);
+                await OnDisconnectAsync(c);
+                return null;
+            case "GetPartyHubData": return PartyData(c.Room);
+            case "SendFixChat": await ToAll(c, "OnGetFixChat", c.Usn, Mp.I(a)); return null;
+            case "StartMatch":
+            {
+                var tickets = Mp.At(a, 0); string host = Mp.S(Mp.At(a, 1)); int type = Mp.I(Mp.At(a, 2));
+                await ToAll(c, "OnStartMatch", tickets, host, type);
+                return null;
+            }
+            case "ChangeLeader":
+            {
+                long leader = Mp.L(a);
+                PartyMeta.AddOrUpdate(c.Room, (leader, true), (_, m) => (leader, m.isPublic));
+                if (PartyManager.Get(c.Room) is { } p) p.Leader = (ulong)leader;
+                await ToAll(c, "OnChangeLeader", leader); return null;
+            }
+            case "ChangePublicOption":
+            {
+                bool pub = Mp.B(a);
+                PartyMeta.AddOrUpdate(c.Room, (c.Usn, pub), (_, m) => (m.leader, pub));
+                await ToAll(c, "OnChangePublicOption", pub); return null;
+            }
+            case "KickUserAsync": await ToAll(c, "OnKicked", Mp.L(Mp.At(a, 0))); return null;
+            case "AnnounceEventEnded": await ToAll(c, "OnAnnouncedEventEnded"); return null;
+            case "AnnouncePartyBreakUp": await ToAll(c, "OnAnnouncedPartyBreakUp"); return null;
+            case "CancelMatch": await ToAll(c, "OnSomeOneCancelMatch", c.Usn); return null;
+            case "AnnounceBlockedUser": await ToAll(c, "OnAnnounceBlockedUser", Mp.At(a, 0) ?? a); return null;
+            case "ForceMatch": await ToAll(c, "OnForceMatch", Mp.Arr(a)); return null;
+            default: return null;
+        }
+    }
+
+    // ---------------- IRoomHub ----------------
+    private static int RoomIndex(HubConnection c) => c.State is object?[] p ? Mp.I(p[1]) : 0;
+
+    private static object?[] RoomPlayers(HubConnection c) =>
+        Members(c).Select(x => x.State).OfType<object?[]>().OrderBy(p => Mp.I(p[1])).Cast<object?>().ToArray();
+
+    private static async Task<object?> Room(HubConnection c, string name, object? a)
+    {
+        switch (name)
+        {
+            case "JoinAsync":
+            {
+                string room = Mp.S(Mp.At(a, 0)); c.Usn = Mp.L(Mp.At(a, 1));
+                var info = (object?[])Mp.Arr(Mp.At(a, 2)).Clone();
+                if (info.Length < 8) Array.Resize(ref info, 8);
+                Join(c, room);
+                info[0] = c.Usn; info[1] = Array.IndexOf(Members(c), c); info[3] = false; info[6] = false;
+                info[7] ??= Array.Empty<object>();
+                c.State = info;
+                await ToOthers(c, "OnJoin", (object)info);
+                _ = Task.Run(async () => { await Task.Delay(300); await c.SendAsync("OnTimerStart", DateTime.UtcNow); });
+                return RoomPlayers(c);
+            }
+            case "ChangeCharacterAsync":
+            {
+                if (c.State is object?[] p) p[2] = Mp.At(a, 1);
+                await ToAll(c, "OnChangeCharacter", RoomIndex(c), Mp.At(a, 1)); return null;
+            }
+            case "ReadyAsync":
+            {
+                bool ready = Mp.B(Mp.At(a, 1));
+                if (c.State is object?[] p) p[3] = ready;
+                await ToAll(c, "OnPlayerReady", RoomIndex(c), ready);
+                var all = Members(c);
+                int expected = MatchService.ExpectedPlayers(c.Room);
+                if (all.Length >= expected && all.All(x => x.State is object?[] q && Mp.B(q[3])))
+                    await ToAll(c, "OnEnterBattle");
+                return null;
+            }
+            default: return null;
+        }
+    }
+
+    // ---------------- ISpotHub ----------------
+    private sealed class SpotRoom
+    {
+        public int Version;
+        public int Expected = 1;
+        public readonly HashSet<long> Started = [];
+        public readonly List<byte[]> History = [];
+    }
+    private static readonly ConcurrentDictionary<string, SpotRoom> Spots = new();
+
+    private static byte[] VersionsArgs(List<byte[]> infos, int version)
+    {
+        var buf = new System.Buffers.ArrayBufferWriter<byte>();
+        var w = new MessagePack.MessagePackWriter(buf);
+        w.WriteArrayHeader(2);
+        w.WriteArrayHeader(infos.Count);
+        foreach (var i in infos) w.WriteRaw(i);
+        w.Write(version);
+        w.Flush();
+        return buf.WrittenSpan.ToArray();
+    }
+
+    private static async Task<object?> Spot(HubConnection c, string name, object? a, byte[] rawArgs)
+    {
+        switch (name)
+        {
+            case "JoinSpotHub":
+            case "Reconnected":
+            {
+                string ticket = Mp.S(Mp.At(a, 0));
+                var myData = Mp.At(a, 1);
+                if (Mp.Arr(myData) is { Length: > 6 } ud) c.Usn = Mp.L(ud[6]);
+                c.State = myData;
+                string room = MatchService.MatchIdForTicket(ticket) ?? (c.Room.Length > 0 ? c.Room : ticket);
+                Join(c, room);
+                var s = Spots.GetOrAdd(room, _ => new SpotRoom());
+                if (name == "JoinSpotHub") s.Expected = Math.Max(1, Mp.I(Mp.At(a, 2)));
+                var members = Members(c);
+                var master = members.OrderBy(m => Array.IndexOf(members, m)).First();
+                await c.SendAsync("OnChangedMasterClient", master.State);
+                if (name == "Reconnected")
+                {
+                    List<byte[]> hist; lock (s) hist = [.. s.History];
+                    await c.SendRawAsync("OnGetServerEventVersions", VersionsArgs(hist, s.Version));
+                }
+                else if (members.Length >= s.Expected) await ToAll(c, "OnChangedMasterClient", master.State);
+                return null;
+            }
+            case "StartSpot":
+            {
+                var s = Spots.GetOrAdd(c.Room, _ => new SpotRoom());
+                bool go; lock (s) { s.Started.Add(c.Usn); go = s.Started.Count >= s.Expected; }
+                if (go) await ToAll(c, "OnGetStartSpot");
+                return null;
+            }
+            case "GetSpotEvents":
+            {
+                // Relay the events byte-for-byte: re-encoding them changes integer formats the game rejects.
+                var s = Spots.GetOrAdd(c.Room, _ => new SpotRoom());
+                var members = Members(c);
+                var perTarget = members.ToDictionary(m => m, _ => new List<byte[]>());
+                int version;
+                var r = new MessagePack.MessagePackReader(rawArgs);
+                if (r.NextMessagePackType == MessagePack.MessagePackType.Array)
+                {
+                    // one parameter, so the arguments are the event list itself
+                    int count = r.ReadArrayHeader();
+                    lock (s)
+                    {
+                        for (int i = 0; i < count; i++)
+                        {
+                            var evRaw = System.Buffers.BuffersExtensions.ToArray(r.ReadRaw());
+                            var er = new MessagePack.MessagePackReader(evRaw);
+                            int fields = er.ReadArrayHeader(); er.Skip(); er.Skip();
+                            int broadcast = fields > 2 ? er.ReadInt32() : 0;
+                            var infoBuf = new System.Buffers.ArrayBufferWriter<byte>();
+                            var w = new MessagePack.MessagePackWriter(infoBuf);
+                            w.WriteArrayHeader(3); w.WriteRaw(evRaw); w.Write(c.Usn); w.Write(++s.Version); w.Flush();
+                            var info = infoBuf.WrittenSpan.ToArray();
+                            s.History.Add(info);
+                            foreach (var m in members)
+                            {
+                                bool self = m == c;
+                                if (broadcast == 0 || (broadcast is 1 or 3 && self) || (broadcast == 2 && !self))
+                                    perTarget[m].Add(info);
+                            }
+                        }
+                        version = s.Version;
+                    }
+                }
+                else lock (s) version = s.Version;
+                await Task.WhenAll(perTarget.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key.SendRawAsync("OnGetServerEventVersions", VersionsArgs(kv.Value, version))));
+                return null;
+            }
+            default: return null;
+        }
+    }
+}

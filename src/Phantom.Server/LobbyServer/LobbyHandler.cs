@@ -70,6 +70,7 @@ public static class LobbyHandler
         if (!Handlers.TryGetValue(path, out var handlerType))
         {
             Logging.WriteLine($"[LobbyHandler] No handler for: {path}", LogType.Error);
+            log4net.LogManager.GetLogger(typeof(LobbyHandler)).Warn($"No handler for: {path}");
             //ctx.Response.StatusCode = 404;
 
             // to prevent "reloading" of the game for now, return empty response
