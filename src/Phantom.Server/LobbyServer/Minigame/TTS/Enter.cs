@@ -13,6 +13,15 @@ public class TTSEnter : LobbyMessage
     {
         ReqEnterMiniGameTtsTitle req = await ReadData<ReqEnterMiniGameTtsTitle>();
         User user = GetUser();
+        ResEnterMiniGameTtsTitle response;
+        lock (user)
+            response = BuildResponse(req, user);
+
+        await WriteDataAsync(response);
+    }
+
+    private ResEnterMiniGameTtsTitle BuildResponse(ReqEnterMiniGameTtsTitle req, User user)
+    {
         ResEnterMiniGameTtsTitle response = new();
 
         List<EventTTSSongGroupManagerRecord_Raw>? songlist = GameData.Instance.EventTTSSongGroupManagerTable.Values
@@ -21,17 +30,22 @@ public class TTSEnter : LobbyMessage
         EventTTSManagerRecord_Raw? tutorial = GameData.Instance.EventTTSManagerTable.Values
             .Where(t => t.Id == req.EventTtsManagerTableId).FirstOrDefault();
 
-        List<int>? Unlocksong = GameData.Instance.EventTTSSongManagerTable.Values
-            .Select(x => x.Id)
-            .ToList();
-
         if (!user.TTSGameData.TryGetValue(req.EventTtsManagerTableId, out var ttsData))
         {
             ttsData = new TtsDatas();
-            ttsData.UnlockSongId.AddRange(Unlocksong);
             ttsData.PurchasedAlbumIds.AddRange([1001, 1002]);
             IntMission(ref ttsData);
             user.TTSGameData[req.EventTtsManagerTableId] = ttsData;
+        }
+
+        int[] newSongIds = GameData.Instance.EventTTSSongManagerTable.Values
+            .Select(song => song.Id)
+            .Except(ttsData.UnlockSongId)
+            .ToArray();
+        if (newSongIds.Length > 0)
+        {
+            ttsData.UnlockSongId.AddRange(newSongIds);
+            ttsData.PurchasedAlbumIds.AddRangeUnique([1001, 1002]);
         }
 
         response.HasFinishedTutorial = ttsData.IsFinishTutorial;
@@ -39,7 +53,7 @@ public class TTSEnter : LobbyMessage
         var missionList = MiniGameHelper.ToProtoDict<int, NetMiniGameTtsMissionData, MiniGameTtsMissionData>(ttsData.MissionData);
         response.MissionDataList.AddRange(missionList.Values);
         //response.NewBadgeEventTtsSongManagerTableIds.AddRange(ttsData.BadgeSongId);
-        response.NewUnlockedEventTtsSongManagerTableIds.AddRange(ttsData.UnlockSongId);
+        response.NewUnlockedEventTtsSongManagerTableIds.AddRange(newSongIds);
         response.PlayCount = ttsData.AllPlayCount;
         response.PurchasedAlbumIds.AddRange(ttsData.PurchasedAlbumIds);
         response.ServerTimeStamp = Timestamp.FromDateTime(DateTime.UtcNow);
@@ -134,18 +148,11 @@ public class TTSEnter : LobbyMessage
 
         IntMission(ref ttsData);        
 
-        if (ttsData.UnlockSongId.Count < Unlocksong.Count)
-        {
-            ttsData.PurchasedAlbumIds.AddRangeUnique([1001, 1002]);
-            ttsData.UnlockSongId.AddRangeUnique(Unlocksong);
-        }
-
         response.UserData = LobbyHandler.CreateWholeUserDataFromDbUser(user);
 
         JsonDb.Save();
 
-        // TODO
-        await WriteDataAsync(response);
+        return response;
     }
 
     public static void IntMission(ref TtsDatas ttsDatas)
