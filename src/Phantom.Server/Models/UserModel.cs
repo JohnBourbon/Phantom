@@ -618,12 +618,17 @@ public class User
         return LastReset < todayResetTime;
     }
 
-    private bool ShouldResetWeekly() => LastWeeklyReset < GetWeeklyResetTime(DateTime.UtcNow);
+    private bool ShouldResetWeekly(DateTime utcNow) =>
+        LastWeeklyReset < GetWeeklyResetTime(utcNow, DayOfWeek.Tuesday);
 
-    internal static DateTime GetWeeklyResetTime(DateTime utcNow)
+    // Tuesday at 05:00 in the Global client (UTC+9) is Monday at 20:00 UTC.
+    internal static DateTime GetWeeklyMissionResetTime(DateTime utcNow) =>
+        GetWeeklyResetTime(utcNow, DayOfWeek.Monday);
+
+    private static DateTime GetWeeklyResetTime(DateTime utcNow, DayOfWeek weekday)
     {
-        int daysSinceTuesday = ((int)utcNow.DayOfWeek - (int)DayOfWeek.Tuesday + 7) % 7;
-        DateTime resetTime = utcNow.Date.AddDays(-daysSinceTuesday).AddHours(JsonDb.Instance.ResetHourUtcTime);
+        int daysSinceReset = ((int)utcNow.DayOfWeek - (int)weekday + 7) % 7;
+        DateTime resetTime = utcNow.Date.AddDays(-daysSinceReset).AddHours(JsonDb.Instance.ResetHourUtcTime);
         return utcNow < resetTime ? resetTime.AddDays(-7) : resetTime;
     }
 
@@ -699,7 +704,8 @@ public class User
 
     private void ResetData()
     {
-        bool needsSave = ResetWeeklyMissions(GetWeeklyResetTime(DateTime.UtcNow));
+        DateTime now = DateTime.UtcNow;
+        bool needsSave = ResetWeeklyMissions(GetWeeklyMissionResetTime(now), now);
         if (InfraCoreExp > 0)
         {
             int correctLvl = GameData.Instance.GetInfraCoreLev(InfraCoreExp);
@@ -714,11 +720,11 @@ public class User
 
 
         // Check weekly reset
-        if (ShouldResetWeekly())
+        if (ShouldResetWeekly(now))
         {
             Logging.WriteLine("Resetting weekly user data...", LogType.Warning);
 
-            LastWeeklyReset = DateTime.UtcNow;
+            LastWeeklyReset = now;
             var currentSeasonData = ResetableData.SimRoomData.CurrentSeasonData;
             currentSeasonData.LatestOption = new();
             ResetableData = new()
@@ -776,10 +782,18 @@ public class User
         }
     }
 
-    private bool ResetWeeklyMissions(DateTime weekStart)
+    private bool ResetWeeklyMissions(DateTime weekStart, DateTime now)
     {
         if (WeeklyResetableData.WeekStartedAt == weekStart)
             return false;
+
+        // A save already reset at the old Tuesday boundary belongs to this week.
+        DateTime oldWeekStart = GetWeeklyResetTime(now, DayOfWeek.Tuesday);
+        if (oldWeekStart > weekStart && WeeklyResetableData.WeekStartedAt == oldWeekStart)
+        {
+            WeeklyResetableData.WeekStartedAt = weekStart;
+            return true;
+        }
 
         if (WeeklyResetableData.WeekStartedAt == default &&
             WeeklyResetableData.CompletedWeeklyMissions.Count > 0)
