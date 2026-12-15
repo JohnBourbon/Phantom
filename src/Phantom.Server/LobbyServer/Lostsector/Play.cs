@@ -21,17 +21,7 @@ public class Play : LobbyMessage
         LostSectorData lostSectorData = user.LostSectorData[req.SectorId];
         lostSectorData.IsPlaying = true;
 
-        response.Lostsector = new NetUserLostSectorData()
-        {
-            IsOpen = lostSectorData.IsOpen,
-            SectorId = req.SectorId,
-            IsPlaying = lostSectorData.IsPlaying,
-            CurrentClearStageCount = lostSectorData.ClearedStages.Count,
-            RewardCount = lostSectorData.ObtainedRewards,
-            IsFinalReward = lostSectorData.ReceivedFinalReward,
-            IsPerfectReward = lostSectorData.CompletedPerfectly,
-            MaxClearStageCount = 0, // TODO
-        };
+        response.Lostsector = GetLostSectorData.CreateSectorState(req.SectorId, lostSectorData);
 
         JsonDb.Save();
         await WriteDataAsync(response);

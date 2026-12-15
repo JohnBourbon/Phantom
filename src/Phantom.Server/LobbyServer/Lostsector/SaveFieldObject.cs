@@ -1,3 +1,5 @@
+using Phantom.Server.Database;
+
 namespace Phantom.Server.LobbyServer.Lostsector;
 
 [GameRequest("/lostsector/savefieldobject")]
@@ -10,15 +12,14 @@ public class SaveFieldObject : LobbyMessage
 
         ResSaveLostSectorFieldObject response = new();
 
-        if (user.LostSectorData[req.SectorId].Objects.ContainsKey(req.Object.PositionId))
-            user.LostSectorData[req.SectorId].Objects[req.Object.PositionId] = req.Object;
-        else
-            user.LostSectorData[req.SectorId].Objects.Add(req.Object.PositionId, req.Object);
-
-        if (req.Object.PositionId.Length != 0)
+        LostSectorData progress = user.LostSectorData[req.SectorId];
+        lock (progress)
         {
-            user.LostSectorData[req.SectorId].TeamPositions.Clear();
+            progress.Objects[req.Object.PositionId] = req.Object;
+            if (req.Object.PositionId.Length != 0)
+                progress.TeamPositions.Clear();
 
+            JsonDb.Save();
         }
 
         await WriteDataAsync(response);

@@ -12,33 +12,33 @@ public class ObtainItem : LobbyMessage
         ReqObtainLostSectorItem req = await ReadData<ReqObtainLostSectorItem>();
         User user = GetUser();
 
-        ResObtainLostSectorItem response = new();
-
-        LostSectorData lostSectorUser = user.LostSectorData[req.SectorId];
-        lostSectorUser.ObtainedRewards++;
-
-        if (lostSectorUser.Objects.ContainsKey(req.Object.PositionId))
-            lostSectorUser.Objects[req.Object.PositionId] = req.Object;
-        else
-            lostSectorUser.Objects.Add(req.Object.PositionId, req.Object);
-
-
-        // Get map info
+        LostSectorData progress = user.LostSectorData[req.SectorId];
         var map = GameData.Instance.MapData[GameData.Instance.LostSector[req.SectorId].FieldId];
-
-        // find reward
-        var rewardEntry = map.ItemSpawner.Where(x => x.PositionId == req.Object.PositionId).FirstOrDefault() ?? throw new Exception("cannot find reward");
-
+        var rewardEntry = map.ItemSpawner.FirstOrDefault(x => x.PositionId == req.Object.PositionId)
+            ?? throw new BadHttpRequestException("Lost Sector reward not found", 400);
         FieldItemRecord positionReward = GameData.Instance.FieldItems[rewardEntry.ItemId];
-        response.Reward = RewardUtils.RegisterRewardsForUser(user, positionReward.TypeValue);
-        response.BoxCount = lostSectorUser.ObtainedRewards;
 
-        if (positionReward.IsFinalReward)
+        ResObtainLostSectorItem response = new();
+        lock (progress)
         {
-            lostSectorUser.ReceivedFinalReward = true;
+            if (!progress.Objects.ContainsKey(req.Object.PositionId))
+            {
+                response.Reward = RewardUtils.RegisterRewardsForUser(user, positionReward.TypeValue);
+                progress.Objects.Add(req.Object.PositionId, req.Object);
+                progress.ObtainedRewards++;
+                if (positionReward.IsFinalReward)
+                    progress.ReceivedFinalReward = true;
+
+                JsonDb.Save();
+            }
+            else
+            {
+                response.Reward = new NetRewardData { IsEmptyReward = true };
+            }
+
+            response.BoxCount = progress.ObtainedRewards;
         }
 
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

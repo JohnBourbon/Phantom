@@ -12,18 +12,28 @@ public class GetPerfectReward : LobbyMessage
         ReqLostSectorPerfectReward req = await ReadData<ReqLostSectorPerfectReward>();
         User user = GetUser();
 
-        ResLostSectorPerfectReward response = new();
-
-        if (user.LostSectorData.TryGetValue(req.SectorId, out LostSectorData? lostSectorData))
+        ResLostSectorPerfectReward response = new()
         {
-            lostSectorData.CompletedPerfectly = true;
+            Reward = new NetRewardData { IsEmptyReward = true }
+        };
 
-            LostSectorRecord sectorInfo = GameData.Instance.LostSector[req.SectorId];
-
-            response.Reward = RewardUtils.RegisterRewardsForUser(user, sectorInfo.ExplorationReward);
+        if (user.LostSectorData.TryGetValue(req.SectorId, out LostSectorData? progress) &&
+            GameData.Instance.LostSector.TryGetValue(req.SectorId, out var sector) &&
+            sector.FieldId is { } fieldId && GameData.Instance.MapData.TryGetValue(fieldId, out var map))
+        {
+            lock (progress)
+            {
+                if (progress.IsOpen && !progress.CompletedPerfectly && progress.ReceivedFinalReward &&
+                    map.StageSpawner.All(stage => progress.ClearedStages.ContainsKey(stage.PositionId)) &&
+                    map.ItemSpawner.All(item => progress.Objects.ContainsKey(item.PositionId)))
+                {
+                    response.Reward = RewardUtils.RegisterRewardsForUser(user, sector.ExplorationReward);
+                    progress.CompletedPerfectly = true;
+                    JsonDb.Save();
+                }
+            }
         }
 
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

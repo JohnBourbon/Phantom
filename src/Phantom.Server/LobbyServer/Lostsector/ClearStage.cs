@@ -14,10 +14,7 @@ public class ClearStage : LobbyMessage
         ResClearLostSectorStage response = new();
 
         if (req.BattleResult == 1)
-        {
             ClearLostSectorStage(user, req.StageId);
-            JsonDb.Save();
-        }
 
         await WriteDataAsync(response);
     }
@@ -34,6 +31,11 @@ public class ClearStage : LobbyMessage
 
         var stage = mapInfo.StageSpawner.Where(x => x.StageId == stageId).FirstOrDefault() ?? throw new Exception("cannot find stage in map data");
 
-        user.LostSectorData[sector].ClearedStages.Add(stage.PositionId, stageId);
+        LostSectorData progress = user.LostSectorData[sector];
+        lock (progress)
+        {
+            if (progress.ClearedStages.TryAdd(stage.PositionId, stageId))
+                JsonDb.Save();
+        }
     }
 }
