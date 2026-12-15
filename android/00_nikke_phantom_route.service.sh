@@ -26,7 +26,7 @@ iptables -t nat -C OUTPUT -p tcp -d $SERVER --dport 443 -j DNAT --to-destination
   iptables -t nat -A OUTPUT -p tcp -d $SERVER --dport 443 -j DNAT --to-destination $SERVER:$PORT
 
 # Android resolves names in netd, not inside the app. Only DNS queries for NIKKE's own names are
-# redirected, to a tiny DNS on the phone (busybox dnsd), so every other name resolves normally on
+# redirected, to a tiny DNS on the phone (nkdns), so every other name resolves normally on
 # any network (home Wi-Fi, other Wi-Fi, mobile data). Those names point to SERVER at home and to
 # REMOTE (the relay) anywhere else.
 settings put global private_dns_mode off
@@ -72,8 +72,14 @@ update_dns() {
   if [ -n "$TARGET" ]; then
     for n in $NAMES; do echo "$n $TARGET" >> /data/local/nk_dnsd.conf; done
   fi
-  pkill -f "busybox dnsd" 2>/dev/null
-  /data/adb/magisk/busybox dnsd -d -i 127.0.0.1 -p 5300 -t 60 -c /data/local/nk_dnsd.conf
+  pkill -f "busybox dnsd" 2>/dev/null; pkill -f "nkdns /data/local/nk_dnsd.conf" 2>/dev/null
+  # nkdns answers IPv6 (AAAA) lookups with "no address" instead of an error: busybox dnsd
+  # does the latter, and on networks with IPv6 Android then fails the whole lookup.
+  if [ -x "$MODDIR/nkdns" ]; then
+    "$MODDIR/nkdns" /data/local/nk_dnsd.conf 5300 >/dev/null 2>&1 &
+  else
+    /data/adb/magisk/busybox dnsd -d -i 127.0.0.1 -p 5300 -t 60 -c /data/local/nk_dnsd.conf
+  fi
   echo "$(date) NIKKE -> ${TARGET:-none (not home and no REMOTE)}" >> /data/local/tmp/nikke_phantom_route.log
 }
 update_dns
@@ -94,12 +100,29 @@ inject_nikke() {
   done
   return 0
 }
+# Android caches a failed lookup for a while. If one of NIKKE's names ever fails (a network
+# change, a moment before the redirect was in place), the game cannot find the server until
+# that entry expires. When that happens, reconnect the network to clear the cache.
+heal_dns() {
+  ping -c1 -W1 global-lobby.nikke-kr.com 2>&1 | grep -q "unknown host" || return 0
+  # No network at all: nothing to repair.
+  ping -c1 -W1 google.com 2>&1 | grep -q "unknown host" && return 0
+  echo "$(date) stale DNS cache for NIKKE, reconnecting the network" >> /data/local/tmp/nikke_phantom_route.log
+  if ip -4 addr show wlan0 2>/dev/null | grep -q inet; then
+    cmd wifi set-wifi-enabled disabled; sleep 2; cmd wifi set-wifi-enabled enabled
+  else
+    svc data disable; sleep 2; svc data enable
+  fi
+}
+
 DONE=""
 TICK=0
 while true; do
   TICK=$((TICK+1)); [ $((TICK % 10)) = 0 ] && update_dns
+  [ $((TICK % 100)) = 0 ] && [ -z "$(pidof com.proximabeta.nikke)" ] && heal_dns
   for T in $(pidof com.proximabeta.nikke 2>/dev/null); do
     case " $DONE " in *" $T "*) continue;; esac
+    heal_dns
     inject_nikke "$T" && DONE="$DONE $T"
   done
   sleep 0.3
