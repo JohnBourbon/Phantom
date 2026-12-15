@@ -597,26 +597,11 @@ public class User
         return msg;
     }
 
-    private bool ShouldResetUser()
-    {
-        var nowLocal = DateTime.UtcNow;
+    internal static DateOnly GetDailyMissionDay(DateTime utcNow) =>
+        DateOnly.FromDateTime(utcNow.AddHours(-JsonDb.Instance.ResetHourUtcTime));
 
-        // Compute the last reset threshold (most recent 2 PM before or at nowLocal)
-        DateTime todayResetTime = new(
-            nowLocal.Year,
-            nowLocal.Month,
-            nowLocal.Day,
-            JsonDb.Instance.ResetHourUtcTime, 0, 0
-        );
-
-        if (nowLocal < todayResetTime)
-        {
-            todayResetTime = todayResetTime.AddDays(-1);
-        }
-
-        // If user's last reset was before the last scheduled 2 PM, they need reset
-        return LastReset < todayResetTime;
-    }
+    private bool ShouldResetUser() => LastReset == default ||
+        GetDailyMissionDay(LastReset) < GetDailyMissionDay(DateTime.UtcNow);
 
     private bool ShouldResetWeekly(DateTime utcNow) =>
         LastWeeklyReset < GetWeeklyResetTime(utcNow, DayOfWeek.Tuesday);

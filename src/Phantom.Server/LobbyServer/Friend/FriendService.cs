@@ -6,7 +6,7 @@ using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Friend;
 
-internal sealed class FriendService(User user, GameContext context)
+internal sealed class FriendService(User user, GameContext context, IReadOnlyDictionary<ulong, string> guildNames)
 {
     private const int MaxFriends = 30;
     private const int MaxRequests = 30;
@@ -41,6 +41,7 @@ internal sealed class FriendService(User user, GameContext context)
                 Usn = checked((long)x.ID),
                 Server = 1001,
                 Nickname = names[x.ID] ?? "",
+                GuildName = guildNames.GetValueOrDefault(x.ID) ?? "",
                 Lv = x.userPointData.UserLevel,
                 Icon = x.ProfileIconId,
                 IconPrism = x.ProfileIconIsPrism,

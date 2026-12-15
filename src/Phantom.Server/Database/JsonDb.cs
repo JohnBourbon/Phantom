@@ -274,6 +274,8 @@ internal class JsonDb
         }
     }
 
+    internal static void SaveGuildState(GameContext context) => WriteChanges(context, Instance);
+
     private static void WriteChanges(GameContext context, CoreInfo info)
     {
         var now = DateTime.UtcNow;
@@ -330,7 +332,8 @@ internal class JsonDb
             if (row != null) context.UserGameData.Remove(row);
         }
 
-        if (coreJson == SavedCoreJson && written.Count == 0 && removed.Count == 0)
+        if (coreJson == SavedCoreJson && written.Count == 0 && removed.Count == 0 &&
+            !context.ChangeTracker.HasChanges())
             return;
 
         context.SaveChanges();

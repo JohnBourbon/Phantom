@@ -1,4 +1,6 @@
 using Phantom.Server.Data;
+using Phantom.Server.LobbyServer.Guild;
+using Phantom.Server.Services;
 
 namespace Phantom.Server.LobbyServer.LobbyUser;
 
@@ -19,6 +21,11 @@ public class GetUserProfile : LobbyMessage
                 LastActionAt = user.LastLogin.Ticks,
                 Exp = user.userPointData.ExperiencePoint,
             };
+            if (GuildService.FindMembership(user.ID) is { } guild)
+            {
+                response.Data.Guild = GuildResponse.CreateSummary(guild);
+                response.Data.User.GuildName = guild.Guild.Name;
+            }
             response.Data.CharacterCount.Add(new NetCharacterCount() { Count = user.Characters.Count });
             response.Data.CostumeCount = user.CostumeList.Count;
             response.Data.InfraCoreLv = user.InfraCoreLvl;

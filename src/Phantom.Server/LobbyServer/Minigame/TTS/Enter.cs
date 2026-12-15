@@ -3,6 +3,7 @@ using Phantom.Server.Database;
 using Phantom.Server.LobbyServer.Shop;
 using Phantom.Server.Utils;
 using Google.Protobuf.WellKnownTypes;
+using Phantom.Server.Services;
 
 namespace Phantom.Server.LobbyServer.Minigame.TTS;
 
@@ -149,6 +150,7 @@ public class TTSEnter : LobbyMessage
         IntMission(ref ttsData);        
 
         response.UserData = LobbyHandler.CreateWholeUserDataFromDbUser(user);
+        response.UserData.GuildName = GuildService.FindMembership(user.ID)?.Guild.Name ?? "";
 
         JsonDb.Save();
 

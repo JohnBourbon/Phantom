@@ -9,7 +9,7 @@ public class GetAllFeatureFlags : LobbyMessage
 
         ResGetAllFeatureFlags response = new();
         response.Flags.AddRange([
-                new NetFeatureFlag() { FeatureKind = NetFeatureKind.UnionRaid, IsOpen = true },
+                new NetFeatureFlag() { FeatureKind = NetFeatureKind.UnionRaid, IsOpen = false },
                 new NetFeatureFlag() { FeatureKind = NetFeatureKind.CooperationEvent, IsOpen = true },
                 new NetFeatureFlag() { FeatureKind = NetFeatureKind.RookieArena, IsOpen = true },
                 new NetFeatureFlag() { FeatureKind = NetFeatureKind.SimulationRoom, IsOpen = true },

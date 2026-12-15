@@ -1,5 +1,4 @@
-using Phantom.Server.Data;
-using Phantom.Server.Utils;
+using Phantom.Server.Services;
 
 namespace Phantom.Server.LobbyServer.LobbyUser;
 
@@ -15,7 +14,7 @@ public class GetMail : LobbyMessage
         {
             foreach (var item in user.MailDatas.Values)
             {
-                response.Mail.Add(item);
+                response.Mail.Add(GuildService.WithValidMailSender(GameContext, item));
             }
         }
         await WriteDataAsync(response);

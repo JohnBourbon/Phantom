@@ -1,5 +1,5 @@
 using Phantom.Server.Data;
-using Phantom.Server.Database;
+using Phantom.Server.Services;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Mission;
@@ -11,9 +11,19 @@ public class ObtainDaily : LobbyMessage
     {
         ReqObtainDailyMissionReward req = await ReadData<ReqObtainDailyMissionReward>();
         User user = GetUser();
+        ResObtainDailyMissionReward response;
+        lock (user)
+            response = ClaimDailyMissions(user, req);
 
+        await WriteDataAsync(response);
+    }
+
+    private static ResObtainDailyMissionReward ClaimDailyMissions(User user, ReqObtainDailyMissionReward req)
+    {
+        user.ResetDataIfNeeded();
+        var day = User.GetDailyMissionDay(user.LastReset);
+        int previousPoints = user.ResetableData.DailyMissionPoints;
         ResObtainDailyMissionReward response = new();
-
         List<NetRewardData> rewards = [];
 
         int total_points = 0;
@@ -27,6 +37,8 @@ public class ObtainDaily : LobbyMessage
             }
 
             if (!GameData.Instance.TriggerTable.TryGetValue(item, out TriggerRecord? key)) throw new Exception("unknown TID");
+            if (key.HandlerType != HandlerType.MissionDaily)
+                continue;
 
             user.ResetableData.CompletedDailyMissions.Add(item);
 
@@ -43,15 +55,15 @@ public class ObtainDaily : LobbyMessage
             }
         }
 
-        user.AddTrigger(Trigger.PointRewardDaily, total_points);
+        if (total_points > 0)
+            user.AddTrigger(Trigger.PointRewardDaily, total_points);
         user.ResetableData.DailyMissionPoints += total_points;
 
         response.Reward = NetUtils.MergeRewards(rewards, user);
         response.EventBonusReward = new() { PassPoint = new() };
         response.Reward.PassPoint = new();
 
-        JsonDb.Save();
-
-        await WriteDataAsync(response);
+        GuildService.SaveDailyMissionClaim(user, day, previousPoints, total_points);
+        return response;
     }
 }

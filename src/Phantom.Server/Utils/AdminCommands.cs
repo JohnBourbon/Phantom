@@ -935,7 +935,7 @@ public class AdminCommands
                 Nickname = "",
                 Title = new() { IsPlain = true, Str = title },
                 Text = new() { IsPlain = true, Str = content },
-                State = 1,  // 1-未领取，2-已领取
+                State = 0,
                 Type = 1,
                 Period = validDays
             };
