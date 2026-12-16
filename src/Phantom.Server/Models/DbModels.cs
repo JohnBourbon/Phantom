@@ -286,6 +286,9 @@ public class ResetableData
     public InterceptionAttemptState InterceptionAttempts { get; set; } = new();
     public List<int> CompletedDailyMissions { get; set; } = [];
     public int DailyMissionPoints { get; set; }
+    public int UnionRaidPlayCount { get; set; }
+    public int UnionRaidHardPlayCount { get; set; }
+    public List<long> UnionRaidUsedCsns { get; set; } = [];
     public SimRoomData SimRoomData { get; set; } = new();
 
     public Dictionary<CorporationTowerType, int> TowerCount { get; set; } = System.Enum.GetValues<CorporationTowerType>().ToDictionary(t => t, _ => 0);
@@ -1231,4 +1234,19 @@ public class SoloRaidMuseumLogData
     public int Step { get; set; }
     public int TeamNumber { get; set; }
     public List<TeamCharacterData> Team { get; set; } = [];
+}
+
+public class ShootingRangeLogEntry
+{
+    public int ShootingRangeId { get; set; }
+    public long Score { get; set; }
+    public int BattleResult { get; set; }
+    public long CreatedAtTicks { get; set; }
+}
+
+public class UnionRaidPopupEntry
+{
+    public int Level { get; set; }
+    public int Step { get; set; }
+    public int Difficulty { get; set; }
 }

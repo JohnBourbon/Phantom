@@ -21,8 +21,8 @@ internal static class GuildResponse
         ActivityPoint = guild.ActivityTotal,
         ActivityPointDaily = guild.ActivityDaily,
         ActivityPointRecent = guild.ActivityRecent,
-        UnionRaidTier = (int)DefaultRaidTier.RankType,
-        UnionRaidTierNumber = DefaultRaidTier.TierNumber
+        UnionRaidTier = (int)RaidTier(guild.Number).RankType,
+        UnionRaidTierNumber = RaidTier(guild.Number).TierNumber
     };
 
     public static NetSimpleGuildData CreateSummary(GuildDetails guild) => new()
@@ -38,6 +38,11 @@ internal static class GuildResponse
         UnionRaidTier = (int)DefaultRaidTier.RankType,
         UnionRaidTierNumber = DefaultRaidTier.TierNumber
     };
+
+    // The tier the union reached last Union Raid season, or the lowest one before its first season.
+    private static Data.UnionRaidRankingTierRecord RaidTier(long number) =>
+        JsonDb.Instance.UnionRaidTiers.TryGetValue((int)number, out var id) &&
+        Data.GameData.Instance?.UnionRaidRankingTierTable.GetValueOrDefault(id) is { } tier ? tier : DefaultRaidTier;
 
     private static Data.UnionRaidRankingTierRecord DefaultRaidTier =>
         Data.GameData.Instance?.UnionRaidRankingTierTable.Values

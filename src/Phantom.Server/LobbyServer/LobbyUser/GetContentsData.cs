@@ -37,6 +37,8 @@ public class GetContentsData : LobbyMessage
         }
 
         response.ClearStageList.AddRange(stages);
+        // Contents gated on union level (Union Raid needs level 3) read it from here.
+        response.GuildLevel = Phantom.Server.Services.GuildService.FindMembership(user.ID)?.Grade ?? 0;
         response.MaxGachaCount = user.GetGachaTotalCount();
         response.MaxGachaPremiumCount = user.GetGachaCountForType(GachaPremiumType.GachaPremium);
         // todo tutorial playcount of gacha

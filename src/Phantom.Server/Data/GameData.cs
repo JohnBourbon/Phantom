@@ -691,6 +691,14 @@ public class GameData
     [LoadRecord("SoloRaidPresetTable.json", "Id")]
     public readonly Dictionary<int, SoloRaidPresetRecord> SoloRaidPresetTable = [];
 
+    // union raid data Table
+    [LoadRecord("UnionRaidManagerTable.json", "Id")]
+    public readonly Dictionary<int, UnionRaidManagerRecord> UnionRaidManagerTable = [];
+    [LoadRecord("UnionRaidPresetTable.json", "Id")]
+    public readonly Dictionary<int, UnionRaidPresetRecord> UnionRaidPresetTable = [];
+    [LoadRecord("UnionRaidAllClearRewardTable.json", "Id")]
+    public readonly Dictionary<int, UnionRaidAllClearRewardRecord_Raw> UnionRaidAllClearRewardTable = [];
+
     // Solo raid museum
     [LoadRecord("MuseumCommonStageHpGroupTable.json", "Id")]
     public readonly Dictionary<int, MuseumCommonStageHpGroupRecord_Raw> MuseumCommonStageHpGroupTable = [];
