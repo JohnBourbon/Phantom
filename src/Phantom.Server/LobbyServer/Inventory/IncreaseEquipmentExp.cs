@@ -7,164 +7,116 @@ namespace Phantom.Server.LobbyServer.Inventory;
 [GameRequest("/inventory/increaseexpequipment")]
 public class IncreaseEquipmentExp : LobbyMessage
 {
-    readonly Dictionary<int, int> boostExpTable = new()
-    {
-        { 7010001, 100 },
-        { 7010002, 1000 },
-        { 7010003, 10000 }
-    };
+    private static readonly (int Tid, int Exp)[] BoostModules =
+        [(7010003, 10000), (7010002, 1000), (7010001, 100)];
 
     protected override async Task HandleAsync()
     {
-        ReqIncreaseExpEquip req = await ReadData<ReqIncreaseExpEquip>();
-        User user = GetUser();
-        ResIncreaseExpEquip response = new();
-        DbItemData destItem = user.Items.FirstOrDefault(x => x.Isn == req.Isn) ?? throw new NullReferenceException(); ;
-        int goldCost = 0;
-        int modules = 0;
-
-        foreach (NetItemData? srcItem in req.ItemList)
-        {
-            DbItemData item = user.Items.FirstOrDefault(x => x.Isn == srcItem.Isn) ?? throw new NullReferenceException(); ;
-            item.Count -= srcItem.Count;
-
-            (int addedExp, int addedModules) = AddExp(srcItem, destItem);
-            goldCost += addedExp;
-            modules += addedModules;
-
-            response.Items.Add(NetUtils.ToNet(item));
-        }
-
-        response.Currency = new NetUserCurrencyData
-        {
-            Type = (int)CurrencyType.Gold,
-            Value = user.GetCurrencyVal(CurrencyType.Gold) - MathUtils.Clamp(goldCost, 0, CalcTotalExp(destItem))
-        };
-
-        NetRewardData ret = new();
-        // TODO: need reward handling function first
-        if (modules > 0)
-        {
-            (int t1, int t2, int t3) = CalcModules(modules);
-
-            if (t1 > 0)
-            {
-                RewardUtils.AddSingleObject(user, ref ret, 7010001, RewardType.Item, t1);
-            }
-            if (t2 > 0)
-            {
-                RewardUtils.AddSingleObject(user, ref ret, 7010002, RewardType.Item, t2);
-            }
-            if (t3 > 0)
-            {
-                RewardUtils.AddSingleObject(user, ref ret, 7010003, RewardType.Item, t3);
-            }
-
-
-            response.Reward = ret;
-
-        } 
-
-        // we NEED to make sure the target item itself is in the delta list, or the UI won't update!
-        response.Items.Add(NetUtils.ToNet(destItem));
-
-        // Add trigger for equipment level count - 升级装备次数
-        user.AddTrigger(Trigger.EquipItemLevelCount, 1);
-
-        JsonDb.Save();
-
+        var request = await ReadData<ReqIncreaseExpEquip>();
+        var user = GetUser();
+        ResIncreaseExpEquip response;
+        lock (user)
+            response = Enhance(user, request);
         await WriteDataAsync(response);
     }
 
-    (int exp, int modules) AddExp(NetItemData srcItem, DbItemData destItem)
+    private static ResIncreaseExpEquip Enhance(User user, ReqIncreaseExpEquip request)
     {
-        int[] maxLevel = [0, 0, 3, 3, 4, 4, 5, 5, 5, 5];
-        ItemEquipRecord? srcEquipRecord = GameData.Instance.ItemEquipTable.Values.FirstOrDefault(x => x.Id == srcItem.Tid);
-        ItemEquipRecord destEquipRecord = GameData.Instance.ItemEquipTable.Values.FirstOrDefault(x => x.Id == destItem.ItemType) ?? throw new NullReferenceException(); ;
-        int[] expNextTable = [.. GameData.Instance.itemEquipExpTable.Values
-                .Where(x => x.ItemRare == destEquipRecord.ItemRare)
-                .Select(x => x.Exp)
-                .OrderBy(x => x)];
-        int exp = 0;
-        int modules = 0;
+        var data = GameData.Instance;
+        var target = user.Items.FirstOrDefault(item => item.Isn == request.Isn && item.Count > 0);
+        if (target is null || !data.ItemEquipTable.TryGetValue(target.ItemType, out var equipment))
+            throw new BadHttpRequestException("Invalid target equipment", 400);
 
-        if (srcEquipRecord != null)
+        var costs = LevelCosts(data, equipment);
+        if (!costs.ContainsKey(target.Level) || request.ItemList.Count == 0)
+            throw new BadHttpRequestException("Equipment cannot be enhanced", 400);
+
+        var materials = new List<(DbItemData Item, int Count)>();
+        long materialExp = 0;
+        foreach (var group in request.ItemList.GroupBy(material => material.Isn))
         {
-            ItemEquipGradeExpRecord levelRecord = GameData.Instance.ItemEquipGradeExpTable.Values.FirstOrDefault(x => x.GradeCoreId == srcEquipRecord.GradeCoreId) ?? throw new NullReferenceException(); ;
+            var item = user.Items.FirstOrDefault(candidate => candidate.Isn == group.Key);
+            long count = group.Sum(material => (long)material.Count);
+            if (item is null || item == target || item.Csn != 0 || count > item.Count ||
+                group.Any(material => material.Count <= 0 || material.Tid != item.ItemType))
+                throw new BadHttpRequestException("Invalid enhancement material", 400);
 
-            exp = srcItem.Count * levelRecord.Exp;
-
-            destItem.Exp += exp;
+            materials.Add((item, (int)count));
+            materialExp += GetMaterialExp(data, item) * count;
         }
-        else // if the record is null, boost modules are being used
+
+        int level = target.Level;
+        long exp = target.Exp + materialExp;
+        while (costs.TryGetValue(level, out int cost) && exp >= cost)
         {
-            foreach (KeyValuePair<int, int> entry in boostExpTable)
+            exp -= cost;
+            level++;
+        }
+
+        long overflow = costs.ContainsKey(level) ? 0 : exp;
+        long goldCost = Math.Max(0, materialExp - overflow);
+        if (user.GetCurrencyVal(CurrencyType.Gold) < goldCost)
+            throw new BadHttpRequestException("Insufficient credits for equipment enhancement", 400);
+
+        foreach (var (item, count) in materials)
+            item.Count -= count;
+        target.Level = level;
+        target.Exp = overflow > 0 ? 0 : (int)exp;
+        user.AddCurrency(CurrencyType.Gold, -goldCost);
+
+        var response = new ResIncreaseExpEquip
+        {
+            Currency = new NetUserCurrencyData
             {
-                if (entry.Key == srcItem.Tid)
-                {
-                    exp = srcItem.Count * entry.Value;
-                    break;
-                }
+                Type = (int)CurrencyType.Gold,
+                Value = user.GetCurrencyVal(CurrencyType.Gold)
             }
+        };
+        response.Items.AddRange(materials.Select(material => NetUtils.ToNet(material.Item)));
+        response.Items.Add(NetUtils.ToNet(target));
 
-            destItem.Exp += exp;
-        }
-
-        // TODO: double-check this. is this a thing?
-        // destItem.Exp += GetSourceExp(srcItem);
-
-        while (destItem.Level < maxLevel[destEquipRecord.GradeCoreId - 1] && destItem.Exp >= expNextTable[destItem.Level + 1] && destItem.Level < maxLevel[destEquipRecord.GradeCoreId - 1])
+        if (overflow >= 100)
         {
-            destItem.Exp -= expNextTable[destItem.Level + 1];
-            destItem.Level++;
+            var reward = new NetRewardData();
+            foreach (var (tid, moduleExp) in BoostModules)
+            {
+                int count = (int)(overflow / moduleExp);
+                overflow %= moduleExp;
+                if (count > 0)
+                    RewardUtils.AddSingleObject(user, ref reward, tid, RewardType.Item, count);
+            }
+            response.Reward = reward;
         }
 
-        if (destItem.Level >= maxLevel[destEquipRecord.GradeCoreId - 1])
-        {
-            modules = destItem.Exp; // TODO: check this. is the ratio actually 1:1?
-            destItem.Exp = 0;
-        }
-
-        return (exp, modules);
+        user.AddTrigger(Trigger.EquipItemLevelCount, 1);
+        JsonDb.Save();
+        return response;
     }
 
-    private int GetSourceExp(NetItemData srcItem)
+    private static Dictionary<int, int> LevelCosts(GameData data, ItemEquipRecord equipment) =>
+        data.itemEquipExpTable.Values
+            .Where(row => row.GradeCoreId == equipment.GradeCoreId && row.ItemRare == equipment.ItemRare && row.Exp > 0)
+            .ToDictionary(row => row.Level, row => row.Exp);
+
+    private static long GetMaterialExp(GameData data, DbItemData item)
     {
-        DbItemData item = GetUser().Items.FirstOrDefault(x => x.Isn == srcItem.Isn) ?? throw new NullReferenceException();
-        ItemEquipRecord equipRecord = GameData.Instance.ItemEquipTable.Values.FirstOrDefault(x => x.Id == item.ItemType) ?? throw new NullReferenceException();
-        ItemEquipGradeExpRecord? levelRecord = GameData.Instance.ItemEquipGradeExpTable.Values.FirstOrDefault(x => x.GradeCoreId == equipRecord.GradeCoreId);
-        int[] expNextTable = [.. GameData.Instance.itemEquipExpTable.Values
-            .Where(x => x.ItemRare == equipRecord.ItemRare)
-            .Select(x => x.Exp)];
-        int level = item.Level;
-        int exp = item.Exp;
-
-        while (level-- > 0)
+        foreach (var (tid, exp) in BoostModules)
         {
-            exp += expNextTable[level];
+            if (item.ItemType == tid)
+                return exp;
         }
 
-        return exp;
+        if (!data.ItemEquipTable.TryGetValue(item.ItemType, out var equipment))
+            throw new BadHttpRequestException("Item cannot be used for equipment enhancement", 400);
+
+        var grade = data.ItemEquipGradeExpTable.Values.FirstOrDefault(row =>
+            row.GradeCoreId == equipment.GradeCoreId && row.ItemRare == equipment.ItemRare);
+        if (grade is null || grade.Exp <= 0)
+            throw new BadHttpRequestException("Equipment has no enhancement material value", 400);
+
+        // Enhanced gear contributes its base value and 90% of the XP invested in it.
+        long investedExp = item.Exp + LevelCosts(data, equipment)
+            .Where(row => row.Key < item.Level).Sum(row => (long)row.Value);
+        return grade.Exp + investedExp * 9 / 10;
     }
-
-    private static int CalcTotalExp(DbItemData destItem)
-    {
-        int exp = 0;
-        ItemEquipRecord equipRecord = GameData.Instance.ItemEquipTable.Values.FirstOrDefault(x => x.Id == destItem.ItemType) ?? throw new NullReferenceException();
-        ItemEquipGradeExpRecord? levelRecord = GameData.Instance.ItemEquipGradeExpTable.Values.FirstOrDefault(x => x.GradeCoreId == equipRecord.GradeCoreId);
-        int[] expNextTable = [.. GameData.Instance.itemEquipExpTable.Values
-            .Where(x => x.ItemRare == equipRecord.ItemRare)
-            .Select(x => x.Exp)];
-
-        // skip the first level, it's unused
-        for (int i = 1; i < expNextTable.Length; i++)
-        {
-            exp += expNextTable[i];
-        }
-
-        return exp;
-    }
-
-    (int t1, int t2, int t3) CalcModules(int exp)
-        => (exp / boostExpTable[7010001], exp / boostExpTable[7010002], exp / boostExpTable[7010003]);
 }
