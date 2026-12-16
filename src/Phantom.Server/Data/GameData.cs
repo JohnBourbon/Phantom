@@ -341,6 +341,9 @@ public class GameData
     public readonly Dictionary<int, ItemHarmonyCubeLevelRecord> ItemHarmonyCubeLevelTable = [];
 
     // Favorite Item  Data Tables
+    [LoadRecord("ConfigGameTable.json", "Id")]
+    public readonly Dictionary<string, ConfigGameRecord> ConfigGameTable = [];
+
     [LoadRecord("FavoriteItemTable.json", "Id")]
     public readonly Dictionary<int, FavoriteItemRecord> FavoriteItemTable = [];
 
