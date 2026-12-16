@@ -42,6 +42,19 @@ public static class PartyManager
         }
     }
 
+    internal static (string Id, string Code, ulong Leader)[] Discover(ulong userId, HashSet<ulong> contacts)
+    {
+        lock (Gate)
+        {
+            return Parties.Values
+                .Where(p => contacts.Contains(p.Leader) && !p.Started && p.Members.Count < MaxMembers &&
+                    !p.Members.Contains(userId))
+                .OrderByDescending(p => p.CreatedAt)
+                .Select(p => (p.Id, p.Code, p.Leader))
+                .ToArray();
+        }
+    }
+
     public static CoopParty? Get(string id) => Parties.GetValueOrDefault(id);
     public static CoopParty? GetByCode(string code) => Parties.Values.FirstOrDefault(p => p.Code == code.Trim());
 

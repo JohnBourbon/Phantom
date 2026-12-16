@@ -2,6 +2,7 @@ using log4net;
 using Phantom.Server.Data;
 using Phantom.Server.Utils;
 using Phantom.Server.Database;
+using Phantom.Server.Services;
 
 namespace Phantom.Server.LobbyServer.PartyMatch;
 
@@ -101,7 +102,9 @@ public class ListFriendParty : LobbyMessage
     protected override async Task HandleAsync()
     {
         await ReadData<ReqListFriendParty>();
-        await WriteDataAsync(new ResListFriendParty());
+        var response = new ResListFriendParty();
+        response.FriendPartyList.AddRange(PartyDiscovery.For(GetUser().ID, union: false));
+        await WriteDataAsync(response);
     }
 }
 
@@ -111,7 +114,40 @@ public class ListGuildMemberParty : LobbyMessage
     protected override async Task HandleAsync()
     {
         await ReadData<ReqListGuildMemberParty>();
-        await WriteDataAsync(new ResListGuildMemberParty());
+        var response = new ResListGuildMemberParty();
+        response.GuildPartyList.AddRange(PartyDiscovery.For(GetUser().ID, union: true));
+        await WriteDataAsync(response);
+    }
+}
+
+internal static class PartyDiscovery
+{
+    internal static IEnumerable<NetAvailableParty> For(ulong userId, bool union)
+    {
+        var guild = union ? GuildService.FindMembership(userId) : null;
+        var contacts = JsonDb.ReadFriends(_ =>
+        {
+            var friends = JsonDb.Instance.Friends;
+            var ids = union
+                ? guild?.Members.Select(member => member.UserId).ToHashSet() ?? []
+                : friends.Relationships.Where(pair => pair.AcceptedAt.HasValue && pair.Includes(userId))
+                    .Select(pair => pair.Other(userId)).ToHashSet();
+            ids.Remove(userId);
+            ids.ExceptWith(friends.Blocks.Where(block => block.Owner == userId).Select(block => block.Target));
+            ids.ExceptWith(friends.Blocks.Where(block => block.Target == userId).Select(block => block.Owner));
+            return ids;
+        });
+
+        foreach (var party in PartyManager.Discover(userId, contacts))
+        {
+            if (JsonDb.GetUser(party.Leader) is not { } leader) continue;
+            yield return new NetAvailableParty
+            {
+                User = LobbyHandler.CreateWholeUserDataFromDbUser(leader),
+                PartyId = party.Id,
+                Code = party.Code
+            };
+        }
     }
 }
 

@@ -57,7 +57,7 @@ internal sealed class FriendService(User user, GameContext context, IReadOnlyDic
     {
         var profile = Profiles[id];
         if (JsonDb.GetUser(id) is { } player)
-            profile.TeamCombat = NetUtils.GetDisplayedTeam(player).TeamCombat;
+            profile.TeamCombat = NetUtils.GetDisplayedTeamCombat(player);
         return profile;
     }
 
@@ -127,7 +127,8 @@ internal sealed class FriendService(User user, GameContext context, IReadOnlyDic
                 && FriendCount(x.Key) < MaxFriends && (search == null
                     || (ulong.TryParse(search, out var id) ? x.Key == id
                         : search.Length > 0 && x.Value.Nickname.Contains(search, StringComparison.OrdinalIgnoreCase))))
-            .Select(x => x.Value).OrderByDescending(x => x.LastActionAt).ThenBy(x => x.Usn).Take(30).ToArray();
+            .OrderByDescending(x => x.Value.LastActionAt).ThenBy(x => x.Value.Usn).Take(30)
+            .Select(x => GetProfileWithTeamCombat(x.Key)).ToArray();
     }
 
     public RequestFriendResult Request(ulong target)
@@ -327,7 +328,7 @@ internal sealed class FriendService(User user, GameContext context, IReadOnlyDic
         foreach (var gift in gifts)
         {
             Claim(gift);
-            response.Senders.Add(Profiles[gift.Sender]);
+            response.Senders.Add(GetProfileWithTeamCombat(gift.Sender));
         }
         response.ReceiveCount = gifts.Length;
         if (response.SendCount > 0 || response.ReceiveCount > 0)
