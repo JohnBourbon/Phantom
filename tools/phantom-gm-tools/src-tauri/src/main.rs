@@ -427,6 +427,11 @@ fn pick_server_exe(title: String) -> Option<String> {
 
 fn main() {
     selfupdate::cleanup();
+    // Port 443 is only forwarded to a remote server while GM Tools is open: drop any forward left
+    // by an earlier run, then add it back if the saved settings point at a remote server, so the
+    // game can still be opened from its own launcher. It is removed again when GM Tools closes.
+    activator::remove_forward();
+    let _ = activator::ensure_forward(&activator::load_settings());
     let client = Client::builder()
         .danger_accept_invalid_certs(true)
         .build()
@@ -463,6 +468,11 @@ fn main() {
             pick_remote_ca,
             clear_remote_ca,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Phantom GM Tools");
+        .build(tauri::generate_context!())
+        .expect("error while building Phantom GM Tools")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                activator::remove_forward();
+            }
+        });
 }

@@ -95,8 +95,9 @@ pub fn ensure_forward(settings: &ActivatorSettings) -> Result<(), String> {
     add_forward(&settings.server_ip, settings.server_port)
 }
 
-/// Removes GM Tools' 127.0.0.1:443 forward, if any.
-fn remove_forward() {
+/// Removes GM Tools' 127.0.0.1:443 forward, if any. Run when GM Tools starts and closes, so the
+/// port is free for other local servers; Play and Create account add it back when needed.
+pub fn remove_forward() {
     let _ = netsh(&["interface", "portproxy", "delete", "v4tov4", "listenaddress=127.0.0.1", "listenport=443"]);
 }
 
