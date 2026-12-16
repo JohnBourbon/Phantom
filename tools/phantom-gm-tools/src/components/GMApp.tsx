@@ -87,6 +87,38 @@ type CharacterDetail = {
 };
 
 type EventBanner = { id: number; name: string; eventId: number; active: boolean };
+
+const eventTitles: Record<number, string> = {
+  40010: 'BOW-WOW PARADISE', 40011: 'CHERRY BLOSSOM', 40012: 'L.T.K. - License to Kill',
+  40014: 'BUNNY X 777', 40015: "QUEEN'S ORDER", 40022: 'NYA NYA PARADISE',
+  40023: 'GOLDEN SHIP', 40028: 'SCHOOL OF LOCK', 40029: 'DAZZLING CUPID',
+  40030: 'A.C.P.U.! FREEZE!', 40033: 'ALONE SURVIVOR', 40036: 'NEW YEAR, NEW SWORD',
+  40037: 'LION HEART', 40038: 'DIRTY BACKYARD', 40039: 'PERFECT MAID',
+  40040: 'BOOMS DAY', 40043: 'KILL THE LORD', 40044: 'ONE MORE TIME',
+  40047: 'D.ARK HERO', 40050: 'CLAY, MORE!', 40053: 'JUVENILE DAYS',
+  40054: 'COLORLESS', 40058: 'JINX PLAYER', 40059: 'PHANTOM THIEF VS DETECTIVE',
+  40060: 'LIFE AGAIN', 40063: 'SECRET GARDEN', 40066: 'FOOTSTEP, WALK, RUN',
+  40068: 'WISDOM SPRING', 40069: 'ROMANTIC VALENTINE', 40072: 'FOR REST',
+  40073: 'NEW FLAVOR', 40074: 'TRUE FLAVOR', 40077: 'ARCANE ARCHIVE',
+  40078: 'LORD, FOR JUSTICE', 40081: 'OVER THE HORIZON', 40086: 'ABSOLUTE',
+  40092: 'GO! NINJA THIEF!', 40095: 'BLANK TICKET', 40098: 'ARK GUARDIAN',
+  40100: 'SIN EDITOR', 40101: 'FATAL MAID', 40104: 'ENTER HEAVEN',
+  40105: '2X2 LOVE', 40107: 'GOOD WORLD', 40110: 'B-SIDE IDOL',
+  40111: 'BITTER SPICE', 40116: 'PROJECT MATIS', 40120: 'GREAT VILLAIN UNION',
+  40123: 'LITTLE WITCH TRICK', 40126: 'SKY ON THE ROCK',
+  80200: 'BULLET X CHAINSAW', 80300: 'OVER ZONE', 80400: 'BLUEWATER ISLAND',
+  80600: 'SEA, YOU, AGAIN', 80700: 'OuteR:Automata', 80800: 'RED ASH',
+  80900: 'NEVERLAND', 81100: 'RE:CIPE FOR YOU', 81200: 'LAST KINGDOM',
+  81300: 'GOLDEN COIN RUSH', 81400: 'BEAUTY FULL SHOT',
+  81500: 'YOU CAN (NOT) EVADE', 81600: 'OLD TALES', 81700: 'ICE DRAGON SAGA',
+  81900: 'EVANGELION: SECOND QUEST', 82000: 'UNBREAKABLE SPHERE',
+  82100: 'EVANGELION: YOU CAN (NOT) EVADE', 82300: 'OuteR:Automata',
+  82400: 'BOOM! THE GHOST!', 82500: 'COINS IN RUSH', 82600: 'REBORN EVIL',
+  82700: 'GODDESS FALL', 82800: 'TERMINUS TICKET', 82900: 'EVANGELION: SECOND QUEST',
+  83000: 'STAR ANIS', 83100: 'ARK RANGER', 83200: 'WAVE TO YOU',
+  83300: 'PERSONA ON FRONTLINE', 83400: 'COIN RUSH SHOWDOWN',
+  83500: 'MARIA-n', 83600: 'Ho Ho Hold It!',
+};
 type SearchItem = { id: number; name: string; resourceId?: number; costumeIndex?: number };
 
 // Character portraits from the community Nikke-db image set, named after the game's resource id.
@@ -258,7 +290,7 @@ export default function GMApp() {
   const filteredBanners = createMemo(() => {
     const q = eventSearch().trim().toLowerCase();
     if (!q) return banners();
-    return banners().filter((b) => b.name.toLowerCase().includes(q) || String(b.id).includes(q));
+    return banners().filter((b) => (eventTitles[b.eventId] ?? b.name).toLowerCase().includes(q) || String(b.eventId).includes(q));
   });
 
   onMount(async () => {
@@ -1357,7 +1389,7 @@ export default function GMApp() {
                       <label class="flex items-center justify-between rounded-lg border border-white/[0.07] bg-[#141719] px-3 py-2 text-xs cursor-pointer">
                         <div>
                           <span class="font-mono text-gold-300 mr-2">#{b.id}</span>
-                          <span class="text-ice-100">{b.name}</span>
+                          <span class="text-ice-100">{eventTitles[b.eventId] ?? b.name}</span>
                           <span class="text-ice-500 ml-2">(Event {b.eventId})</span>
                         </div>
                         <input
