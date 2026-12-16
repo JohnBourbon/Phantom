@@ -573,6 +573,7 @@ pub fn apply_switch(
         })?;
 
         crate::certs::install_ca_in_windows()?;
+        crate::certs::install_remote_ca_in_windows(&settings.remote_ca_pem)?;
 
         if !paths.sodium_path.exists() {
             return Err(format!(
