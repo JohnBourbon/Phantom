@@ -131,7 +131,8 @@ public class CharacterWishlistData
 public class LoginEventData
 {
     public List<int> Days { get; set; } = [];
-    public int LastDay { get; set; } = 0; // Default value for LastDay
+    public int LastDay { get; set; } // Legacy field. Older builds overwrite it when listing stamps.
+    public int? AttendanceDay { get; set; }
     public long LastDate { get; set; } = 0; // Default value for LastDate
 }
 // EventMissionData

@@ -170,6 +170,7 @@ public partial class AdminApiController
                 isBanned = ju?.IsBanned ?? false,
                 sickpulls = ju?.sickpulls ?? false,
                 unlimitedAdvise = ju?.UnlimitedAdvise ?? false,
+                completeLoginStampAttendance = ju?.CompleteLoginStampAttendance ?? false,
                 registerTime = sdk.RegisterTime,
                 characterCount = ju?.Characters.Count ?? 0,
                 lastNormalStageCleared = ju?.LastNormalStageCleared ?? 0
@@ -199,6 +200,7 @@ public partial class AdminApiController
             isBanned = ju.IsBanned,
             sickpulls = ju.sickpulls,
             unlimitedAdvise = ju.UnlimitedAdvise,
+            completeLoginStampAttendance = ju.CompleteLoginStampAttendance,
             characterCount = ju.Characters.Count,
             lastNormalStageCleared = ju.LastNormalStageCleared,
             currencies = ju.Currency.Select(kv => new { type = (int)kv.Key, name = kv.Key.ToString(), amount = kv.Value }).OrderBy(x => x.type)
@@ -222,6 +224,11 @@ public partial class AdminApiController
         if (req.Sickpulls.HasValue) ju.sickpulls = req.Sickpulls.Value;
         if (req.UnlimitedAdvise is bool unlimitedAdvise)
             ju.SetUnlimitedAdvise(unlimitedAdvise);
+        if (req.CompleteLoginStampAttendance is bool completeLoginStampAttendance)
+        {
+            lock (ju)
+                ju.CompleteLoginStampAttendance = completeLoginStampAttendance;
+        }
 
         dbContext.SaveChanges();
         JsonDb.Save();
@@ -583,6 +590,7 @@ public class GmUserUpdateRequest
     public bool? IsBanned { get; set; }
     public bool? Sickpulls { get; set; }
     public bool? UnlimitedAdvise { get; set; }
+    public bool? CompleteLoginStampAttendance { get; set; }
 }
 
 public class GmSetPasswordRequest
