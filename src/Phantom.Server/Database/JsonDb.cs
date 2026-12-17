@@ -205,6 +205,50 @@ internal partial class JsonDb
         }
     }
 
+    internal static ResSetNicknameByItem RenameWithItem(GameContext context, User user, string nickname)
+    {
+        lock (user)
+        lock (SaveLock)
+        {
+            var account = context.Users.Find(user.ID);
+            var failure = new ResSetNicknameByItem
+            {
+                Result = SetNicknameResult.Inappropriate,
+                Nickname = account?.Nickname ?? ""
+            };
+            if (account == null || string.IsNullOrWhiteSpace(nickname))
+                return failure;
+
+            var materials = GameData.Instance.itemMaterialTable;
+            var item = user.Items.FirstOrDefault(item => item.Count > 0 &&
+                materials.TryGetValue(item.ItemType, out var material) &&
+                material.ItemSubType == ItemSubType.SetNickNameMaterial);
+            if (item == null)
+                return failure;
+
+            var previousNickname = account.Nickname;
+            account.Nickname = nickname;
+            item.Count--;
+            try
+            {
+                WriteChanges(context, Instance);
+            }
+            catch
+            {
+                item.Count++;
+                account.Nickname = previousNickname;
+                throw;
+            }
+
+            return new ResSetNicknameByItem
+            {
+                Result = SetNicknameResult.Okay,
+                Nickname = nickname,
+                Item = NetUtils.ToNet(item)
+            };
+        }
+    }
+
     // Serialize friend changes with regular saves and commit the balance and mission
     // triggers in the same SQLite transaction as the relationship and gift state.
     internal static T ReadFriends<T>(Func<GameContext, T> read)
