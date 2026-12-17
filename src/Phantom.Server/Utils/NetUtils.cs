@@ -392,6 +392,9 @@ public class NetUtils
         };
     }
 
+    internal static int GetDisplayedTeamCombat(User user) =>
+        user.RepresentationTeamDataNew.Sum(csn => FormulaUtils.CalculateCP(user, csn));
+
     internal static NetWholeUserTeamData GetDisplayedTeam(User user)
     {
         NetWholeUserTeamData result = new() { TeamNumber = 1, Type = 2 };
@@ -405,14 +408,7 @@ public class NetUtils
             result.Slots.Add(LookupCharacter(user, user.RepresentationTeamDataNew[4], 5));
         }
 
-        int totalCP = 0;
-
-        foreach (long item in user.RepresentationTeamDataNew)
-        {
-            totalCP += FormulaUtils.CalculateCP(user, item);
-        }
-
-        result.TeamCombat = totalCP;
+        result.TeamCombat = GetDisplayedTeamCombat(user);
 
         return result;
     }

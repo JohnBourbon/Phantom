@@ -184,6 +184,7 @@ public static class LobbyHandler
             UserTitleId = user.TitleId,
             Nickname = userDB.Nickname,
             Usn = (long)user.ID,
+            TeamCombat = NetUtils.GetDisplayedTeamCombat(user),
             LastActionAt = user.LastLogin.Ticks,
             Server = 1001
         };
@@ -205,6 +206,7 @@ public static class LobbyHandler
             UserTitleId = user.TitleId,
             Nickname = userDB.Nickname,
             Usn = (long)user.ID,
+            TeamCombat = NetUtils.GetDisplayedTeamCombat(user),
             LastActionAt = user.LastLogin.Ticks,
             Server = 1001
         };
