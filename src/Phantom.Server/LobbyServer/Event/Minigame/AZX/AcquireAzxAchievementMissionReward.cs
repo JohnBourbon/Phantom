@@ -16,7 +16,7 @@ public class AcquireAzxAchievementMissionReward : LobbyMessage
         ResAcquireMiniGameAzxAchievementMissionReward response = new();
 
         NetRewardData reward = new();
-        AzxHelper.AcquireReward(user, ref reward, req.AzxId, req.AchievementMissionIdList);
+        lock (user) { AzxHelper.AcquireReward(user, ref reward, req.AzxId, req.AchievementMissionIdList); }
 
         response.Reward = reward;
 

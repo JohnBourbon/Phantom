@@ -40,6 +40,13 @@ public class EnterEventField : LobbyMessage
             response.Json = mapJson;
         }
 
+        foreach (var obj in field.CompletedObjects.Where(x => x.Type != 1))
+            response.NonResettableFieldObjects.Add(new NetNonResettableFieldObject
+                { PositionId = obj.PositionId, Type = obj.Type, Json = obj.Json });
+        var configured = Phantom.Server.Data.GameData.Instance.EventFieldTable.Values
+            .FirstOrDefault(x => x.FieldDesignMap == req.MapId);
+        if (configured != null && user.ViewedNoticePopupTableIds.TryGetValue(configured.Id, out var notices))
+            response.ViewedEventFieldNoticePopupTableIds.AddRange(notices);
         await WriteDataAsync(response);
     }
 }

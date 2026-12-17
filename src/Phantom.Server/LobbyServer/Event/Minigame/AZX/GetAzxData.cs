@@ -32,7 +32,7 @@ public class GetAzxData : LobbyMessage
         };
 
         // TODO: Add implementation for AchievementMissionDataList, CutSceneList, etc.
-        AzxHelper.GetAzxData(user, req.AzxId, ref response);
+        lock (user) { AzxHelper.GetAzxData(user, req.AzxId, ref response); }
 
 
         await WriteDataAsync(response);

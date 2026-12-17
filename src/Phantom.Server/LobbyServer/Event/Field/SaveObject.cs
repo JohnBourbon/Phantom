@@ -1,6 +1,5 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Event.Field;
 
@@ -9,61 +8,32 @@ public class SaveObject : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqSaveEventFieldNonResettableFieldObject req = await ReadData<ReqSaveEventFieldNonResettableFieldObject>();
-        User user = GetUser();
-        ResSaveEventFieldNonResettableFieldObject response = new();
-
-        EventFieldRecord? field = GameData.Instance.EventFieldTable.Values
-            .Where(x => x.EventId == req.EventId).FirstOrDefault();
-        if (field != null)
+        var req = await ReadData<ReqSaveEventFieldNonResettableFieldObject>();
+        var user = GetUser();
+        lock (user)
         {
-            FieldInfoNew? fieldInfo = user.FieldInfoNew[field.FieldDesignMap];
-            if (fieldInfo != null)
+            var map = GameData.Instance.EventFieldTable.Values.FirstOrDefault(x => x.EventId == req.EventId);
+            if (map?.FieldDesignMap != null)
             {
+                if (!user.FieldInfoNew.TryGetValue(map.FieldDesignMap, out var state))
+                    user.FieldInfoNew[map.FieldDesignMap] = state = new FieldInfoNew();
                 foreach (var item in req.FieldObjects)
                 {
-                    if (item.Type == 11)
+                    var savedObject = new NetFieldObject
                     {
-                        var index = user.FieldInfoNew[field.FieldDesignMap].CompletedObjects
-                            .FindIndex(x => x.PositionId == item.PositionId && x.Type == item.Type);
-
-                        if (index != -1)
-                        {
-                            user.FieldInfoNew[field.FieldDesignMap].CompletedObjects[index].Json = item.Json;
-                        }
-                        else
-                        {
-
-                            user.FieldInfoNew[field.FieldDesignMap].CompletedObjects.Add(new NetFieldObject
-                            {
-                                PositionId = item.PositionId,
-                                Type = item.Type,
-                                Json = item.Json
-                            });
-                        }
-                    }
+                        PositionId = item.PositionId,
+                        Type = item.Type,
+                        Json = item.Json
+                    };
+                    var old = state.CompletedObjects.FindIndex(x => x.PositionId == item.PositionId && x.Type == item.Type);
+                    if (old >= 0)
+                        state.CompletedObjects[old] = savedObject;
                     else
-                    {
-                        user.FieldInfoNew[field.FieldDesignMap].CompletedObjects
-                            .AddUnique(new NetFieldObject() { PositionId = item.PositionId, Json = item.Json, Type = item.Type });
-                    }
-
+                        state.CompletedObjects.Add(savedObject);
                 }
+                JsonDb.Save();
             }
-            else
-            {
-                user.FieldInfoNew.TryAdd(field.FieldDesignMap, new FieldInfoNew());
-                foreach (var item in req.FieldObjects)
-                {
-                    user.FieldInfoNew[field.FieldDesignMap].CompletedObjects
-                        .AddUnique(new NetFieldObject() { PositionId = item.PositionId, Json = item.Json, Type = item.Type });
-                }
-            }
-
         }
-
-        JsonDb.Save();
-        // TODO
-        await WriteDataAsync(response);
+        await WriteDataAsync(new ResSaveEventFieldNonResettableFieldObject());
     }
 }

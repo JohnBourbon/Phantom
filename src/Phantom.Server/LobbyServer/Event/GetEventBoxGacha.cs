@@ -5,15 +5,7 @@ public class GetEventBoxGacha : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        // from client: {"EventId":10051}
-        ReqGetEventBoxGacha req = await ReadData<ReqGetEventBoxGacha>();
-        User user = GetUser();
-
-        ResGetEventBoxGacha response = new()
-        {
-
-        };
-
-        await WriteDataAsync(response);
+        var req = await ReadData<ReqGetEventBoxGacha>();
+        await WriteDataAsync(BoxGacha.Get(GetUser(), req.EventId));
     }
 }

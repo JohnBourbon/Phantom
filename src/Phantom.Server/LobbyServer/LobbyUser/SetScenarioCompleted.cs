@@ -17,15 +17,19 @@ public class SetScenarioCompleted : LobbyMessage
             Reward = new NetRewardData()
         };
 
-        if (!user.CompletedScenarios.Contains(req.ScenarioId))
+        lock (user)
+        {
+        bool alreadyCompleted = user.CompletedScenarios.Contains(req.ScenarioId);
+        if (!alreadyCompleted)
             user.CompletedScenarios.Add(req.ScenarioId);
 
-        if (GameData.Instance.ScenarioRewards.TryGetValue(req.ScenarioId, out ScenarioRewardsRecord? record))
+        if (!alreadyCompleted && GameData.Instance.ScenarioRewards.TryGetValue(req.ScenarioId, out ScenarioRewardsRecord? record))
         {
             response.Reward = RewardUtils.RegisterRewardsForUser(user, record.RewardId);
         }
 
         JsonDb.Save();
+        }
 
         await WriteDataAsync(response);
     }

@@ -26,24 +26,24 @@ public class EventHelper
             // Get all events (including child events) associated with this banner
             List<NetEventData> events = GetEventData(banner, eventManagers);
             log.Debug($"Banner EventId: {banner.EventId} has {events.Count} associated events: {JsonConvert.SerializeObject(events)}");
-            AddEvents(ref response, events);
+            AddEvents(user, ref response, events);
 
             // Additionally, get any gacha events associated with this banner
             List<EventSystemType> systemTypes = [EventSystemType.PickupGachaEvent, EventSystemType.BoxGachaEvent, EventSystemType.LoginEvent];
             List<NetEventData> gachaEvents = GetEventDataBySystemTypes(banner, eventManagers, systemTypes);
             log.Debug($"Banner EventId: {banner.EventId} has {gachaEvents.Count} associated gacha events: {JsonConvert.SerializeObject(gachaEvents)}");
-            AddEvents(ref response, gachaEvents);
+            AddEvents(user, ref response, gachaEvents);
 
             // add challenge events
             var challengeEvents = GetChallengeEventData(banner, eventManagers);
             log.Debug($"Banner EventId: {banner.EventId} has {challengeEvents.Count} associated challenge events: {JsonConvert.SerializeObject(challengeEvents)}");
-            AddEvents(ref response, challengeEvents);
+            AddEvents(user, ref response, challengeEvents);
         }
         // add daily mission events
         List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
-        AddEvents(ref response, dailyMissionEvents);
-        AddEvents(ref response, GetCoopEventData(eventManagers));
+        AddEvents(user, ref response, dailyMissionEvents);
+        AddEvents(user, ref response, GetCoopEventData(eventManagers));
     }
 
     public static void AddJoinedEvents(User user, ref ResGetJoinedEvent response)
@@ -63,24 +63,24 @@ public class EventHelper
             // Get all events (including child events) associated with this banner
             var events = GetEventData(banner, eventManagers);
             log.Debug($"Banner EventId: {banner.EventId} has {events.Count} associated events: {JsonConvert.SerializeObject(events)}");
-            AddJoinedEvents(ref response, events);
+            AddJoinedEvents(user, ref response, events);
 
             // add gacha events
             List<EventSystemType> systemTypes = [EventSystemType.PickupGachaEvent, EventSystemType.BoxGachaEvent, EventSystemType.LoginEvent];
             List<NetEventData> gachaEvents = GetEventDataBySystemTypes(banner, eventManagers, systemTypes);
             log.Debug($"Banner EventId: {banner.EventId} has {gachaEvents.Count} associated gacha events: {JsonConvert.SerializeObject(gachaEvents)}");
-            AddJoinedEvents(ref response, gachaEvents);
+            AddJoinedEvents(user, ref response, gachaEvents);
 
             // add challenge events
             List<NetEventData> challengeEvents = GetChallengeEventData(banner, eventManagers);
             log.Debug($"Banner EventId: {banner.EventId} has {challengeEvents.Count} associated challenge events: {JsonConvert.SerializeObject(challengeEvents)}");
-            AddJoinedEvents(ref response, challengeEvents);
+            AddJoinedEvents(user, ref response, challengeEvents);
         }
         // add daily mission events
         List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
-        AddJoinedEvents(ref response, dailyMissionEvents, useStartAsJoinDate: true);
-        AddJoinedEvents(ref response, GetCoopEventData(eventManagers), useStartAsJoinDate: true);
+        AddJoinedEvents(user, ref response, dailyMissionEvents, useStartAsJoinDate: true);
+        AddJoinedEvents(user, ref response, GetCoopEventData(eventManagers), useStartAsJoinDate: true);
     }
 
     /// <summary>
@@ -275,7 +275,23 @@ public class EventHelper
         return lobbyPrivateBanners;
     }
 
-    private static void AddEvents(ref ResGetEventList response, List<NetEventData> eventDatas)
+    internal static long GetStartDate(User user, int eventId)
+    {
+        lock (user)
+        {
+            if (!user.EventInfo.TryGetValue(eventId, out var state))
+                user.EventInfo[eventId] = state = new EventData();
+            if (state.StartedAt == 0)
+            {
+                // Preserve Phantom's existing initial event age, then keep that date stable.
+                state.StartedAt = DateTime.UtcNow.AddDays(-21).Ticks;
+                JsonDb.Save();
+            }
+            return state.StartedAt;
+        }
+    }
+
+    private static void AddEvents(User user, ref ResGetEventList response, List<NetEventData> eventDatas)
     {
         foreach (var eventData in eventDatas)
         {
@@ -283,8 +299,8 @@ public class EventHelper
             // Avoid adding duplicate events
             if (!response.EventList.Any(e => e.Id == eventData.Id))
             {
-                if (eventData.EventStartDate == 0) eventData.EventStartDate = DateTime.UtcNow.AddDays(-21).Ticks;
-                if (eventData.EventVisibleDate == 0) eventData.EventVisibleDate = DateTime.UtcNow.AddDays(-21).Ticks;
+                if (eventData.EventStartDate == 0) eventData.EventStartDate = GetStartDate(user, eventData.Id);
+                if (eventData.EventVisibleDate == 0) eventData.EventVisibleDate = eventData.EventStartDate;
                 if (eventData.EventDisableDate == 0) eventData.EventDisableDate = DateTime.UtcNow.AddDays(30).Ticks;
                 if (eventData.EventEndDate == 0) eventData.EventEndDate = DateTime.UtcNow.AddDays(30).Ticks;
 
@@ -298,7 +314,7 @@ public class EventHelper
         }
     }
 
-    private static void AddJoinedEvents(ref ResGetJoinedEvent response, List<NetEventData> eventDatas,
+    private static void AddJoinedEvents(User user, ref ResGetJoinedEvent response, List<NetEventData> eventDatas,
         bool useStartAsJoinDate = false)
     {
         foreach (var eventData in eventDatas)
@@ -307,8 +323,8 @@ public class EventHelper
             // Avoid adding duplicate events
             if (!response.EventWithJoinData.Any(e => e.EventData.Id == eventData.Id))
             {
-                if (eventData.EventStartDate == 0) eventData.EventStartDate = DateTime.UtcNow.AddDays(-21).Ticks;
-                if (eventData.EventVisibleDate == 0) eventData.EventVisibleDate = DateTime.UtcNow.AddDays(-21).Ticks;
+                if (eventData.EventStartDate == 0) eventData.EventStartDate = GetStartDate(user, eventData.Id);
+                if (eventData.EventVisibleDate == 0) eventData.EventVisibleDate = eventData.EventStartDate;
                 if (eventData.EventDisableDate == 0) eventData.EventDisableDate = DateTime.UtcNow.AddDays(30).Ticks;
                 if (eventData.EventEndDate == 0) eventData.EventEndDate = DateTime.UtcNow.AddDays(30).Ticks;
                 response.EventWithJoinData.Add(new NetEventWithJoinData()

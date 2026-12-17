@@ -21,9 +21,9 @@ public class PasswordDoorUnlock : LobbyMessage
             {
                 FieldPasswordDoorRecord_Raw? door = GameData.Instance.FieldPasswordDoorTable.Values
                     .Where(x => x.Id == item.PasswordDoorTableId).FirstOrDefault();
-                if (user.FieldInfoNew.TryGetValue(req.MapId, out FieldInfoNew? field))
+                if (door != null && user.FieldInfoNew.TryGetValue(req.MapId, out FieldInfoNew? field) && (door.PasswordId == 0 || field.AcquiredPasswordList.Contains(door.PasswordId)))
                 {
-                    field.UnlockedDoorList.Add(door.Id);
+                    if (!field.UnlockedDoorList.Contains(door.Id)) field.UnlockedDoorList.Add(door.Id);
                 }
             }
 

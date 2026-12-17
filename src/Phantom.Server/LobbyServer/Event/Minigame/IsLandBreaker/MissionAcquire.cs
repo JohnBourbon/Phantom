@@ -10,35 +10,28 @@ public class MissionAcquire : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqAcquireMiniGameIslandBreakerMissionReward req = await ReadData<ReqAcquireMiniGameIslandBreakerMissionReward>();
-        User user = GetUser();
-        ResAcquireMiniGameIslandBreakerMissionReward response = new();
-        NetRewardData ret = new();
-        List<int> rewardlist = [];
-
-        if (user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var isLandData))
+        var req = await ReadData<ReqAcquireMiniGameIslandBreakerMissionReward>();
+        var user = GetUser();
+        var response = new ResAcquireMiniGameIslandBreakerMissionReward { Reward = new NetRewardData() };
+        lock (user)
         {
-            foreach (var item in req.MissionIds)
+            if (user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var state))
             {
-                var mission = GameData.Instance.EventIslandBreakerMissionTable.Values
-                    .Where(x => x.Id == item).FirstOrDefault();
-
-                rewardlist.Add(mission.RewardId);
-
-                isLandData.Missions[item].Rewarded = true;
-                
+                foreach (int id in req.MissionIds.Distinct())
+                {
+                    var configured = GameData.Instance.EventIslandBreakerMissionTable.GetValueOrDefault(id);
+                    if (configured == null || !state.Missions.TryGetValue(id, out var progress) ||
+                        progress.Rewarded || progress.Progress < configured.ConditionValue ||
+                        GameData.Instance.GetRewardTableEntry(configured.RewardId) == null)
+                        continue;
+                    response.Reward.MergeFrom(RewardUtils.RegisterRewardsForUser(user, configured.RewardId));
+                    progress.Rewarded = true;
+                }
+                response.UpdatedMissions.AddRange(MiniGameHelper
+                    .ToProtoDict<int, NetMiniGameIslandBreakerMission, MiniGameIslandBreakerMission>(state.Missions).Values);
+                JsonDb.Save();
             }
-
-            ret = RewardUtils.RegisterRewardsForUserDou(user, rewardlist);
-
-            response.Reward = ret;
-            response.UpdatedMissions.AddRange(MiniGameHelper
-                .ToProtoDict<int, NetMiniGameIslandBreakerMission, MiniGameIslandBreakerMission>(isLandData.Missions).Values); 
-            
         }
-
-        // TODO
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

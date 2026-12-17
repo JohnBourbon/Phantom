@@ -1,4 +1,4 @@
-﻿using Phantom.Server.Data;
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Utils;
 
@@ -12,6 +12,8 @@ public class ClearedTutorialData
 public class User
 {
     private const int BaseDailyCounselCount = 3;
+    public Dictionary<int, LycorisState> LycorisEvents { get; set; } = [];
+    public Dictionary<int, MpdEventState> MpdEvents { get; set; } = [];
 
     // User info
     [Obsolete]
@@ -132,6 +134,7 @@ public class User
 
     public List<int> CompletedTacticAcademyLessons { get; set; } = [];
     public List<int> CompletedSideStoryStages { get; set; } = [];
+    public HashSet<int> ClaimedSideStoryRecommendations { get; set; } = [];
     public List<int> ViewedSideStoryStages { get; set; } = [];
     public List<int> ClearedOutpostScenarioIds { get; set; } = [];
 
@@ -176,6 +179,8 @@ public class User
     public List<int> UnlockedArchiveEventQuestIds { get; set; } = [];
 
     public Dictionary<int, NormalShopState> NormalShopStates { get; set; } = []; // key: shop category    
+    public Dictionary<int, CashShopPackagePurchase> EventShopPurchases { get; set; } = [];
+
     public Dictionary<int, CashShopPackagePurchase> CashShopPackagePurchases { get; set; } = [];
     public Dictionary<int, CashShopSubscription> CashShopSubscriptions { get; set; } = [];
     public Dictionary<string, CashShopReceipt> CashShopReceipts { get; set; } = [];

@@ -12,11 +12,14 @@ public class CharacterSave : LobbyMessage
         User user = GetUser();
         ResSaveMiniGameIslandBreakerLastSelectedCharacter response = new();
 
-        if (user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var isLandData))
+        if (Phantom.Server.Data.GameData.Instance.EventIslandBreakerCharacterTable.ContainsKey(req.CharacterId) &&
+            user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var isLandData))
         {
+            isLandData.LastSelectedCharacterId = req.CharacterId;
+
             isLandData.CharacterStatistics.TryAdd(req.CharacterId, new MiniGameIslandBreakerCharacterStatistics()
             {
-                CharacterId = req.CharacterId                
+                CharacterId = req.CharacterId
             });
         }
 

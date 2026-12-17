@@ -12,7 +12,7 @@ public class GetAzxRanking : LobbyMessage
         ResGetMiniGameAzxRanking response = new();
 
         if (req.AzxId > 0)
-            AzxHelper.GetRanking(user, req.AzxId, ref response);
+            lock (user) { AzxHelper.GetRanking(user, req.AzxId, ref response); }
 
 
         await WriteDataAsync(response);

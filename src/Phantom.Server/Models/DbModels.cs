@@ -82,6 +82,15 @@ public class EquipmentAwakeningData
 public class EventData
 {
     public List<string> CompletedScenarios { get; set; } = [];
+    public long StartedAt { get; set; }
+    public List<int> BoxRewardOrders { get; set; } = [];
+    public string LastBoxDrawResponse { get; set; } = "";
+    public int ActiveStage { get; set; }
+    public int ActiveTeam { get; set; }
+    public int ActiveDay { get; set; }
+    public Dictionary<string, string> CompletedBattleResponses { get; set; } = [];
+    public int FastClearReceiptDay { get; set; }
+    public Dictionary<string, string> FastClearReceipts { get; set; } = [];
     public List<int> ClearedStages { get; set; } = []; // List of cleared stage IDs
     public int Diff { get; set; } = 0; // Default value for Diff
     public int LastStage { get; set; } = 0; // Default value for LastStage
@@ -489,6 +498,7 @@ public class PassData
 // MiniGameAzxData
 public class MiniGameAzxData
 {
+    public bool AttemptActive { get; set; }
     public List<MiniGameAzxScoreData> ScoreDatas { get; set; } = [];
     public List<AchievementMissionData> AchievementMissionDataList { get; set; } = [];
     public List<ConditionalBoardData> ConditionalBoardDataList { get; set; } = [];
@@ -598,6 +608,12 @@ public class TeamCharacterData
 
 public class MiniGameStoryChoice
 {
+    public bool HasEntered { get; set; }
+    public bool TutorialCompleted { get; set; }
+    public Dictionary<int, bool> Items { get; set; } = [];
+    public Dictionary<int, bool> Albums { get; set; } = [];
+    public HashSet<int> ClaimedAlbums { get; set; } = [];
+    public HashSet<int> ClaimedProgress { get; set; } = [];
     public int Id { get; set; }
     public List<string> Choices { get; set; } = [];
     public List<string> SeenChoices { get; set; } = [];
@@ -908,10 +924,24 @@ public class DDRStatisticsData
 
 public class RebuildEdenData
 {
+    public int LastEntryRecordedDay { get; set; } = -1;
+    public Dictionary<string, EdenBuildingActionState> Buildings { get; set; } = [];
+    public HashSet<int> HiredUnits { get; set; } = [];
+    public HashSet<string> DispatchPackets { get; set; } = [];
+    public HashSet<int> OneTimeDispatches { get; set; } = [];
+    public int LastDay { get; set; }
+    public long LastUpdatedAt { get; set; }
     public Dictionary<int, RebuildEdenMissionData> MissionDatas { get; set; } = [];
     public Dictionary<int, int> DailyMissions { get; set; } = [];
     public EdenData Data { get; set; } = new();
     public Google.Protobuf.WellKnownTypes.Timestamp? FirstEnteredAt { get; set; }
+}
+
+public class EdenBuildingActionState
+{
+    public int BuildingId { get; set; }
+    public int Level { get; set; } = 1;
+    public int UnitId { get; set; }
 }
 
 public class EdenData
@@ -924,6 +954,7 @@ public class EdenData
 
 public class RebuildEdenMissionData
 {
+    public int VerifiedProgress { get; set; }
     public int MissionId { get; set; }
     public int Progress { get; set; }
     public bool IsReceived { get; set; }
@@ -995,7 +1026,10 @@ public class MiniGameBubbleMarchMissionData
 
 public class IsLandBreakerData
 {
+    public int ResultReceiptDay { get; set; }
+    public Dictionary<string, string> ResultPacketReceipts { get; set; } = [];
     public int IslandBreakerId { get; set; } = 0;
+
     public MiniGameIslandBreakerDailyScore DailyScore { get; set; } = new();
     public MiniGameIslandBreakerHighScore HighScore { get; set; } = new();
     public long CumulativePlayScore { get; set; } = 0;
@@ -1250,4 +1284,19 @@ public class UnionRaidPopupEntry
     public int Level { get; set; }
     public int Step { get; set; }
     public int Difficulty { get; set; }
+}
+
+public class LycorisState
+{
+    public int Day { get; set; }
+    public int ActiveMission { get; set; }
+    public NetMiniGameLycorisData Balance { get; set; } = new();
+    public NetMiniGameLycorisDailyTask Daily { get; set; } = new();
+    public Dictionary<int, NetMiniGameLycorisMission> Missions { get; set; } = [];
+    public Dictionary<int, int> SkillIds { get; set; } = [];
+    public HashSet<int> Entered { get; set; } = [];
+    public HashSet<int> ClaimedTasks { get; set; } = [];
+    public int MaxSkillLevels { get; set; }
+    public int SpentCore { get; set; }
+    public int SpentGold { get; set; }
 }

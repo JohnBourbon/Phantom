@@ -16,7 +16,7 @@ public class SetAzxBoardUnlocked : LobbyMessage
         ResSetMiniGameAzxBoardUnlocked response = new();
 
         if (req.BoardId > 0 && req.AzxId > 0)
-            AzxHelper.SetBoardUnlocked(user, req.AzxId, req.BoardId);
+            lock (user) { AzxHelper.SetBoardUnlocked(user, req.AzxId, req.BoardId); }
 
         JsonDb.Save();
         await WriteDataAsync(response);

@@ -80,91 +80,74 @@ public static class EventMissionHelper
     /// <param name="eventId"></param>
     /// <param name="missionIds"></param>
     /// <param name="timeStamp"></param>
-    public static void ObtainReward(User user, ref NetRewardData reward, int eventId, RepeatedField<int> missionIds, Timestamp timeStamp)
+    public static void ObtainReward(User user, ref NetRewardData reward, int eventId,
+        RepeatedField<int> missionIds, Timestamp timeStamp)
     {
-        EventMissionData userEvent = GetUserEventMissionData(user, eventId);
-        log.Debug($"ObtainReward UserEvent Before: {JsonConvert.SerializeObject(userEvent)}");
-
-        int dateDay = user.GetDateDay();
-        // Check if it's a new day, reset daily missions
-        if (userEvent.LastDay != dateDay)
+        lock (user)
         {
-            log.Debug($"ObtainReward New Day: {dateDay}");
-            ResetUserDailyMission(user, eventId, dateDay);
-        }
-
-        var userMissionIds = userEvent.MissionIdList ?? [];
-        var userDailyMissionIds = userEvent.DailyMissionIdList ?? [];
-
-        var eventMissionRecords = GameData.Instance.EventMissionListTable.Values.Where(em =>
-            missionIds.Contains(em.Id)
-            && !userMissionIds.Contains(em.Id)
-            && !userDailyMissionIds.Contains(em.Id)).ToList();
-        if (eventMissionRecords.Count == 0) return;
-        log.Debug($"ObtainReward Event Mission Records: {JsonConvert.SerializeObject(eventMissionRecords)}");
-
-        List<Reward_Data> rewards = [];
-        foreach (var mission in eventMissionRecords)
-        {
-            if (mission.RewardId == 0)
+            var data = GameData.Instance;
+            if (!data.eventManagers.ContainsKey(eventId))
+                return;
+            var state = GetUserEventMissionData(user, eventId);
+            if (state.LastDay != user.GetDateDay())
+                ResetUserDailyMission(user, eventId, user.GetDateDay());
+            var selected = data.eventManagers[eventId];
+            int parentId = selected.ParentsEventId > 0 ? selected.ParentsEventId :
+                selected.SetField > 0 ? selected.SetField : eventId;
+            var family = data.eventManagers.Values.Where(x => x.Id == parentId ||
+                x.ParentsEventId == parentId || x.SetField == parentId).Select(x => x.Id).ToHashSet();
+            family.Add(eventId);
+            var groups = data.EventStoryTable.Values.Where(x => family.Contains(x.EventId))
+                .Select(x => x.MissionGroup)
+                .Concat(data.EventFieldTable.Values.Where(x => family.Contains(x.EventId))
+                    .Select(x => x.EventMissionGroup))
+                .Append(eventId).Where(x => x > 0).ToHashSet();
+            var categories = data.EventMissionCategoryTable.Values.Where(x => groups.Contains(x.Group))
+                .GroupBy(x => x.MissionListGroup).ToDictionary(x => x.Key, x => x.First());
+            using var context = GameContext.CreateNew();
+            foreach (int id in missionIds.Distinct())
             {
-                if (mission.RewardPointValue > 0)
+                if (state.MissionIdList.Contains(id) || state.DailyMissionIdList.Contains(id) ||
+                    !data.EventMissionListTable.TryGetValue(id, out var mission) ||
+                    !categories.TryGetValue(mission.Group, out var category))
+                    continue;
+                bool daily = category.InitType == EventMissionInitType.Daily;
+                var triggers = context.Triggers.Where(x => x.UserId == user.ID && x.Type == mission.Trigger);
+                if (mission.ConditionId != 0)
+                    triggers = triggers.Where(x => x.ConditionId == mission.ConditionId);
+                if (daily)
                 {
-                    user.AddTrigger(Trigger.PointRewardEvent, mission.RewardPointValue, mission.Group);
+                    int resetHour = JsonDb.Instance.ResetHourUtcTime;
+                    var start = DateTime.UtcNow.AddHours(-resetHour).Date.AddHours(resetHour);
+                    long ticks = TriggerModelNew.GetStoredTimestamp(start);
+                    triggers = triggers.Where(x => x.CreatedAt >= ticks);
                 }
-                continue;
-            }
-            user.AddTrigger(Trigger.MissionClearEvent, 1, mission.Group);
-            var rewardRecord = GameData.Instance.GetRewardTableEntry(mission.RewardId);
-            if (rewardRecord is null || rewardRecord.Rewards.Length == 0) continue;
-            foreach (var item in rewardRecord.Rewards)
-            {
-                var itemIndex = rewards.FindIndex(x => x.RewardId == item.RewardId);
-                if (itemIndex >= 0)
-                    rewards[itemIndex].RewardValue += item.RewardValue;
-                else
-                    rewards.Add(item);
-            }
-        }
-
-        // if (rewards.Count == 0) return;
-        log.Debug($"ObtainReward Rewards: {JsonConvert.SerializeObject(rewards)}");
-        // Add rewards to user
-        foreach (var r in rewards)
-        {
-            RewardUtils.AddSingleObject(user, ref reward, r.RewardId, r.RewardType, r.RewardValue);
-        }
-
-        // Add mission ids to user
-        var groupIds = eventMissionRecords.Select(x => x.Group).Distinct();
-        var categoryRecords = GameData.Instance.EventMissionCategoryTable.Values.Where(ec => groupIds.Contains(ec.MissionListGroup)).ToList();
-        if (categoryRecords.Count == 0) return;
-        foreach (var mission in eventMissionRecords)
-        {
-            var categoryRecord = categoryRecords.FirstOrDefault(ec => ec.MissionListGroup == mission.Group);
-            if (categoryRecord is null) continue;
-            if (categoryRecord.InitType == EventMissionInitType.Daily)
-            {
-                userEvent.DailyMissionIdList.Add(mission.Id);
-            }
-            else
-            {
-                userEvent.MissionIdList.Add(mission.Id);
+                long progress = mission.Trigger switch
+                {
+                    Trigger.UserLevel => user.userPointData.UserLevel,
+                    Trigger.MissionClearEvent => state.MissionIdList.Concat(state.DailyMissionIdList)
+                        .Count(claim => data.EventMissionListTable.TryGetValue(claim, out var record) &&
+                            record.Group == mission.ConditionId),
+                    _ => mission.IsStack
+                        ? triggers.Select(x => (long)x.Value).AsEnumerable().Sum()
+                        : triggers.Select(x => (long)x.Value).AsEnumerable().DefaultIfEmpty().Max()
+                };
+                if (progress < mission.ConditionValue)
+                    continue;
+                var configuredReward = mission.RewardId > 0 ? data.GetRewardTableEntry(mission.RewardId) : null;
+                if (mission.RewardId > 0 && configuredReward == null)
+                    continue;
+                if (configuredReward != null)
+                    reward.MergeFrom(RewardUtils.RegisterRewardsForUser(user, configuredReward));
+                (daily ? state.DailyMissionIdList : state.MissionIdList).Add(id);
+                state.LastDate = DateTime.UtcNow.Ticks;
+                user.AddTrigger(Trigger.MissionClearEvent, 1, mission.Group);
+                if (mission.RewardPointValue > 0)
+                    user.AddTrigger(Trigger.PointRewardEvent, mission.RewardPointValue, mission.Group);
+                JsonDb.Save();
             }
         }
-
-        foreach (var item in reward.Item)
-        {
-            user.AddTrigger(Trigger.ObtainEventCurrencyMaterial, item.Count, item.Tid);
-        }
-
-        userEvent.LastDate = timeStamp.ToDateTime().Ticks;
-        user.EventMissionInfo[eventId] = userEvent;
-        log.Debug($"ObtainReward UserEvent After: {JsonConvert.SerializeObject(userEvent)}");
-
-        JsonDb.Save();
     }
-
 
     private static void ResetUserDailyMission(User user, int eventId, int dateDay)
     {

@@ -8,7 +8,7 @@ using Paseto.Builder;
 
 namespace Phantom.Server.Database;
 
-internal class JsonDb
+internal partial class JsonDb
 {
     public static CoreInfo Instance { get; internal set; }
 
