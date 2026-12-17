@@ -579,7 +579,11 @@ public class RewardUtils
                 };
 
                 ret.ProfileFrame.Add(frameData);
-                user.AddUnique(user.FrameList, record.Id);
+                if (!user.FrameList.Contains(record.Id))
+                {
+                    user.ProfileFrameAcquiredAt[record.Id] = frameData.AcquiredAt.ToDateTimeOffset();
+                    user.FrameList.Add(record.Id);
+                }
 
             }
         }

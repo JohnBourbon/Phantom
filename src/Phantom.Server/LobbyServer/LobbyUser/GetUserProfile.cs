@@ -1,3 +1,4 @@
+using Google.Protobuf.WellKnownTypes;
 using Phantom.Server.Data;
 using Phantom.Server.LobbyServer.Guild;
 using Phantom.Server.Services;
@@ -26,7 +27,45 @@ public class GetUserProfile : LobbyMessage
                 response.Data.Guild = GuildResponse.CreateSummary(guild);
                 response.Data.User.GuildName = guild.Guild.Name;
             }
-            response.Data.CharacterCount.Add(new NetCharacterCount() { Count = user.Characters.Count });
+            var characterTable = GameData.Instance.CharacterTable;
+            var characterCounts = user.Characters.Select(character => character.Tid).Distinct()
+                .GroupBy(id => characterTable.TryGetValue(id, out var character)
+                    ? character.Corporation
+                    : CorporationType.None);
+            foreach (var count in characterCounts)
+            {
+                response.Data.CharacterCount.Add(new NetCharacterCount
+                {
+                    CorporationType = (int)count.Key,
+                    Count = count.Count()
+                });
+            }
+
+            lock (user)
+            {
+                var ownedFrames = user.GetOwnedProfileFrameIds().ToArray();
+                foreach (var frameId in ownedFrames.Reverse())
+                {
+                    response.Data.ProfileFrames.Add(new NetProfileFrameData
+                    {
+                        FrameTid = frameId,
+                        AcquiredAt = Timestamp.FromDateTimeOffset(
+                            user.ProfileFrameAcquiredAt.GetValueOrDefault(frameId, DateTimeOffset.UnixEpoch))
+                    });
+                }
+
+                response.Data.ProfileFrameHistoryType = user.ProfileFrameHistoryType;
+                foreach (var (slot, frameId) in user.RepresentativeProfileFrames.OrderBy(frame => frame.Key))
+                {
+                    if (ownedFrames.Contains(frameId))
+                        response.Data.RepresentativeProfileFrames.Add(new NetProfileRepresentativeFrame
+                        {
+                            Slot = slot,
+                            FrameTableId = frameId
+                        });
+                }
+                response.Data.RecentAcquireFilterTypes.AddRange(user.RecentAcquireFrameFilterTypes);
+            }
             response.Data.CostumeCount = user.CostumeList.Count;
             response.Data.InfraCoreLv = user.InfraCoreLvl;
             response.Data.LastCampaignNormalStageId = user.LastNormalStageCleared;
@@ -34,7 +73,8 @@ public class GetUserProfile : LobbyMessage
             response.Data.OutpostOpenState = user.MainQuestData.ContainsKey(25);
             response.Data.Desc = GameContext.Users.Where(u => u.ID == user.ID)
                 .Select(u => u.Description).FirstOrDefault() ?? string.Empty;
-            response.Data.SynchroLv = user.Characters.Max(c => c.Level) < 200 ? user.Characters.Max(c => c.Level) : user.SynchroDeviceLevel;
+            var highestCharacterLevel = user.Characters.Select(character => character.Level).DefaultIfEmpty().Max();
+            response.Data.SynchroLv = highestCharacterLevel < 200 ? highestCharacterLevel : user.SynchroDeviceLevel;
             response.Data.SynchroSlotCount = user.SynchroSlots.Count(x => x.CharacterSerialNumber != 0);
             for (int i = 0; i < user.RepresentationTeamDataNew.Length; i++)
             {

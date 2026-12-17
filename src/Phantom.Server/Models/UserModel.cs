@@ -36,7 +36,8 @@ public class User
     public string Description { get; set; } = "";
     public int ProfileIconId { get; set; } = 30100;
     public bool ProfileIconIsPrism { get; set; } = false;
-    public int ProfileFrame { get; set; } = 1;
+    public const int DefaultProfileFrameId = 1;
+    public int ProfileFrame { get; set; } = DefaultProfileFrameId;
     [Obsolete]
     public bool IsAdmin { get; set; } = false;
     public bool sickpulls { get; set; } = false;
@@ -97,6 +98,13 @@ public class User
     public List<int> BackgroundList { get; set; } = [];
     public List<int> IconList { get; set; } = [];
     public List<int> FrameList { get; set; } = [];
+    public Dictionary<int, DateTimeOffset> ProfileFrameAcquiredAt { get; set; } = [];
+    public NetProfileFrameHistoryType ProfileFrameHistoryType { get; set; }
+    public Dictionary<int, int> RepresentativeProfileFrames { get; set; } = [];
+    public List<int> RecentAcquireFrameFilterTypes { get; set; } = [];
+
+    public IEnumerable<int> GetOwnedProfileFrameIds() =>
+        FrameList.Prepend(DefaultProfileFrameId).Distinct().Where(GameData.Instance.userFrameTable.ContainsKey);
     public List<int> TitleList { get; set; } = [];
     public Dictionary<long, NetUserMailData> MailDatas { get; set; } = [];       
 
