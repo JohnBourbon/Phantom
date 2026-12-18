@@ -658,6 +658,19 @@ pub fn patch_device_sodium_cmd(custom_adb: Option<&str>, serial: &str) -> Result
 
 fn patch_device_sodium(adb: &Path, serial: &str) -> Result<String, String> {
     let _ = run_su(adb, serial, "am force-stop com.proximabeta.nikke");
+    // On incfs installs (Play Store "play while downloading") the libs are not in the lib folder
+    // and nothing can be written there: reinstall from the phone's own APKs first.
+    let mut reinstalled = false;
+    let has_lib = run_su(
+        adb,
+        serial,
+        "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1); [ -n \"$D\" ] && [ -f \"$D/libsodium.so\" ] && echo YES",
+    )
+    .unwrap_or_default();
+    if !has_lib.contains("YES") {
+        reinstall_from_device_apks(adb, serial)?;
+        reinstalled = true;
+    }
     run_su(
         adb,
         serial,
@@ -699,7 +712,6 @@ fn patch_device_sodium(adb: &Path, serial: &str) -> Result<String, String> {
         ),
     )?;
     let lib = "/data/adb/nikke_sodium/libsodium_phantom.so";
-    let mut reinstalled = false;
     if let Err(first) = swap_game_lib(adb, serial, lib) {
         // Play Store installs NIKKE on incfs ("play while downloading"), where no new file can be
         // created in its folder, even as root. Reinstalling from the APKs already on the phone
@@ -757,6 +769,15 @@ fn reinstall_from_device_apks(adb: &Path, serial: &str) -> Result<(), String> {
     .map_err(|e| format!("No se pudo reinstalar NIKKE desde sus APK: {e}"))?;
     if !out.contains("Success") {
         return Err(format!("No se pudo reinstalar NIKKE desde sus APK: {}", out.trim()));
+    }
+    let check = run_su(
+        adb,
+        serial,
+        "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1); [ -f \"$D/libsodium.so\" ] && echo YES",
+    )
+    .unwrap_or_default();
+    if !check.contains("YES") {
+        return Err("NIKKE se reinstaló, pero sigue sin libsodium.so en su carpeta. Desinstala NIKKE de la Play Store, vuelve a instalarlo y espera a que termine de descargarse antes de abrirlo.".to_string());
     }
     Ok(())
 }
