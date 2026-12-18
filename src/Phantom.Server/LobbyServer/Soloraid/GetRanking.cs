@@ -9,7 +9,7 @@ public class GetRanking : LobbyMessage
 
         ResGetSoloRaidRanking response = new();
 
-        // TODO
+        SoloRaidHelper.GetSoloRaidRanking(GetUser(), ref response);
 
         await WriteDataAsync(response);
     }

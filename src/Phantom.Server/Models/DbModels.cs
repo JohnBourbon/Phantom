@@ -563,6 +563,9 @@ public class SoloRaidLevelData
 {
     public int RaidLevel { get; set; }
     public int RaidJoinCount { get; set; }
+    public int? PendingTeam { get; set; }
+    public int OpenedOnDay { get; set; }
+    public HashSet<int> UsedTeams { get; set; } = [];
     public long Hp { get; set; }
     public long TotalDamage { get; set; }
     public bool IsClear { get; set; }
