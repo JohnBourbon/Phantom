@@ -6,7 +6,9 @@ use std::process::{Command, Stdio};
 const NKDNS_BIN: &[u8] = include_bytes!("../resources/android/nkdns");
 const HOSTS_TMPL: &[u8] = include_bytes!("../resources/android/hosts.tmpl");
 const MODULE_PROP: &[u8] = include_bytes!("../resources/android/module.prop");
-const SERVICE_SH_TMPL: &str = include_str!("../resources/android/service.sh.tmpl");
+// The same module files as android/ in the repo (the ones tested on real phones).
+const SERVICE_SH_TMPL: &str = include_str!("../../../../android/00_nikke_phantom_route.service.sh");
+const SWITCH_SH: &str = include_str!("../../../../android/nikke_phantom_switch.sh");
 const FALLBACK_LIBSODIUM: &[u8] = include_bytes!("../resources/android/libsodium_phantom.so");
 
 /// Decoded 32-byte Phantom server public key ("04hFDd1e/BOEF2h4b0MdkX2h6W5REeqyW+0r9+eSeh0=").
@@ -16,6 +18,9 @@ const PHANTOM_SERVER_PK: [u8; 32] = [
     0x7d, 0xa1, 0xe9, 0x6e, 0x51, 0x11, 0xea, 0xb2,
     0x5b, 0xed, 0x2b, 0xf7, 0xe7, 0x92, 0x7a, 0x1d,
 ];
+
+/// Stops the module's processes. Must run as a command of its own (see install_module).
+const STOP_MODULE: &str = "pkill -f '[0]0_nikke_phantom_route/service.sh'; pkill -f '[n]ikke_phantom_switch.sh'; pkill -f '[n]kdns /data/local/nk_dnsd.conf'; exit 0";
 
 const MODULE_DIR: &str = "/data/adb/modules/00_nikke_phantom_route";
 const SERVER_DIR_ANDROID: &str = "/data/adb/phantom_server";
@@ -117,6 +122,12 @@ fn run_adb(adb: &Path, serial: Option<&str>, args: &[&str]) -> Result<String, St
 fn run_su(adb: &Path, serial: &str, shell_cmd: &str) -> Result<String, String> {
     let escaped = shell_cmd.replace('\'', "'\\''");
     run_adb(adb, Some(serial), &["shell", &format!("su -c '{escaped}'")])
+}
+
+/// Like run_su, in the global mount namespace (needed to replace files inside /data/app).
+fn run_su_mm(adb: &Path, serial: &str, shell_cmd: &str) -> Result<String, String> {
+    let escaped = shell_cmd.replace('\'', "'\\''");
+    run_adb(adb, Some(serial), &["shell", &format!("su -mm -c '{escaped}'")])
 }
 
 fn list_devices(adb: &Path) -> Vec<AndroidDevice> {
@@ -539,24 +550,53 @@ pub fn install_module(
     let cert_files = crate::certs::ensure_certs()?;
     let ca_pem = fs::read_to_string(&cert_files.ca_pem)
         .map_err(|e| format!("No se pudo leer ca.pem: {e}"))?;
-    let ca_hash = pem_subject_hash_old(&ca_pem).unwrap_or_else(|| "eeb98093".to_string());
+    // The phone must trust whichever CA signed the server it connects to: the PC's own CA
+    // (server on this PC or a phone set up from it) and the imported remote one, if any.
+    let mut cas: Vec<(String, String)> = Vec::new();
+    let remote_ca = crate::activator::load_settings().remote_ca_pem.trim().to_string();
+    for pem in [remote_ca, ca_pem.trim().to_string()] {
+        if pem.is_empty() {
+            continue;
+        }
+        let hash = pem_subject_hash_old(&pem).ok_or("No se pudo leer el certificado de la CA.")?;
+        if !cas.iter().any(|(h, _)| *h == hash) {
+            cas.push((hash, pem));
+        }
+    }
+    let primary_hash = cas[0].0.clone();
 
     let stage = std::env::temp_dir().join("phantom_android_mod");
     let _ = fs::remove_dir_all(&stage);
     fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
 
-    let service_sh = SERVICE_SH_TMPL
-        .replace("__SERVER_IP__", ip)
-        .replace("__SERVER_PORT__", &port.to_string())
-        .replace("__REMOTE_IP__", remote_ip.trim())
-        .replace("__CA_HASH__", &ca_hash)
-        .replace("\r\n", "\n");
+    let remote = remote_ip.trim();
+    let service_sh: String = SERVICE_SH_TMPL
+        .replace("\r\n", "\n")
+        .lines()
+        .map(|l| {
+            if l.starts_with("SERVER=") {
+                format!("SERVER={ip}")
+            } else if l.starts_with("PORT=") {
+                format!("PORT={port}")
+            } else if l.starts_with("REMOTE=") {
+                format!("REMOTE={remote}")
+            } else {
+                l.replace("eeb98093", &primary_hash)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    let switch_sh = SWITCH_SH.replace("\r\n", "\n");
 
     fs::write(stage.join("module.prop"), MODULE_PROP).map_err(|e| e.to_string())?;
     fs::write(stage.join("service.sh"), service_sh.as_bytes()).map_err(|e| e.to_string())?;
     fs::write(stage.join("nkdns"), NKDNS_BIN).map_err(|e| e.to_string())?;
     fs::write(stage.join("hosts.tmpl"), HOSTS_TMPL).map_err(|e| e.to_string())?;
-    fs::write(stage.join(format!("{ca_hash}.0")), ca_pem.as_bytes()).map_err(|e| e.to_string())?;
+    fs::write(stage.join("nikke_phantom_switch.sh"), switch_sh.as_bytes()).map_err(|e| e.to_string())?;
+    for (hash, pem) in &cas {
+        fs::write(stage.join(format!("{hash}.0")), format!("{}\n", pem.trim_end()).as_bytes()).map_err(|e| e.to_string())?;
+    }
 
     let mut report = Vec::new();
     run_su(
@@ -564,38 +604,43 @@ pub fn install_module(
         serial,
         "rm -rf /data/local/tmp/nk_mod_stage && mkdir -p /data/local/tmp/nk_mod_stage && chown shell:shell /data/local/tmp/nk_mod_stage && chmod 777 /data/local/tmp/nk_mod_stage",
     )?;
-    for fname in ["module.prop", "service.sh", "nkdns", "hosts.tmpl"] {
+    let mut files: Vec<String> = ["module.prop", "service.sh", "nkdns", "hosts.tmpl", "nikke_phantom_switch.sh"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    files.extend(cas.iter().map(|(h, _)| format!("{h}.0")));
+    for fname in &files {
         let local = stage.join(fname);
         run_adb(&adb, Some(serial), &["push", &local.to_string_lossy(), &format!("/data/local/tmp/nk_mod_stage/{fname}")])?;
     }
-    let ca_file = format!("{ca_hash}.0");
-    run_adb(
-        &adb,
-        Some(serial),
-        &["push", &stage.join(&ca_file).to_string_lossy(), &format!("/data/local/tmp/nk_mod_stage/{ca_file}")],
-    )?;
+    let ca_list = cas.iter().map(|(h, _)| format!("{h}.0")).collect::<Vec<_>>().join(", ");
 
+    // Patterns start with [x] so pkill never matches this very command line (which would kill
+    // the install halfway), and the stop runs alone for the same reason. setsid keeps the service alive after the adb shell closes.
+    // Stopped in a call of its own: the install command names these files, so pkill would match it.
+    let _ = run_su(&adb, serial, STOP_MODULE);
     let install_cmd = format!(
         concat!(
-            "pkill -f '{m}/service.sh' 2>/dev/null; ",
-            "pkill -f 'nkdns /data/local/nk_dnsd.conf' 2>/dev/null; ",
-            "mkdir -p {m}/system/etc/security/cacerts; ",
-            "cp -f /data/local/tmp/nk_mod_stage/module.prop {m}/module.prop; ",
-            "cp -f /data/local/tmp/nk_mod_stage/service.sh {m}/service.sh; ",
-            "cp -f /data/local/tmp/nk_mod_stage/nkdns {m}/nkdns; ",
-            "cp -f /data/local/tmp/nk_mod_stage/hosts.tmpl {m}/system/etc/hosts.tmpl; ",
-            "rm -f {m}/system/etc/security/cacerts/*.0; ",
-            "cp -f /data/local/tmp/nk_mod_stage/{ca} {m}/system/etc/security/cacerts/{ca}; ",
-            "chmod 644 {m}/module.prop {m}/system/etc/hosts.tmpl {m}/system/etc/security/cacerts/{ca}; ",
-            "chmod 755 {m}/service.sh {m}/nkdns; ",
-            "rm -rf /data/local/tmp/nk_mod_stage; ",
-            "nohup sh {m}/service.sh >/dev/null 2>&1 &"
+            "S=/data/local/tmp/nk_mod_stage; ",
+            "mkdir -p {m}/system/etc/security/cacerts /data/adb/service.d || exit 2; ",
+            "rm -f {m}/disable {m}/remove {m}/system/etc/security/cacerts/*.0; ",
+            "cp -f $S/module.prop $S/service.sh $S/nkdns {m}/ || exit 3; ",
+            "cp -f $S/hosts.tmpl {m}/system/etc/hosts.tmpl || exit 3; ",
+            "cp -f $S/*.0 {m}/system/etc/security/cacerts/ || exit 3; ",
+            "cp -f $S/nikke_phantom_switch.sh /data/adb/service.d/nikke_phantom_switch.sh || exit 3; ",
+            "chmod 644 {m}/module.prop {m}/system/etc/hosts.tmpl {m}/system/etc/security/cacerts/*.0; ",
+            "chmod 755 {m}/service.sh {m}/nkdns /data/adb/service.d/nikke_phantom_switch.sh; ",
+            "rm -rf $S; ",
+            // NIKKE's anti-cheat closes the game when it sees Magisk mounts: hide them from it.
+            "if command -v magisk >/dev/null 2>&1; then magisk --denylist enable >/dev/null 2>&1; magisk --denylist add com.proximabeta.nikke >/dev/null 2>&1; fi; ",
+            "setsid sh {m}/service.sh </dev/null >/dev/null 2>&1 & ",
+            "setsid sh /data/adb/service.d/nikke_phantom_switch.sh </dev/null >/dev/null 2>&1 & ",
+            "sleep 1; pgrep -f '[0]0_nikke_phantom_route/service.sh' >/dev/null || exit 4"
         ),
-        m = MODULE_DIR,
-        ca = ca_file
+        m = MODULE_DIR
     );
-    run_su(&adb, serial, &install_cmd)?;
-    report.push(format!("Módulo instalado en {MODULE_DIR} ({ip}:{port}, CA {ca_file}) y servicio iniciado."));
+    run_su(&adb, serial, &install_cmd).map_err(|e| format!("No se pudo instalar el módulo: {e}"))?;
+    report.push(format!("Módulo instalado en {MODULE_DIR} ({ip}:{port}, CA {ca_list}) y servicio iniciado."));
 
     if patch_sodium {
         let sodium_msg = patch_device_sodium(&adb, serial)?;
@@ -628,16 +673,22 @@ fn patch_device_sodium(adb: &Path, serial: &str) -> Result<String, String> {
     run_adb(adb, Some(serial), &["pull", "/data/local/tmp/ls_orig.so", &orig_local.to_string_lossy()])?;
     let orig_bytes = fs::read(&orig_local).map_err(|e| e.to_string())?;
 
+    // A prebuilt lib only fits the game version it came from: with another one NIKKE shows
+    // "Failed to load". Use it only when this is exactly that version's original lib.
     let (patched_bytes, note) = match patch_libsodium_elf(&orig_bytes) {
-        Ok(bytes) => (bytes, "parcheado dinámicamente"),
-        Err(_) => (FALLBACK_LIBSODIUM.to_vec(), "usando libsodium_phantom.so embebido"),
+        Ok(bytes) => (bytes, "parcheado para esta versión"),
+        Err(e) if orig_bytes.len() == FALLBACK_LIBSODIUM.len() => {
+            let _ = e;
+            (FALLBACK_LIBSODIUM.to_vec(), "usando libsodium_phantom.so incluido")
+        }
+        Err(e) => return Err(format!("No se pudo parchear libsodium.so de esta versión de NIKKE: {e}")),
     };
     fs::write(&patched_local, &patched_bytes).map_err(|e| e.to_string())?;
 
     run_adb(adb, Some(serial), &["push", &orig_local.to_string_lossy(), "/data/local/tmp/libsodium_orig.so"])?;
     run_adb(adb, Some(serial), &["push", &patched_local.to_string_lossy(), "/data/local/tmp/libsodium_phantom.so"])?;
 
-    run_su(
+    run_su_mm(
         adb,
         serial,
         concat!(
@@ -660,7 +711,7 @@ fn patch_device_sodium(adb: &Path, serial: &str) -> Result<String, String> {
 pub fn restore_sodium(custom_adb: Option<&str>, serial: &str) -> Result<String, String> {
     let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
     let _ = run_su(&adb, serial, "am force-stop com.proximabeta.nikke");
-    run_su(
+    run_su_mm(
         &adb,
         serial,
         concat!(
@@ -677,15 +728,31 @@ pub fn restore_sodium(custom_adb: Option<&str>, serial: &str) -> Result<String, 
 
 pub fn uninstall_module(custom_adb: Option<&str>, serial: &str) -> Result<String, String> {
     let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
-    let _ = run_su(
+    let _ = run_su(&adb, serial, STOP_MODULE);
+    run_su(
         &adb,
         serial,
         &format!(
-            "pkill -f '{m}/service.sh' 2>/dev/null; pkill -f 'nkdns /data/local/nk_dnsd.conf' 2>/dev/null; rm -rf {m} /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
+            "rm -rf {m} /data/adb/service.d/nikke_phantom_switch.sh /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
             m = MODULE_DIR
         ),
+    )
+    .map_err(|e| format!("No se pudo borrar el módulo: {e}"))?;
+    // Without the module the game has to talk to the official servers again: original lib back.
+    let _ = run_su(&adb, serial, "am force-stop com.proximabeta.nikke");
+    let _ = run_su_mm(
+        &adb,
+        serial,
+        concat!(
+            "[ -f /data/adb/nikke_sodium/libsodium_orig.so ] || exit 0; ",
+            "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1); [ -n \"$D\" ] || exit 0; ",
+            "cp /data/adb/nikke_sodium/libsodium_orig.so \"$D/.s.new\" && ",
+            "chown system:system \"$D/.s.new\" && chmod 755 \"$D/.s.new\" && ",
+            "chcon u:object_r:apk_data_file:s0 \"$D/.s.new\" && ",
+            "mv -f \"$D/.s.new\" \"$D/libsodium.so\""
+        ),
     );
-    Ok("Módulo 00_nikke_phantom_route desinstalado (reinicia el teléfono para limpiar iptables).".to_string())
+    Ok("Módulo 00_nikke_phantom_route desinstalado y libsodium.so original restaurado (reinicia el teléfono para limpiar iptables).".to_string())
 }
 
 pub fn deploy_termux_server(
@@ -807,4 +874,37 @@ pub fn get_termux_logs(custom_adb: Option<&str>, serial: &str) -> Result<Vec<Str
         ),
     )?;
     Ok(out.lines().map(|l| l.to_string()).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn patcher_matches_the_tested_lib() {
+        let orig = include_bytes!("../../../../android/libsodium_orig.so");
+        let want = include_bytes!("../../../../android/libsodium_phantom.so");
+        let got = super::patch_libsodium_elf(orig).expect("patch");
+        assert_eq!(got.len(), want.len());
+        assert!(got == want.to_vec(), "patched lib differs from the tested one");
+    }
+}
+
+#[cfg(test)]
+mod device_tests {
+    // Runs the real install on a connected phone: NK_SERIAL=... cargo test -- --ignored device_
+    fn env(k: &str) -> String {
+        std::env::var(k).unwrap_or_default()
+    }
+    #[test]
+    #[ignore]
+    fn device_uninstall() {
+        println!("{:?}", super::uninstall_module(None, &env("NK_SERIAL")));
+    }
+    #[test]
+    #[ignore]
+    fn device_install() {
+        let port: u16 = env("NK_PORT").parse().unwrap_or(8443);
+        let r = super::install_module(None, &env("NK_SERIAL"), &env("NK_SERVER"), port, &env("NK_REMOTE"), true);
+        println!("{r:?}");
+        assert!(r.is_ok());
+    }
 }

@@ -19,7 +19,7 @@ sed "s/SERVER_IP/$SERVER/" "$MODDIR/system/etc/hosts.tmpl" > /data/local/nk_host
 chmod 644 /data/local/nk_hosts; chcon u:object_r:system_file:s0 /data/local/nk_hosts
 rm -rf /data/local/nk_cacerts; mkdir -p /data/local/nk_cacerts
 cp -af "$CERT_DIR"/. /data/local/nk_cacerts/ 2>/dev/null
-cp -f "$CA" /data/local/nk_cacerts/; chmod 644 /data/local/nk_cacerts/*
+cp -f "$MODDIR"/system/etc/security/cacerts/*.0 /data/local/nk_cacerts/; chmod 644 /data/local/nk_cacerts/*
 chcon -R u:object_r:system_file:s0 /data/local/nk_cacerts
 
 iptables -t nat -C OUTPUT -p tcp -d $SERVER --dport 443 -j DNAT --to-destination $SERVER:$PORT 2>/dev/null || \
@@ -46,6 +46,8 @@ fi
 # At home when SERVER is on the Wi-Fi's own subnet (reached directly, not through a gateway).
 # Prints nothing while there is no network at all (Wi-Fi reconnecting): keep the current route then.
 target() {
+  # Server running on this same phone: always local.
+  [ "$SERVER" = "127.0.0.1" ] && { echo "$SERVER"; return; }
   if ip route get "$SERVER" 2>/dev/null | grep -q "dev wlan0" && ! ip route get "$SERVER" 2>/dev/null | grep -q " via "; then
     echo "$SERVER"
   elif ip route get 1.1.1.1 >/dev/null 2>&1; then
