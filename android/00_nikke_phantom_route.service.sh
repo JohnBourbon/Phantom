@@ -80,7 +80,8 @@ update_dns() {
   if [ -x "$MODDIR/nkdns" ]; then
     "$MODDIR/nkdns" /data/local/nk_dnsd.conf 5300 >/dev/null 2>&1 &
   else
-    /data/adb/magisk/busybox dnsd -d -i 127.0.0.1 -p 5300 -t 60 -c /data/local/nk_dnsd.conf
+    BB=/data/adb/magisk/busybox; [ -x $BB ] || BB=/data/adb/ksu/bin/busybox
+    $BB dnsd -d -i 127.0.0.1 -p 5300 -t 60 -c /data/local/nk_dnsd.conf
   fi
   echo "$(date) NIKKE -> ${TARGET:-none (not home and no REMOTE)}" >> /data/local/tmp/nikke_phantom_route.log
 }
@@ -97,8 +98,14 @@ inject_nikke() {
     nsenter -t "$T" -m -- mount --bind /data/local/nk_hosts /system/etc/hosts 2>/dev/null
   for D in /system/etc/security/cacerts "$CERT_DIR"; do
     nsenter -t "$T" -m -- test -r "$D/eeb98093.0" 2>/dev/null && continue
-    nsenter -t "$T" -m -- mount -t tmpfs -o mode=755,context=u:object_r:system_file:s0 tmpfs "$D" 2>/dev/null || return 1
-    nsenter -t "$T" -m -- cp -af /data/local/nk_cacerts/. "$D"/ 2>/dev/null
+    # Magisk: a tmpfs filled with the CAs. KernelSU refuses that mount, but allows binding
+    # the prepared folder over the game's one.
+    if nsenter -t "$T" -m -- mount -t tmpfs -o mode=755,context=u:object_r:system_file:s0 tmpfs "$D" 2>/dev/null; then
+      nsenter -t "$T" -m -- cp -af /data/local/nk_cacerts/. "$D"/ 2>/dev/null
+    else
+      nsenter -t "$T" -m -- mount --bind /data/local/nk_cacerts "$D" 2>/dev/null || return 1
+    fi
+    nsenter -t "$T" -m -- test -r "$D/eeb98093.0" 2>/dev/null || return 1
   done
   return 0
 }
