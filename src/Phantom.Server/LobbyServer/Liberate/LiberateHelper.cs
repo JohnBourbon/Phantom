@@ -134,7 +134,8 @@ internal static class LiberateHelper
 
             if (mission.MissionState != LiberateMissionState.Running ||
                 !Data.LiberateMissionTable.TryGetValue(mission.MissionTid, out var definition) ||
-                definition.Trigger != Trigger.GetFriendShipPoint)
+                (definition.Trigger != Trigger.GetFriendShipPoint &&
+                 definition.Trigger != Trigger.SendFriendShipPoint))
                 continue;
 
             AwardMission(progress, mission, definition);
