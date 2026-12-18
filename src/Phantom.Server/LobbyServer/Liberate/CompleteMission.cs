@@ -17,7 +17,7 @@ public class CompleteMission : LobbyMessage
         await WriteDataAsync(response);
     }
 
-    private ResCompleteLiberateMission Complete(User user, int slot)
+    private ResCompleteLiberateMission Complete(User user, long slot)
     {
         ResCompleteLiberateMission response = new() { Error = LiberateDataExpiredError.Expired };
         if (!user.LiberateDatas.TryGetValue(user.CurCharacterIdId, out var progress))

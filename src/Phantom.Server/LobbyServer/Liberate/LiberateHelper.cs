@@ -75,9 +75,9 @@ internal static class LiberateHelper
         var rewarded = keepRewarded
             ? progress.MissionData.Where(x => x.MissionState == LiberateMissionState.Rewarded)
                 .ToDictionary(x => x.Id)
-            : new Dictionary<int, NetLiberateMissionData>();
+            : new Dictionary<long, NetLiberateMissionData>();
         var selected = groups[Random.Shared.Next(groups.Length)].OrderBy(x => x.Id).ToArray();
-        var missions = selected.Select((mission, index) => rewarded.GetValueOrDefault(index + 1) ??
+        var missions = selected.Select((mission, index) => rewarded.GetValueOrDefault(index + 1L) ??
             CreateMission(character, index + 1, mission.Id, now)).ToList();
         missions.AddRange(rewarded.Values.Where(x => x.Id > selected.Length));
         progress.MissionData.Clear();
@@ -85,7 +85,7 @@ internal static class LiberateHelper
         return true;
     }
 
-    internal static NetLiberateMissionData CreateMission(LiberateCharacterRecord character, int slot, int missionId,
+    internal static NetLiberateMissionData CreateMission(LiberateCharacterRecord character, long slot, int missionId,
         DateTime now) => new()
     {
         Id = slot,

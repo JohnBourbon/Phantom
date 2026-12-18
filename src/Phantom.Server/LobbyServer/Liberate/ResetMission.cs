@@ -19,7 +19,7 @@ public class ResetMission : LobbyMessage
         await WriteDataAsync(response);
     }
 
-    private static ResResetLiberateMission Reset(User user, int slot)
+    private static ResResetLiberateMission Reset(User user, long slot)
     {
         ResResetLiberateMission response = new() { Error = LiberateDataExpiredError.Expired };
         if (!user.LiberateDatas.TryGetValue(user.CurCharacterIdId, out var progress))
