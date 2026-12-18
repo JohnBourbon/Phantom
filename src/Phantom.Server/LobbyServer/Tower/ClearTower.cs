@@ -1,8 +1,3 @@
-using Phantom.Server.Data;
-using Phantom.Server.Database;
-using Phantom.Server.Utils;
-using Org.BouncyCastle.Ocsp;
-
 namespace Phantom.Server.LobbyServer.Tower;
 
 [GameRequest("/tower/cleartower")]
@@ -12,12 +7,11 @@ public class ClearTower : LobbyMessage
     {
         ReqClearTower req = await ReadData<ReqClearTower>();
 
-        ResClearTower response = new();
         User user = GetUser();
-
-        if (req.BattleResult == 1) response.Reward = TowerHelper.CompleteTower(user, req.TowerId);
-
-        JsonDb.Save();
+        var reward = TowerHelper.Finish(user, req.TowerId, req.TeamNumber, req.BattleResult == 1);
+        ResClearTower response = new();
+        if (reward != null)
+            response.Reward = reward;
         await WriteDataAsync(response);
     }
 }

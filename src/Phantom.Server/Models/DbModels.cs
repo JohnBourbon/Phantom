@@ -302,6 +302,7 @@ public class ResetableData
     public SimRoomData SimRoomData { get; set; } = new();
 
     public Dictionary<CorporationTowerType, int> TowerCount { get; set; } = System.Enum.GetValues<CorporationTowerType>().ToDictionary(t => t, _ => 0);
+    public TowerAttempt? PendingTowerAttempt { get; set; }
     public Dictionary<int, int> DailyCounselCount { get; set; } = [];
     /// <summary>Co-op (multi raid) rewarded clears today, per event.</summary>
     public Dictionary<int, int> MultiRaidRewardedCount { get; set; } = [];
@@ -310,6 +311,8 @@ public class ResetableData
     public int DispatchCount { get; set; } = 0;
 
 }
+public sealed record TowerAttempt(int TowerId, int TeamNumber);
+
 public record InterceptionAttemptState
 {
     public const int MaxAnomalousTickets = 5;

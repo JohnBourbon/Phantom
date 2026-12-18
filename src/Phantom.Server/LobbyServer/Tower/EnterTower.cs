@@ -1,6 +1,3 @@
-using Phantom.Server.Data;
-using Phantom.Server.Database;
-
 namespace Phantom.Server.LobbyServer.Tower;
 
 [GameRequest("/tower/entertower")]
@@ -11,12 +8,12 @@ public class EnterTower : LobbyMessage
         ReqEnterTower req = await ReadData<ReqEnterTower>();
         User user = GetUser();
 
-        ResEnterTower response = new();
-        
+        if (!TowerHelper.TryEnter(user, req.TowerId, req.TeamNumber))
+        {
+            ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
 
-        user.AddTrigger(Trigger.TowerAllStart, 1);
-        JsonDb.Save();
-        
-        await WriteDataAsync(response);
+        await WriteDataAsync(new ResEnterTower());
     }
 }

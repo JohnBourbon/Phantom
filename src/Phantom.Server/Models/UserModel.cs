@@ -736,6 +736,8 @@ public class User
                 CounseledNikkesToday = ResetableData.CounseledNikkesToday,
                 InterceptionTickets = ResetableData.InterceptionTickets,
                 InterceptionAttempts = ResetableData.InterceptionAttempts with { AnomalousDamage = [] },
+                TowerCount = ResetableData.TowerCount,
+                PendingTowerAttempt = ResetableData.PendingTowerAttempt,
                 SimRoomData = new()
                 {
                     // Retain old LegacyBuffs data and currentSeason data

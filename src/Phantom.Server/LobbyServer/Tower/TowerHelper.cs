@@ -5,12 +5,15 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.Models;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Tower;
 
 public class TowerHelper
 {
+    internal const int DailyManufacturerClearLimit = 3;
+
     private static readonly Dictionary<CorporationTowerType, Trigger> TowerClearTriggers = new()
     {
         [CorporationTowerType.ELYSION] = Trigger.TowerElysionClear,
@@ -37,48 +40,80 @@ public class TowerHelper
             .ToHashSet();
     }
     
-    public static NetRewardData CompleteTower(User user, int towerId)
+    internal static int RemainingClears(User user, CorporationTowerType type) =>
+        DailyManufacturerClearLimit - Math.Clamp(user.ResetableData.TowerCount.GetValueOrDefault(type),
+            0, DailyManufacturerClearLimit);
+
+    private static bool CanPlayFloor(User user, int towerId, out TowerRecord record)
     {
-        if (!GameData.Instance.towerTable.TryGetValue(towerId, out TowerRecord? record))
-            throw new Exception("unable to find tower with Id " + towerId);
+        record = null!;
+        var table = GameData.Instance.towerTable;
+        if (!table.TryGetValue(towerId, out var floor) || floor.Floor < 1 ||
+            !TowerClearTriggers.ContainsKey(floor.Type))
+            return false;
 
-        int maxFloor = GetMaxFloor(record.Type);
+        int savedFloor = user.TowerProgress.GetValueOrDefault(floor.Type);
+        if (floor.Floor <= savedFloor ||
+            (floor.Type != CorporationTowerType.ALL && RemainingClears(user, floor.Type) == 0))
+            return false;
 
-        if (record.Floor < 1 || record.Floor > maxFloor)
-            throw new Exception($"invalid floor {record.Floor} for {record.Type} (max={maxFloor})");
-
-        if (user.TowerProgress.TryGetValue(record.Type, out int progress) && progress >= maxFloor)
-            throw new Exception($"tower {record.Type} already fully cleared (progress={progress}, max={maxFloor})");
-
-        var clearedFloors = GetClearedFloors(user, record.Type);
+        var clearedFloors = GetClearedFloors(user, floor.Type);
         if (clearedFloors.Contains(towerId))
-            throw new Exception("floor already cleared");
+            return false;
 
-        // Sequential progression: previous floor must be cleared (unless this is floor 1)
-        if (record.Floor > 1)
+        if (floor.Floor > savedFloor + 1)
         {
-            var prev = GameData.Instance.towerTable.Values
-                .FirstOrDefault(t => t.Type == record.Type && t.Floor == record.Floor - 1);
-
-            if (prev != null && !clearedFloors.Contains(prev.Id))
-                throw new Exception($"previous floor {record.Floor - 1} not cleared");
+            var previousFloor = table.Values.FirstOrDefault(t => t.Type == floor.Type && t.Floor == floor.Floor - 1);
+            if (previousFloor == null || !clearedFloors.Contains(previousFloor.Id))
+                return false;
         }
 
-        if (!user.TowerProgress.TryGetValue(record.Type, out int value) || value < record.Floor)
-            user.TowerProgress[record.Type] = record.Floor;
+        record = floor;
+        return true;
+    }
 
-        if (record.Type is not CorporationTowerType.ALL)
-            user.ResetableData.TowerCount[record.Type] += 1;
+    internal static bool TryEnter(User user, int towerId, int teamNumber)
+    {
+        lock (user)
+        {
+            user.ResetDataIfNeeded();
+            if (!CanPlayFloor(user, towerId, out _))
+                return false;
 
-        user.AddTrigger(TowerClearTriggers[record.Type], 1, towerId);
+            var attempt = new TowerAttempt(towerId, teamNumber);
+            if (user.ResetableData.PendingTowerAttempt == attempt)
+                return true;
 
-        RewardRecord rewardRecord = GameData.Instance.GetRewardTableEntry(record.RewardId)
-            ?? throw new Exception("failed to get reward");
+            user.AddTrigger(Trigger.TowerAllStart, 1);
+            user.ResetableData.PendingTowerAttempt = attempt;
+            JsonDb.Save();
+            return true;
+        }
+    }
 
-        NetRewardData reward = RewardUtils.RegisterRewardsForUser(user, rewardRecord);
+    internal static NetRewardData? Finish(User user, int towerId, int teamNumber, bool won)
+    {
+        lock (user)
+        {
+            user.ResetDataIfNeeded();
+            var data = user.ResetableData;
+            if (data.PendingTowerAttempt != new TowerAttempt(towerId, teamNumber))
+                return null;
 
-        Console.WriteLine($"Completed floor {record.Floor}");
-        return reward;
+            NetRewardData? reward = null;
+            if (won && CanPlayFloor(user, towerId, out var floor))
+            {
+                reward = RewardUtils.RegisterRewardsForUser(user, floor.RewardId);
+                user.TowerProgress[floor.Type] = floor.Floor;
+                if (floor.Type != CorporationTowerType.ALL)
+                    data.TowerCount[floor.Type] = data.TowerCount.GetValueOrDefault(floor.Type) + 1;
+                user.AddTrigger(TowerClearTriggers[floor.Type], 1, towerId);
+            }
+
+            data.PendingTowerAttempt = null;
+            JsonDb.Save();
+            return reward;
+        }
     }
 
     public static NetRewardData SkipTowerFloors(User user, int towerId, out List<(Trigger Type, int Value, int ConditionId)> triggersToAdd)
