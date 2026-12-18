@@ -7,38 +7,33 @@ public class SimpleModeSelectBuff : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        // { "buffToAdd": 1010106, "buffToDelete": 1010105 }
-        ReqSelectSimRoomSimpleModeBuff req = await ReadData<ReqSelectSimRoomSimpleModeBuff>();
-        User user = GetUser();
-
-
-        List<int> buffs = user.ResetableData.SimRoomData.Buffs;
-        List<int> legacyBuffs = user.ResetableData.SimRoomData.LegacyBuffs;
-        if (req.BuffToDelete > 0)
+        var request = await ReadData<ReqSelectSimRoomSimpleModeBuff>();
+        var user = GetUser();
+        var response = new ResSelectSimRoomSimpleModeBuff { Result = SimRoomResult.Reset };
+        lock (user)
         {
-            if (buffs.Contains(req.BuffToDelete)) buffs.Remove(req.BuffToDelete);
-            if (legacyBuffs.Contains(req.BuffToDelete)) legacyBuffs.Remove(req.BuffToDelete);
-        }
-
-        if (req.BuffToAdd > 0)
-        {
-            if (!buffs.Contains(req.BuffToDelete)) buffs.Add(req.BuffToDelete);
-            if (!legacyBuffs.Contains(req.BuffToDelete)) legacyBuffs.Add(req.BuffToDelete);
-        }
-
-        ResSelectSimRoomSimpleModeBuff response = new()
-        {
-            Result = SimRoomResult.Reset,
-            NextSimpleModeBuffSelectionInfo = new()
+            user.ResetDataIfNeeded();
+            var room = user.ResetableData.SimRoomData;
+            var selection = SimRoomRun.SimpleSelection(user);
+            if (selection is not null && request.BuffToAdd > 0 && selection.BuffOptions.Contains(request.BuffToAdd) &&
+                (request.BuffToDelete > 0 ? room.LegacyBuffs.Contains(request.BuffToDelete)
+                    : room.LegacyBuffs.Count < SimRoomRun.LegacyBuffLimit))
             {
-                RemainingBuffSelectCount = 8 - buffs.Count,
-                BuffOptions = { buffs },
-            },
-        };
-
-        user.ResetableData.SimRoomData.Entered = false;
-
-        JsonDb.Save();
+                if (request.BuffToDelete > 0)
+                {
+                    room.LegacyBuffs.Remove(request.BuffToDelete);
+                    room.Buffs.Remove(request.BuffToDelete);
+                }
+                if (!room.LegacyBuffs.Contains(request.BuffToAdd))
+                    room.LegacyBuffs.Add(request.BuffToAdd);
+                var next = SimRoomRun.SimpleSelection(user)!;
+                response.NextSimpleModeBuffSelectionInfo = next;
+                room.SimpleBuffSelectionPending = next.BuffOptions.Count > 0;
+                room.Entered = room.SimpleBuffSelectionPending;
+                response.Result = room.SimpleBuffSelectionPending ? SimRoomResult.Success : SimRoomResult.Reset;
+                JsonDb.Save();
+            }
+        }
 
         await WriteDataAsync(response);
     }

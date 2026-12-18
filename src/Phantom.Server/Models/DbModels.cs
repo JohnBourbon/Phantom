@@ -209,6 +209,8 @@ public class RecycleRoomResearchProgress
 // Simroom Data
 public class SimRoomData
 {
+    public bool SimpleMode { get; set; }
+    public bool SimpleBuffSelectionPending { get; set; }
     public int CurrentDifficulty { get; set; }
     public int CurrentChapter { get; set; }
     public List<int> Buffs { get; set; } = [];
@@ -233,7 +235,13 @@ public class OverclockData
     public OverclockHighScoreData CurrentSeasonHighScore { get; set; } = new();
     public OverclockHighScoreData CurrentSubSeasonHighScore { get; set; } = new();
     public OverclockHighScoreData LatestOption { get; set; } = new();
+    public OverclockRewardProgress? RewardProgress { get; set; }
 }
+public sealed record OverclockRewardProgress(int Season, long PeriodStartTicks, int HighestClaimedLevel)
+{
+    public Dictionary<int, int> BoostClaimedLevels { get; init; } = [];
+}
+
 public class OverclockHighScoreData
 {
     public int Season { get; set; }
@@ -263,6 +271,9 @@ public class SimRoomChapterInfo
 }
 public class SimRoomBattleEvent
 {
+    public int PendingTeam { get; set; }
+    public long[] PendingRoster { get; set; } = [];
+    public long EnteredAt { get; set; }
     public int Id { get; set; }
     public List<int> BuffOptions { get; set; } = [];
     public int Progress { get; set; }
@@ -281,6 +292,10 @@ public class SimRoomSelectionGroupElement
     public int Id { get; set; }
     public bool IsDone { get; set; }
     public int RandomBuff { get; set; }
+    public bool BuffClaimed { get; set; }
+    public List<SimRoomCharacterHp> ChangedHps { get; set; } = [];
+    public List<int> DeletedBuffs { get; set; } = [];
+    public List<int> AcquiredBuffs { get; set; } = [];
 }
 public class SimRoomCharacterHp
 {
@@ -315,6 +330,9 @@ public sealed record TowerAttempt(int TowerId, int TeamNumber);
 
 public record InterceptionAttemptState
 {
+    public const int LegacyMaxAnomalousTickets = 5;
+    public PendingInterceptionBattle? PendingNormalBattle { get; init; }
+    public long LastClosedNormalBattleAt { get; init; }
     // Only populated by saves that still have separate Anomaly tickets.
     public int? AnomalousTickets { get; init; }
     public int PendingAnomalousBoss { get; init; }
@@ -327,6 +345,16 @@ public record InterceptionAttemptState
     public Dictionary<string, long> QuickClears { get; init; } = [];
     public Dictionary<string, byte[][]> RewardReceipts { get; init; } = [];
 }
+
+public sealed record PendingInterceptionBattle(int Type, int BossId, int TeamNumber, long EnteredAt)
+{
+    public InterceptionHistorySlot[] Slots { get; init; } = [];
+}
+
+public sealed record InterceptionClearHistory(int Type, int BossId, long Damage, int Step,
+    long ClearedAt, InterceptionHistorySlot[] Slots);
+
+public sealed record InterceptionHistorySlot(int Slot, int Tid, int Level, int Combat);
 
 public class WeeklyResetableData
 {
@@ -1265,6 +1293,7 @@ public class SoloRaidMuseumModeData
     public int BestStep { get; set; }
     public bool IsInProgress { get; set; }
     public List<int> OpenTeams { get; set; } = [];
+    public SoloRaidMuseumLogData? PendingBattle { get; set; }
     public List<SoloRaidMuseumLogData> CurrentLogs { get; set; } = [];
     public List<SoloRaidMuseumLogData> Logs { get; set; } = [];
 }

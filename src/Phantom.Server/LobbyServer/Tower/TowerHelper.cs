@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Team;
 using Phantom.Server.Models;
 using Phantom.Server.Utils;
 
@@ -72,17 +73,33 @@ public class TowerHelper
         return true;
     }
 
-    internal static bool TryEnter(User user, int towerId, int teamNumber)
+    internal static bool TryEnter(User user, int towerId, int teamNumber, long clientTime)
     {
         lock (user)
         {
             user.ResetDataIfNeeded();
-            if (!CanPlayFloor(user, towerId, out _))
+            if (!CanPlayFloor(user, towerId, out var floor))
+                return false;
+
+            var teamType = floor.Type switch
+            {
+                CorporationTowerType.ALL => TeamType.TowerBase,
+                CorporationTowerType.ELYSION => TeamType.TowerElysion,
+                CorporationTowerType.MISSILIS => TeamType.TowerMissilis,
+                CorporationTowerType.TETRA => TeamType.TowerTetra,
+                CorporationTowerType.OVERSPEC => TeamType.TowerOverspec,
+                _ => TeamType.None
+            };
+            if (!SupportCharacterUsage.TryConsume(user, teamType, towerId, teamNumber, clientTime, out bool consumed))
                 return false;
 
             var attempt = new TowerAttempt(towerId, teamNumber);
             if (user.ResetableData.PendingTowerAttempt == attempt)
+            {
+                if (consumed)
+                    JsonDb.Save();
                 return true;
+            }
 
             user.AddTrigger(Trigger.TowerAllStart, 1);
             user.ResetableData.PendingTowerAttempt = attempt;

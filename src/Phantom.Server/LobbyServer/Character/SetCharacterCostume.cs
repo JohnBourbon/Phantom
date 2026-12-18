@@ -1,3 +1,4 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Character;
@@ -10,18 +11,21 @@ public class SetCharacterCostume : LobbyMessage
         ReqSetCharacterCostume req = await ReadData<ReqSetCharacterCostume>();
         User user = GetUser();
 
-        foreach (CharacterModel item in user.Characters)
+        lock (user)
         {
-            if (item.Csn == req.Csn)
-            {
-                item.CostumeId = req.CostumeId;
-                break;
-            }
+            CharacterModel? character = user.Characters.FirstOrDefault(item => item.Csn == req.Csn);
+            if (character == null)
+                throw new BadHttpRequestException("Character not owned");
+
+            if (req.CostumeId != 0 &&
+                (!GameData.Instance.CharacterCostumeTable.ContainsKey(req.CostumeId) ||
+                    !user.CostumeList.Contains(req.CostumeId)))
+                throw new BadHttpRequestException("Costume not owned");
+
+            character.CostumeId = req.CostumeId;
+            JsonDb.Save();
         }
-        JsonDb.Save();
 
-        ResSetCharacterCostume response = new();
-
-        await WriteDataAsync(response);
+        await WriteDataAsync(new ResSetCharacterCostume());
     }
 }

@@ -49,6 +49,7 @@ public class User
     public DateTime BanEnd { get; set; }
     public int BanId { get; set; } = 0;
     public DateTime LastReset { get; set; } = DateTime.MinValue;
+    public DailySupportUsage SupportUsage { get; set; } = new();
     public DateTime LastWeeklyReset { get; set; } = DateTime.MinValue;
     public int TriggerHistoryVersion { get; set; }
 
@@ -160,6 +161,7 @@ public class User
     public Dictionary<int, UnlockData> ContentsOpenUnlocked { get; set; } = [];
 
     public List<NetStageClearInfo> StageClearHistorys { get; set; } = [];
+    public InterceptionClearHistory[] InterceptionHistory { get; set; } = [];
 
     public List<BadgeModel> Badges { get; set; } = [];
 
@@ -168,6 +170,8 @@ public class User
     public List<TriggerModel> Triggers { get; set; } = [];
     public int LastTriggerId { get; set; } = 1;
     public List<int> CompletedAchievements { get; set; } = [];
+    public Dictionary<int, int> RankingObjectiveRanks { get; set; } = [];
+    public HashSet<int> MailedRankingFrameMilestones { get; set; } = [];
     public List<NetMessage> MessengerData { get; set; } = [];
     // Manual admin repairs only.  Keeping the original message makes a repair reversible.
     public List<MessengerRepairAuditEntry> MessengerRepairHistory { get; set; } = [];
@@ -763,7 +767,12 @@ public class User
             ResetableData = new()
             {
                 InterceptionTickets = JsonDb.Instance.MaxInterceptionCount,
-                InterceptionAttempts = new() { AnomalousDamage = ResetableData.InterceptionAttempts.AnomalousDamage },
+                InterceptionAttempts = new()
+                {
+                    AnomalousDamage = ResetableData.InterceptionAttempts.AnomalousDamage,
+                    LastClosedNormalBattleAt = Math.Max(ResetableData.InterceptionAttempts.LastClosedNormalBattleAt,
+                        ResetableData.InterceptionAttempts.PendingNormalBattle?.EnteredAt ?? 0)
+                },
                 SimRoomData = new()
                 {
                     LegacyBuffs = ResetableData.SimRoomData.LegacyBuffs, // Retain old LegacyBuffs data
@@ -786,7 +795,8 @@ public class User
 
         if (ResetableData.InterceptionAttempts.AnomalousTickets is int legacyAnomalousTickets)
         {
-            int spentInAnomaly = 5 - Math.Clamp(legacyAnomalousTickets, 0, 5);
+            const int legacyLimit = InterceptionAttemptState.LegacyMaxAnomalousTickets;
+            int spentInAnomaly = legacyLimit - Math.Clamp(legacyAnomalousTickets, 0, legacyLimit);
             int remainingNormalTickets = Math.Clamp(ResetableData.InterceptionTickets, 0, JsonDb.Instance.MaxInterceptionCount);
             ResetableData.InterceptionTickets = Math.Max(0, remainingNormalTickets - spentInAnomaly);
             ResetableData.InterceptionAttempts = ResetableData.InterceptionAttempts with { AnomalousTickets = null };

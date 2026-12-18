@@ -1,5 +1,5 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Simroom;
 
@@ -8,36 +8,39 @@ public class GetAcquireBuffFunction : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        // ReqGetSimRoomAcquireBuffFunction Fields
-        //  NetSimRoomEventLocationInfo Location
-        //  int Event
-        //  int SelectionNumber
-        //  int SelectionGroupElementId
-        // { "location": { "chapter": 3, "stage": 6, "order": 2 }, "event": 22103, "selectionNumber": 2, "selectionGroupElementId": 221033 }
-        var req = await ReadData<ReqGetSimRoomAcquireBuffFunction>();
+        var request = await ReadData<ReqGetSimRoomAcquireBuffFunction>();
         var user = GetUser();
-
-        // ResGetSimRoomAcquireBuffFunction Fields
-        //  SimRoomResult Result
-        //  int RandomBuff
-        ResGetSimRoomAcquireBuffFunction response = new()
+        var response = new ResGetSimRoomAcquireBuffFunction { Result = SimRoomResult.Reset };
+        lock (user)
         {
-            Result = SimRoomResult.Success,
-            RandomBuff = 2020406
-        };
-        // Update 
-        var location = req.Location;
-        // Check
-        var events = user.ResetableData.SimRoomData.Events;
-        var simRoomEventIndex = events.FindIndex(x => x.Location.Chapter == location.Chapter && x.Location.Stage == location.Stage && x.Location.Order == location.Order);
-        if (simRoomEventIndex < 0)
-        {
-            Logging.Warn("Not Fond UserSimRoomEvent");
-            await WriteDataAsync(response);
+            user.ResetDataIfNeeded();
+            var choice = SimRoomRun.FindChoice(user, request.Location, request.Event,
+                request.SelectionNumber, request.SelectionGroupElementId, out var roomEvent);
+            if (choice is not null && roomEvent is not null &&
+                GameData.Instance.SimulationRoomSelectionGroupTable.TryGetValue(choice.Id, out var config) &&
+                config.EventFunctionType == SimulationRoomEventFunctionType.GainBuff)
+            {
+                if (!choice.IsDone)
+                {
+                    var room = user.ResetableData.SimRoomData;
+                    var candidates = GameData.Instance.SimulationRoomBuffTable.Values.Where(buff =>
+                        !room.Buffs.Contains(buff.Id) && !room.LegacyBuffs.Contains(buff.Id) &&
+                        (config.EventFunctionValueType switch
+                        {
+                            SimulationRoomEventfunctionValueType.Grade => (int)buff.Grade == config.EventFunctionValue,
+                            SimulationRoomEventfunctionValueType.MainTarget => (int)buff.MainTarget == config.EventFunctionValue,
+                            SimulationRoomEventfunctionValueType.BubbleType => (int)buff.BubbleType == config.EventFunctionValue,
+                            _ => true
+                        })).ToArray();
+                    if (candidates.Length > 0)
+                        choice.RandomBuff = candidates[Random.Shared.Next(candidates.Length)].Id;
+                    SimRoomRun.CompleteChoice(user, roomEvent, choice);
+                    JsonDb.Save();
+                }
+                response.Result = SimRoomResult.Success;
+                response.RandomBuff = choice.RandomBuff;
+            }
         }
-        SimRoomHelper.UpdateUserSimRoomEvent(user, index: simRoomEventIndex, events: events, selectionNumber: req.SelectionNumber, isDone: true);
-        JsonDb.Save();
-
         await WriteDataAsync(response);
     }
 }

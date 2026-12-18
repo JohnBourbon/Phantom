@@ -1,5 +1,4 @@
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Simroom;
 
@@ -8,47 +7,27 @@ public class Quit : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqQuitSimRoom req = await ReadData<ReqQuitSimRoom>();
-        User user = GetUser();
-
-        ResQuitSimRoom response = new()
+        var request = await ReadData<ReqQuitSimRoom>();
+        var user = GetUser();
+        lock (user)
         {
-            Result = SimRoomResult.Success,
-        };
-
-        try
-        {
-            foreach (var item in req.BuffsToAdd)
+            user.ResetDataIfNeeded();
+            var room = user.ResetableData.SimRoomData;
+            if (room.Entered)
             {
-                if (!user.ResetableData.SimRoomData.LegacyBuffs.Contains(item))
-                    user.ResetableData.SimRoomData.LegacyBuffs.Add(item);
+                room.LegacyBuffs.RemoveAll(buff => request.BuffsToDelete.Contains(buff));
+                room.LegacyBuffs.AddRange(request.BuffsToAdd.Intersect(room.Buffs).Except(room.LegacyBuffs)
+                    .Take(Math.Max(0, SimRoomRun.LegacyBuffLimit - room.LegacyBuffs.Count)));
             }
+            room.Entered = false;
+            room.SimpleMode = false;
+            room.SimpleBuffSelectionPending = false;
+            room.Events = [];
+            room.RemainingHps = [];
+            room.Buffs = [];
+            room.CurrentSeasonData.IsOverclock = false;
+            JsonDb.Save();
         }
-        catch (Exception e)
-        {
-            Logging.Warn($"QuitSimRoom BuffsToAdd Exception {e.Message}");
-        }
-
-        try
-        {
-            foreach (var item in req.BuffsToDelete)
-            {
-                user.ResetableData.SimRoomData.LegacyBuffs.Remove(item);
-            }
-        }
-        catch (Exception e)
-        {
-            Logging.Warn($"QuitSimRoom BuffsToDelete Exception {e.Message}");
-        }
-
-        user.ResetableData.SimRoomData.Entered = false;
-        user.ResetableData.SimRoomData.Events = [];
-        user.ResetableData.SimRoomData.RemainingHps = [];
-        user.ResetableData.SimRoomData.Buffs = [];
-        user.ResetableData.SimRoomData.CurrentSeasonData.IsOverclock = false;
-
-        JsonDb.Save();
-
-        await WriteDataAsync(response);
+        await WriteDataAsync(new ResQuitSimRoom { Result = SimRoomResult.Success });
     }
 }

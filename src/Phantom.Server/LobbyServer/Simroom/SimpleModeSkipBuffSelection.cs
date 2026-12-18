@@ -14,9 +14,16 @@ public class SimpleModeSkipBuffSelection : LobbyMessage
             Result = SimRoomResult.Reset,
         };
 
-        user.ResetableData.SimRoomData.Entered = false;
-
-        JsonDb.Save();
+        lock (user)
+        {
+            var room = user.ResetableData.SimRoomData;
+            if (room.SimpleMode && room.SimpleBuffSelectionPending)
+            {
+                room.Entered = false;
+                room.SimpleBuffSelectionPending = false;
+                JsonDb.Save();
+            }
+        }
 
         await WriteDataAsync(response);
     }

@@ -32,13 +32,55 @@ public class FormulaUtils
                 => Math.Floor((baseValue * gradeMultiplier + flatGradeBonus) * (1 + gradeCore.Core * coreRate / 10000d));
         }
 
+        double overloadPower = 0;
+        foreach (var item in user.Items.Where(item => item.Csn == csn && item.Count > 0))
+        {
+            if (!data.ItemEquipTable.TryGetValue(item.ItemType, out var equipment))
+                continue;
+
+            double equipmentMultiplier = 1 + Math.Max(0, item.Level) * 0.1;
+            if (item.Corp != 0 && item.Corp == (int)charRecord.Corporation)
+                equipmentMultiplier += 0.3;
+
+            foreach (var stat in equipment.Stat ?? [])
+            {
+                double value = Math.Round(stat.StatValue * equipmentMultiplier, MidpointRounding.AwayFromZero);
+                switch (stat.StatType)
+                {
+                    case StatType.Hp: hp += value; break;
+                    case StatType.Atk: atk += value; break;
+                    case StatType.Defence: def += value; break;
+                }
+            }
+
+            // A pending reroll is a preview. Only the accepted options contribute.
+            var awakening = user.EquipmentAwakenings.FirstOrDefault(entry => entry.Isn == item.Isn && !entry.IsNewData);
+            if (awakening == null)
+                continue;
+
+            int[] effects = [awakening.Option.Option1Id, awakening.Option.Option2Id, awakening.Option.Option3Id];
+            foreach (int effectId in effects)
+            {
+                if (!data.StateEffectTable.TryGetValue(effectId, out var effect))
+                    continue;
+
+                var functions = (effect.Functions ?? []).Select(function => function.Function)
+                    .Concat(effect.UseFunctionIdList ?? []).Where(id => id > 0).Distinct();
+                foreach (int functionId in functions)
+                {
+                    if (data.FunctionRecords.TryGetValue(functionId, out var function))
+                        overloadPower += function.FunctionBattlepower / 10000d;
+                }
+            }
+        }
+
         double critResult = 1 + charRecord.CriticalRatio / 10000d * (charRecord.CriticalDamage / 10000d - 1);
         double effectiveHealth = def * 100 + hp;
         double skillBonus = character.Skill1Lvl * 0.01 + character.Skill2Lvl * 0.01 + character.UltimateLevel * 0.02;
 
-        // The server currently calculates base profile power without equipment or bond bonuses.
-        double finalResult = (critResult * atk * 18 + effectiveHealth * 0.7) * (1.3 + skillBonus) / 100;
+        // Overload power is an additive multiplier, using the configured function battle power.
+        double finalResult = (critResult * atk * 18 + effectiveHealth * 0.7) * (1.3 + skillBonus + overloadPower) / 100;
 
-        return (int)Math.Round(finalResult);
+        return (int)Math.Clamp(Math.Round(finalResult), 0, int.MaxValue);
     }
 }

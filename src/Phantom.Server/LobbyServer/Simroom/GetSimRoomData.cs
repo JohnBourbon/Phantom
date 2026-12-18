@@ -11,6 +11,17 @@ public class GetSimRoomData : LobbyMessage
     {
         await ReadData<ReqGetSimRoom>();
         User user = GetUser();
+        ResGetSimRoom response;
+        lock (user)
+        {
+            user.ResetDataIfNeeded();
+            response = BuildResponse(user);
+        }
+        await WriteDataAsync(response);
+    }
+
+    private ResGetSimRoom BuildResponse(User user)
+    {
 
         // ResGetSimRoom Fields 
         //   SimRoomStatus Status
@@ -76,25 +87,17 @@ public class GetSimRoomData : LobbyMessage
         if (user.ResetableData.SimRoomData.Entered)
         {
             response.Status = SimRoomStatus.Progress;
-            response.Events.AddRange(SimRoomHelper.GetSimRoomEvents(user));
+            response.Events.AddRange(user.ResetableData.SimRoomData.Events.Select(SimRoomHelper.MToNet));
 
             // TODO: Get RemainingHps
             response.RemainingHps.AddRange(GetCharacterHp(user));
 
             // Buffs = Buffs + LegacyBuffs
-            response.Buffs.AddRange(buffs);
-            response.Buffs.AddRange(legacyBuffs);
-
-            // response.NextSimpleModeBuffSelectionInfo = new()
-            // {
-            //     RemainingBuffSelectCount = 8 - response.Buffs.Count,
-            //     BuffOptions = { user.ResetableData.SimRoomData.Buffs }
-            // };
+            response.Buffs.AddRange(buffs.Union(legacyBuffs));
 
         }
-
-
-        await WriteDataAsync(response);
+        response.NextSimpleModeBuffSelectionInfo = SimRoomRun.SimpleSelection(user);
+        return response;
     }
 
     /// <summary>
@@ -162,9 +165,17 @@ public class GetSimRoomData : LobbyMessage
         return hps;
     }
 
-    private static NetSimRoomOverclockData GetOverclockData(User user)
+    private NetSimRoomOverclockData GetOverclockData(User user)
     {
         var currentSeasonData = user.ResetableData.SimRoomData.CurrentSeasonData;
+        var now = DateTimeOffset.UtcNow;
+        var calendar = SimRoomCalendar.GetActive(ctx!.RequestServices.GetRequiredService<IConfiguration>(), now);
+        var seasonScore = calendar.IsSeasonOpen && currentSeasonData.CurrentSeasonHighScore.Season == calendar.Season
+            ? currentSeasonData.CurrentSeasonHighScore : new OverclockHighScoreData();
+        var subSeasonScore = currentSeasonData.CurrentSubSeasonHighScore;
+        if (!calendar.IsSeasonOpen || subSeasonScore.Season != calendar.Season || subSeasonScore.SubSeason != calendar.SubSeason ||
+            !(subSeasonScore.CreatedAt?.ToDateTimeOffset() >= SimRoomCalendar.GetRewardPeriodStart(now)))
+            subSeasonScore = new OverclockHighScoreData();
 
         var netOverclockData = new NetSimRoomOverclockData
         {
@@ -174,33 +185,25 @@ public class GetSimRoomData : LobbyMessage
             WasSubSeasonResetPopupChecked = currentSeasonData.WasSubSeasonResetPopupChecked,
 
             // CurrentSeasonData
-            CurrentSeasonData = new NetSimRoomOverclockSeasonData
-            {
-                SeasonStartDate = DateTime.UtcNow.Date.AddDays(-2).ToTimestamp(),
-                SeasonEndDate = DateTime.UtcNow.Date.AddDays(12).ToTimestamp(),
-                IsSeasonOpen = true,
-                Season = currentSeasonData.CurrentSeason,
-                SubSeason = currentSeasonData.CurrentSubSeason,
-                SeasonWeekCount = 2,
-            },
+            CurrentSeasonData = calendar,
 
             // CurrentSeasonHighScore
             CurrentSeasonHighScore = new NetSimRoomOverclockHighScoreData
             {
-                CreatedAt = currentSeasonData.CurrentSeasonHighScore.CreatedAt ?? DateTime.UtcNow.Date.AddDays(-2).ToTimestamp(),
-                Season = currentSeasonData.CurrentSeasonHighScore.Season,
-                SubSeason = currentSeasonData.CurrentSeasonHighScore.SubSeason,
-                OptionList = { currentSeasonData.CurrentSeasonHighScore.OptionList },
-                OptionLevel = currentSeasonData.CurrentSeasonHighScore.OptionLevel,
+                CreatedAt = seasonScore.CreatedAt ?? Timestamp.FromDateTime(DateTime.UnixEpoch),
+                Season = seasonScore.Season,
+                SubSeason = seasonScore.SubSeason,
+                OptionList = { seasonScore.OptionList },
+                OptionLevel = seasonScore.OptionLevel,
             },
             // CurrentSubSeasonHighScore
             CurrentSubSeasonHighScore = new NetSimRoomOverclockHighScoreData
             {
-                CreatedAt = currentSeasonData.CurrentSubSeasonHighScore.CreatedAt ?? DateTime.UtcNow.Date.AddDays(-2).ToTimestamp(),
-                Season = currentSeasonData.CurrentSubSeasonHighScore.Season,
-                SubSeason = currentSeasonData.CurrentSubSeasonHighScore.SubSeason,
-                OptionList = { currentSeasonData.CurrentSubSeasonHighScore.OptionList },
-                OptionLevel = currentSeasonData.CurrentSubSeasonHighScore.OptionLevel,
+                CreatedAt = subSeasonScore.CreatedAt ?? Timestamp.FromDateTime(DateTime.UnixEpoch),
+                Season = subSeasonScore.Season,
+                SubSeason = subSeasonScore.SubSeason,
+                OptionList = { subSeasonScore.OptionList },
+                OptionLevel = subSeasonScore.OptionLevel,
             },
 
             // LatestOption
@@ -210,9 +213,6 @@ public class GetSimRoomData : LobbyMessage
                 OptionList = { currentSeasonData.LatestOption.OptionList },
             }
         };
-        netOverclockData.CurrentSeasonData.Season = GameData.Instance.SimulationRoomOcSeasonTable.Keys.Max();
-        netOverclockData.CurrentSeasonData.SubSeason = 3;
-
         return netOverclockData;
     }
 }
