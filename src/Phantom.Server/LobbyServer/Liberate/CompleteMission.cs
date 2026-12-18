@@ -46,9 +46,7 @@ public class CompleteMission : LobbyMessage
             !LiberateHelper.HasMissionProgress(GameContext, user, mission, definition, now))
             return response;
 
-        mission.MissionState = LiberateMissionState.Rewarded;
-        progress.ProgressPoint += definition.MissionPointValue;
-        progress.RewardedCount++;
+        LiberateHelper.AwardMission(progress, mission, definition);
         JsonDb.Save();
 
         response.Data = progress.Clone();

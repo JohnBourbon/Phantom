@@ -18,7 +18,9 @@ public class GetLiberateData : LobbyMessage
                 .Where(type => LiberateHelper.IsTypeOpen(user, type)).Select(type => type.Id));
             if (user.LiberateDatas.TryGetValue(user.CurCharacterIdId, out var progress))
             {
-                if (LiberateHelper.Refresh(progress, DateTime.UtcNow))
+                bool refreshed = LiberateHelper.Refresh(progress, DateTime.UtcNow);
+                bool completed = LiberateHelper.CompleteSocialPointMissions(progress);
+                if (refreshed || completed)
                     JsonDb.Save();
 
                 response.LiberateData = progress.Clone();
