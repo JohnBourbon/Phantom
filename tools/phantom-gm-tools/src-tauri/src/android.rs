@@ -559,7 +559,11 @@ pub fn install_module(
     fs::write(stage.join(format!("{ca_hash}.0")), ca_pem.as_bytes()).map_err(|e| e.to_string())?;
 
     let mut report = Vec::new();
-    run_su(&adb, serial, "rm -rf /data/local/tmp/nk_mod_stage && mkdir -p /data/local/tmp/nk_mod_stage")?;
+    run_su(
+        &adb,
+        serial,
+        "rm -rf /data/local/tmp/nk_mod_stage && mkdir -p /data/local/tmp/nk_mod_stage && chown shell:shell /data/local/tmp/nk_mod_stage && chmod 777 /data/local/tmp/nk_mod_stage",
+    )?;
     for fname in ["module.prop", "service.sh", "nkdns", "hosts.tmpl"] {
         let local = stage.join(fname);
         run_adb(&adb, Some(serial), &["push", &local.to_string_lossy(), &format!("/data/local/tmp/nk_mod_stage/{fname}")])?;
@@ -701,7 +705,11 @@ pub fn deploy_termux_server(
     }
 
     // Push server directory to /data/local/tmp/phantom_server_stage
-    run_su(&adb, serial, "rm -rf /data/local/tmp/phantom_server_stage && mkdir -p /data/local/tmp/phantom_server_stage")?;
+    run_su(
+        &adb,
+        serial,
+        "rm -rf /data/local/tmp/phantom_server_stage && mkdir -p /data/local/tmp/phantom_server_stage && chown shell:shell /data/local/tmp/phantom_server_stage && chmod 777 /data/local/tmp/phantom_server_stage",
+    )?;
     run_adb(
         &adb,
         Some(serial),
