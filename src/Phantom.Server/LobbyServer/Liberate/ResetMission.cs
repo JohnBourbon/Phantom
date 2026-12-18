@@ -75,7 +75,6 @@ public class ResetMission : LobbyMessage
 
         user.LiberateRerolledSlots.Add(key);
         progress.MissionData[index] = replacement;
-        LiberateHelper.CompleteSocialPointMissions(progress);
         JsonDb.Save();
 
         response.Data = progress.Clone();

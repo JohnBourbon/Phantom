@@ -120,31 +120,6 @@ internal static class LiberateHelper
             (progress.Step == step.MissionStep && progress.ProgressPoint >= step.StepUpExp));
     }
 
-    internal static bool CompleteSocialPointMissions(NetLiberateData progress)
-    {
-        if (progress.IsCompleted ||
-            !Data.LiberateCharacterTable.TryGetValue(progress.CharacterId, out var character))
-            return false;
-
-        bool changed = false;
-        foreach (var mission in progress.MissionData)
-        {
-            if (character.MissionMaxClearAmount > 0 && progress.RewardedCount >= character.MissionMaxClearAmount)
-                break;
-
-            if (mission.MissionState != LiberateMissionState.Running ||
-                !Data.LiberateMissionTable.TryGetValue(mission.MissionTid, out var definition) ||
-                (definition.Trigger != Trigger.GetFriendShipPoint &&
-                 definition.Trigger != Trigger.SendFriendShipPoint))
-                continue;
-
-            AwardMission(progress, mission, definition);
-            changed = true;
-        }
-
-        return changed;
-    }
-
     internal static void AwardMission(NetLiberateData progress, NetLiberateMissionData mission,
         LiberateMissionRecord definition)
     {
@@ -156,7 +131,8 @@ internal static class LiberateHelper
     internal static bool HasMissionProgress(GameContext context, User user, NetLiberateMissionData state,
         LiberateMissionRecord mission, DateTime now)
     {
-        if (mission.ConditionValue <= 0)
+        if (mission.Trigger is Trigger.GetFriendShipPoint or Trigger.SendFriendShipPoint ||
+            mission.ConditionValue <= 0)
             return true;
         if (mission.Trigger == Trigger.None || state.TriggerStartAt <= 0 || state.TriggerStartAt > now.Ticks)
             return false;

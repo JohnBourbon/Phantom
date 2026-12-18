@@ -50,7 +50,6 @@ public class ObtainStepReward : LobbyMessage
                 !LiberateHelper.SetMissions(updated, character, next, now, keepRewarded: true))
                 return response;
             updated.Step = next.MissionStep;
-            LiberateHelper.CompleteSocialPointMissions(updated);
         }
 
         response.Reward = RewardUtils.RegisterRewardsForUser(user, reward);

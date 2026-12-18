@@ -53,7 +53,6 @@ public class ChooseCharacter : LobbyMessage
 
         user.LiberateDatas[id] = progress;
         user.CurCharacterIdId = id;
-        LiberateHelper.CompleteSocialPointMissions(progress);
         JsonDb.Save();
 
         response.Data = progress.Clone();
