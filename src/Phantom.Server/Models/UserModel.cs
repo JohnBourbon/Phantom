@@ -160,6 +160,7 @@ public class User
     public Dictionary<int, UnlockData> ContentsOpenUnlocked { get; set; } = [];
 
     public List<NetStageClearInfo> StageClearHistorys { get; set; } = [];
+    public InterceptionClearHistory[] InterceptionHistory { get; set; } = [];
 
     public List<BadgeModel> Badges { get; set; } = [];
 
@@ -762,7 +763,12 @@ public class User
             LastReset = DateTime.UtcNow;
             ResetableData = new()
             {
-                InterceptionAttempts = new() { AnomalousDamage = ResetableData.InterceptionAttempts.AnomalousDamage },
+                InterceptionAttempts = new()
+                {
+                    AnomalousDamage = ResetableData.InterceptionAttempts.AnomalousDamage,
+                    LastClosedNormalBattleAt = Math.Max(ResetableData.InterceptionAttempts.LastClosedNormalBattleAt,
+                        ResetableData.InterceptionAttempts.PendingNormalBattle?.EnteredAt ?? 0)
+                },
                 SimRoomData = new()
                 {
                     LegacyBuffs = ResetableData.SimRoomData.LegacyBuffs, // Retain old LegacyBuffs data

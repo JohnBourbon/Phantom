@@ -20,7 +20,8 @@ internal static class InterceptionMissionProgress
             : [];
 
     public static NetInterceptSingleBattleReward[] SaveAcceptedClear(User user, InterceptionAttemptState attempts,
-        int tickets, int count, string key, Func<User, NetInterceptSingleBattleReward> grantReward, int? interceptType = null)
+        int tickets, int count, string key, Func<User, NetInterceptSingleBattleReward> grantReward,
+        int? interceptType = null, InterceptionClearHistory[]? history = null)
     {
         // Stage inventory changes until the receipt, tickets and triggers can be saved together.
         User inventory = new()
@@ -43,7 +44,7 @@ internal static class InterceptionMissionProgress
                 ? Trigger.InterceptNormalClearWithCondition
                 : Trigger.InterceptSpecialClearWithCondition));
 
-        JsonDb.SaveInterception(user, attempts with { RewardReceipts = receipts }, tickets, inventory, [.. triggers]);
+        JsonDb.SaveInterception(user, attempts with { RewardReceipts = receipts }, tickets, inventory, [.. triggers], history);
         foreach (var trigger in triggers)
             MessengerMessageCreator.OnTriggerAdded(user, trigger, logToConsole: false);
 
@@ -58,22 +59,4 @@ internal static class InterceptionMissionProgress
         };
     }
 
-    public static void AddClearProgress(User user, int count, int? interceptType = null, bool metClearCondition = true)
-    {
-        if (count <= 0)
-        {
-            return;
-        }
-
-        user.AddTrigger(Trigger.InterceptClear, count);
-
-        if (!metClearCondition || interceptType is null)
-        {
-            return;
-        }
-
-        user.AddTrigger(interceptType is 0 or 1
-            ? Trigger.InterceptNormalClearWithCondition
-            : Trigger.InterceptSpecialClearWithCondition, count);
-    }
 }

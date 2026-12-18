@@ -1,5 +1,4 @@
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Intercept;
 
@@ -20,44 +19,50 @@ public class ClearInterceptData : LobbyMessage
     private static ResClearIntercept ClearBattle(User user, ReqClearIntercept req)
     {
         user.ResetDataIfNeeded();
-        if (user.ResetableData.InterceptionTickets == 0)
-        {
-            Logging.WriteLine("Attempted to clear interception when 0 tickets remain", LogType.WarningAntiCheat);
-
-        }
-
-        InterceptionClearResult sRes = InterceptionHelper.Clear(user, req.Intercept, req.InterceptId, req.Damage);
-
-        user.ResetableData.InterceptionTickets--;
+        var daily = user.ResetableData;
+        var state = daily.InterceptionAttempts;
         ResClearIntercept response = new()
         {
             Intercept = req.Intercept,
             InterceptId = req.InterceptId,
-            TicketCount = user.ResetableData.InterceptionTickets,
+            TicketCount = Math.Max(0, daily.InterceptionTickets),
             MaxTicketCount = JsonDb.Instance.MaxInterceptionCount,
-            Reward = new NetInterceptSingleBattleReward
-            {
-                Reward = sRes.NormalReward,
-                BonusReward = sRes.BonusReward
-            }
+            Reward = new NetInterceptSingleBattleReward { Reward = new(), BonusReward = new() }
         };
 
-        bool qualified = req.Damage > 0 && user.ResetableData.InterceptionTickets >= 0;
-        if (qualified)
+        string receiptKey = $"normal-clear:{InterceptionMissionProgress.FinishKey(req)}";
+        if (state.RewardReceipts.ContainsKey(receiptKey))
         {
-            var state = user.ResetableData.InterceptionAttempts;
-            string boss = InterceptionMissionProgress.NormalBossKey(req.Intercept, req.InterceptId);
-            state.NormalDamage[boss] = Math.Max(state.NormalDamage.GetValueOrDefault(boss), req.Damage);
+            response.Reward = InterceptionMissionProgress.ReadRewards(state, receiptKey)[0];
+            return response;
         }
 
-        InterceptionMissionProgress.AddClearProgress(
-            user,
-            count: 1,
-            interceptType: req.Intercept,
-            metClearCondition: qualified);
+        long finishedAt = req.AntiCheatAdditionalInfo?.ClientLocalTime ?? 0;
+        if (daily.InterceptionTickets <= 0 || req.Damage < 0 ||
+            state.PendingNormalBattle is not { } battle ||
+            req.Intercept != battle.Type || req.InterceptId != battle.BossId ||
+            req.TeamNumber != battle.TeamNumber || finishedAt <= battle.EnteredAt)
+            return response;
 
-        JsonDb.Save();
+        var bestDamage = new Dictionary<string, long>(state.NormalDamage);
+        if (req.Damage > 0)
+        {
+            string boss = InterceptionMissionProgress.NormalBossKey(battle.Type, battle.BossId);
+            bestDamage[boss] = Math.Max(bestDamage.GetValueOrDefault(boss), req.Damage);
+        }
 
+        state = state with
+        {
+            PendingNormalBattle = null,
+            LastClosedNormalBattleAt = finishedAt,
+            NormalDamage = bestDamage
+        };
+        response.Reward = InterceptionMissionProgress.SaveAcceptedClear(
+            user, state, daily.InterceptionTickets - 1, 1, receiptKey,
+            inventory => InterceptionRewards.Regular(inventory, battle.Type, battle.BossId, req.Damage),
+            req.Damage > 0 ? battle.Type : null,
+            req.Damage > 0 ? InterceptionHistory.Append(user, battle, req) : null)[0];
+        response.TicketCount = daily.InterceptionTickets;
         return response;
     }
 }

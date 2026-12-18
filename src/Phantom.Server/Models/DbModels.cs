@@ -316,6 +316,8 @@ public sealed record TowerAttempt(int TowerId, int TeamNumber);
 public record InterceptionAttemptState
 {
     public const int MaxAnomalousTickets = 5;
+    public PendingInterceptionBattle? PendingNormalBattle { get; init; }
+    public long LastClosedNormalBattleAt { get; init; }
     public int AnomalousTickets { get; init; } = MaxAnomalousTickets;
     public int PendingAnomalousBoss { get; init; }
     public long PendingAnomalousEnteredAt { get; init; }
@@ -327,6 +329,16 @@ public record InterceptionAttemptState
     public Dictionary<string, long> QuickClears { get; init; } = [];
     public Dictionary<string, byte[][]> RewardReceipts { get; init; } = [];
 }
+
+public sealed record PendingInterceptionBattle(int Type, int BossId, int TeamNumber, long EnteredAt)
+{
+    public InterceptionHistorySlot[] Slots { get; init; } = [];
+}
+
+public sealed record InterceptionClearHistory(int Type, int BossId, long Damage, int Step,
+    long ClearedAt, InterceptionHistorySlot[] Slots);
+
+public sealed record InterceptionHistorySlot(int Slot, int Tid, int Level, int Combat);
 
 public class WeeklyResetableData
 {
