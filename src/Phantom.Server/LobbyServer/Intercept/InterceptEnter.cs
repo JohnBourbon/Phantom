@@ -10,7 +10,12 @@ public class EnterInterceptData : LobbyMessage
 
         ResEnterIntercept response = new();
 
-        user.AddTrigger(Data.Trigger.InterceptStart, 1);
+        lock (user)
+        {
+            user.ResetDataIfNeeded();
+            if (user.ResetableData.InterceptionTickets > 0)
+                user.AddTrigger(Data.Trigger.InterceptStart, 1);
+        }
 
         await WriteDataAsync(response);
     }

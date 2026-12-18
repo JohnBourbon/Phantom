@@ -285,7 +285,7 @@ internal partial class JsonDb
         }
     }
 
-    internal static void SaveInterception(User user, InterceptionAttemptState attempts, int normalTickets,
+    internal static void SaveInterception(User user, InterceptionAttemptState attempts, int sharedTickets,
         User? rewardInventory = null, params TriggerModelNew[] triggers)
     {
         lock (SaveLock)
@@ -296,7 +296,7 @@ internal partial class JsonDb
             var previousItems = user.Items;
             var previousCurrency = user.Currency;
             user.ResetableData.InterceptionAttempts = attempts;
-            user.ResetableData.InterceptionTickets = normalTickets;
+            user.ResetableData.InterceptionTickets = sharedTickets;
             if (rewardInventory is not null)
             {
                 user.Items = rewardInventory.Items;

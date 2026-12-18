@@ -16,7 +16,7 @@ public class EnterAnomalousIntercept : LobbyMessage
             var daily = user.ResetableData;
             var state = daily.InterceptionAttempts;
             long enteredAt = req.AntiCheatBattleTLogAdditionalInfo?.ClientLocalTime ?? 0;
-            if (state.AnomalousTickets > 0 &&
+            if (daily.InterceptionTickets > 0 &&
                 GameData.Instance.InterceptAnomalous.ContainsKey(req.InterceptAnomalousId) &&
                 (enteredAt == 0 || enteredAt > state.LastFinishedAnomalousEnteredAt) &&
                 (enteredAt == 0 || enteredAt >= state.PendingAnomalousEnteredAt))

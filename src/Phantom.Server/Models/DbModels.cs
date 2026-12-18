@@ -315,8 +315,8 @@ public sealed record TowerAttempt(int TowerId, int TeamNumber);
 
 public record InterceptionAttemptState
 {
-    public const int MaxAnomalousTickets = 5;
-    public int AnomalousTickets { get; init; } = MaxAnomalousTickets;
+    // Only populated by saves that still have separate Anomaly tickets.
+    public int? AnomalousTickets { get; init; }
     public int PendingAnomalousBoss { get; init; }
     public long PendingAnomalousEnteredAt { get; init; }
     public long LastFinishedAnomalousEnteredAt { get; init; }

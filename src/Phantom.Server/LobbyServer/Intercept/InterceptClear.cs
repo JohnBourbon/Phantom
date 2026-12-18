@@ -20,10 +20,15 @@ public class ClearInterceptData : LobbyMessage
     private static ResClearIntercept ClearBattle(User user, ReqClearIntercept req)
     {
         user.ResetDataIfNeeded();
-        if (user.ResetableData.InterceptionTickets == 0)
+        if (user.ResetableData.InterceptionTickets <= 0)
         {
-            Logging.WriteLine("Attempted to clear interception when 0 tickets remain", LogType.WarningAntiCheat);
-
+            return new()
+            {
+                Intercept = req.Intercept,
+                InterceptId = req.InterceptId,
+                TicketCount = 0,
+                MaxTicketCount = JsonDb.Instance.MaxInterceptionCount
+            };
         }
 
         InterceptionClearResult sRes = InterceptionHelper.Clear(user, req.Intercept, req.InterceptId, req.Damage);
@@ -42,7 +47,7 @@ public class ClearInterceptData : LobbyMessage
             }
         };
 
-        bool qualified = req.Damage > 0 && user.ResetableData.InterceptionTickets >= 0;
+        bool qualified = req.Damage > 0;
         if (qualified)
         {
             var state = user.ResetableData.InterceptionAttempts;
