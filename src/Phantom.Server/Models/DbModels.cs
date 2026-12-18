@@ -333,8 +333,6 @@ public record InterceptionAttemptState
     public const int MaxAnomalousTickets = 5;
     public PendingInterceptionBattle? PendingNormalBattle { get; init; }
     public long LastClosedNormalBattleAt { get; init; }
-    // Shared-ticket saves store null here because they no longer track a separate balance.
-    [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
     public int AnomalousTickets { get; init; } = MaxAnomalousTickets;
     public int PendingAnomalousBoss { get; init; }
     public long PendingAnomalousEnteredAt { get; init; }
