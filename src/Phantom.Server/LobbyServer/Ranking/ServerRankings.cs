@@ -93,6 +93,22 @@ internal sealed class ServerRankings
         return board.OrderByDescending(entry => entry.Score).ThenBy(entry => entry.Player.ID);
     }
 
+    internal IEnumerable<(int ObjectiveId, int Rank)> GetRewardPlacements(User user)
+    {
+        foreach (var objectives in GameData.Instance.RankingTable.Values.GroupBy(objective =>
+                     (objective.RankingType, Hall: objective.RankingType == RankingType.MuseumGroup ? objective.ConditionId : 0)))
+        {
+            var entries = Ordered(objectives.Key.RankingType, objectives.Key.Hall).Take(10).ToList();
+            int index = entries.FindIndex(entry => entry.Player.ID == user.ID);
+            if (index < 0)
+                continue;
+
+            foreach (var objective in objectives.Where(objective => objective.ConditionValue > 0 &&
+                         entries[index].Score >= objective.ConditionValue))
+                yield return (objective.Id, index + 1);
+        }
+    }
+
     public NetRankingData? GetLeader(RankingType type, int hall = 0) =>
         Ordered(type, hall).Take(1).Select(entry => ToNet(entry, 1)).FirstOrDefault();
 

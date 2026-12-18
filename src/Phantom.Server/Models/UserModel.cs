@@ -49,6 +49,7 @@ public class User
     public DateTime BanEnd { get; set; }
     public int BanId { get; set; } = 0;
     public DateTime LastReset { get; set; } = DateTime.MinValue;
+    public DailySupportUsage SupportUsage { get; set; } = new();
     public DateTime LastWeeklyReset { get; set; } = DateTime.MinValue;
     public int TriggerHistoryVersion { get; set; }
 
@@ -169,6 +170,8 @@ public class User
     public List<TriggerModel> Triggers { get; set; } = [];
     public int LastTriggerId { get; set; } = 1;
     public List<int> CompletedAchievements { get; set; } = [];
+    public Dictionary<int, int> RankingObjectiveRanks { get; set; } = [];
+    public HashSet<int> MailedRankingFrameMilestones { get; set; } = [];
     public List<NetMessage> MessengerData { get; set; } = [];
     // Manual admin repairs only.  Keeping the original message makes a repair reversible.
     public List<MessengerRepairAuditEntry> MessengerRepairHistory { get; set; } = [];

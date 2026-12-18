@@ -393,7 +393,7 @@ public class NetUtils
     }
 
     internal static int GetDisplayedTeamCombat(User user) =>
-        user.RepresentationTeamDataNew.Sum(csn => FormulaUtils.CalculateCP(user, csn));
+        (int)Math.Min(int.MaxValue, user.RepresentationTeamDataNew.Sum(csn => (long)FormulaUtils.CalculateCP(user, csn)));
 
     internal static NetWholeUserTeamData GetDisplayedTeam(User user)
     {

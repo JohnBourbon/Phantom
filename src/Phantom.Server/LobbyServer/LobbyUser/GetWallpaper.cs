@@ -12,7 +12,7 @@ public class GetWallpaper : LobbyMessage
         User user = GetUser();
 
 
-        response.WallpaperList.AddRange(user.WallpaperList);
+        response.WallpaperList.AddRange(user.WallpaperList.Where(wallpaper => LobbyWallpaperAccess.CanUse(user, wallpaper)));
         response.WallpaperPlaylistList.AddRange(user.WallpaperPlaylistList);
         response.WallpaperJukeboxList.AddRange(user.WallpaperJukeboxList);
         response.WallpaperBackgroundList.AddRange(user.WallpaperBackground);

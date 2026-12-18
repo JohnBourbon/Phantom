@@ -55,6 +55,8 @@ public class GameData
     public readonly Dictionary<int, CashShopRecord> CashShopRecords = [];
     [LoadRecord("FunctionTable.json", "Id")]
     public readonly Dictionary<int, FunctionRecord> FunctionRecords = [];
+    [LoadRecord("StateEffectTable.json", "Id")]
+    public readonly Dictionary<int, StateEffectRecord> StateEffectTable = [];
 
     //解放
     [LoadRecord("LiberateTypeTable.json", "Id")]
@@ -184,6 +186,9 @@ public class GameData
     [LoadRecord("LiveWallpaperTable.json", "Id")]
     public readonly Dictionary<int, LiveWallpaperRecord> LiveWallpaperTable = [];
 
+    [LoadRecord("LobbyDecoBackgroundTable.json", "Id")]
+    public readonly Dictionary<int, LobbyDecoBackgroundRecord_Raw> LobbyDecoBackgroundTable = [];
+
     [LoadRecord("SDLobbyTable.json", "Id")]
     public readonly Dictionary<int, SDLobbyRecord_Raw> SDLobbyRecords = [];
 
@@ -257,11 +262,18 @@ public class GameData
     [LoadRecord("PassCostumeShopTable.json", "Id")]
     public readonly Dictionary<int, PassCostumeShopRecord_Raw> PassCostumeShopTable = [];
 
+    [LoadRecord("SupportContentsTable.json", "Id")]
+    public readonly Dictionary<int, SupportContentsRecord> SupportContentsTable = [];
+    [LoadRecord("SupportCharacterGroupTable.json", "Id")]
+    public readonly Dictionary<int, SupportCharacterGroupRecord> SupportCharacterGroupTable = [];
+
     [LoadRecord("TowerTable.json", "Id")]
     public readonly Dictionary<int, TowerRecord> towerTable = [];
 
     [LoadRecord("TriggerTable.json", "Id")]
     public readonly Dictionary<int, TriggerRecord> TriggerTable = [];
+    [LoadRecord("RankingTable.json", "Id")]
+    public readonly Dictionary<int, RankingRecord> RankingTable = [];
 
     [LoadRecord("InfraCoreGradeTable.json", "Id")]
     public readonly Dictionary<int, InfraCoreGradeRecord> InfracoreTable = [];

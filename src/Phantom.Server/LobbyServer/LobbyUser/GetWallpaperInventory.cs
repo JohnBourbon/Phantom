@@ -1,4 +1,5 @@
 using Phantom.Server.Data;
+
 namespace Phantom.Server.LobbyServer.LobbyUser;
 
 [GameRequest("/user/getwallpaperinventory")]
@@ -6,19 +7,15 @@ public class GetWallpaperInventory : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqGetWallpaperInventory req = await ReadData<ReqGetWallpaperInventory>();
+        await ReadData<ReqGetWallpaperInventory>();
+        User user = GetUser();
+        ResGetWallpaperInventory response = new();
 
-        // Prepare the response
-        ResGetWallpaperInventory r = new();
+        response.LivewallpaperIds.AddRange(GameData.Instance.LiveWallpaperTable.Values
+            .Where(wallpaper => wallpaper.LivewallpaperType != Livewallpaper_type.SkillCutScene &&
+                LobbyWallpaperAccess.CanUse(user, wallpaper))
+            .Select(wallpaper => wallpaper.Id));
 
-        // Fetch all the wallpaper IDs from the LiveWallpaperTable,
-        // excluding records where livewallpaper_type is "SkillCutScene"
-        List<int> wallpaperIds = [.. GameData.Instance.LiveWallpaperTable.Where(w => w.Value.LivewallpaperType != Livewallpaper_type.SkillCutScene).Select(w => w.Key)];
-
-        // Add the filtered wallpaper IDs to the LivewallpaperIds field
-        r.LivewallpaperIds.AddRange(wallpaperIds);
-
-        // Send the response back
-        await WriteDataAsync(r);
+        await WriteDataAsync(response);
     }
 }

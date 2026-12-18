@@ -8,7 +8,7 @@ public class EnterTower : LobbyMessage
         ReqEnterTower req = await ReadData<ReqEnterTower>();
         User user = GetUser();
 
-        if (!TowerHelper.TryEnter(user, req.TowerId, req.TeamNumber))
+        if (!TowerHelper.TryEnter(user, req.TowerId, req.TeamNumber, req.AntiCheatAdditionalInfo?.ClientLocalTime ?? 0))
         {
             ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
