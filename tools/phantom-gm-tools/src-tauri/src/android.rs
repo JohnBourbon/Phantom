@@ -549,19 +549,22 @@ pub fn install_module(
     let ca_pem = fs::read_to_string(&cert_files.ca_pem)
         .map_err(|e| format!("No se pudo leer ca.pem: {e}"))?;
     // The phone must trust whichever CA signed the server it connects to: the PC's own CA
-    // (server on this PC or a phone set up from it) and the imported remote one, if any.
-    let mut cas: Vec<(String, String)> = Vec::new();
+    // (server on this PC or on a phone set up from it) and the imported remote one, if any.
+    // Every Phantom CA has the same name, so the same Android hash: they are saved as
+    // <hash>.0, <hash>.1, ... (Android checks all of them), never one in place of the other.
+    let mut cas: Vec<(String, String)> = Vec::new(); // (file name, pem)
     let remote_ca = crate::activator::load_settings().remote_ca_pem.trim().to_string();
-    for pem in [remote_ca, ca_pem.trim().to_string()] {
-        if pem.is_empty() {
+    let mut seen: Vec<String> = Vec::new();
+    for pem in [ca_pem.trim().to_string(), remote_ca] {
+        if pem.is_empty() || seen.contains(&pem) {
             continue;
         }
         let hash = pem_subject_hash_old(&pem).ok_or("No se pudo leer el certificado de la CA.")?;
-        if !cas.iter().any(|(h, _)| *h == hash) {
-            cas.push((hash, pem));
-        }
+        let n = cas.iter().filter(|(f, _)| f.starts_with(&format!("{hash}."))).count();
+        cas.push((format!("{hash}.{n}"), pem.clone()));
+        seen.push(pem);
     }
-    let primary_hash = cas[0].0.clone();
+    let primary_hash = cas[0].0.split('.').next().unwrap_or_default().to_string();
 
     let stage = std::env::temp_dir().join("phantom_android_mod");
     let _ = fs::remove_dir_all(&stage);
@@ -592,8 +595,8 @@ pub fn install_module(
     fs::write(stage.join("nkdns"), NKDNS_BIN).map_err(|e| e.to_string())?;
     fs::write(stage.join("hosts.tmpl"), HOSTS_TMPL).map_err(|e| e.to_string())?;
     fs::write(stage.join("nikke_phantom_switch.sh"), switch_sh.as_bytes()).map_err(|e| e.to_string())?;
-    for (hash, pem) in &cas {
-        fs::write(stage.join(format!("{hash}.0")), format!("{}\n", pem.trim_end()).as_bytes()).map_err(|e| e.to_string())?;
+    for (file, pem) in &cas {
+        fs::write(stage.join(file), format!("{}\n", pem.trim_end()).as_bytes()).map_err(|e| e.to_string())?;
     }
 
     let mut report = Vec::new();
@@ -606,12 +609,12 @@ pub fn install_module(
         .iter()
         .map(|s| s.to_string())
         .collect();
-    files.extend(cas.iter().map(|(h, _)| format!("{h}.0")));
+    files.extend(cas.iter().map(|(f, _)| f.clone()));
     for fname in &files {
         let local = stage.join(fname);
         run_adb(&adb, Some(serial), &["push", &local.to_string_lossy(), &format!("/data/local/tmp/nk_mod_stage/{fname}")])?;
     }
-    let ca_list = cas.iter().map(|(h, _)| format!("{h}.0")).collect::<Vec<_>>().join(", ");
+    let ca_list = cas.iter().map(|(f, _)| f.clone()).collect::<Vec<_>>().join(", ");
 
     // Patterns start with [x] so pkill never matches this very command line (which would kill
     // the install halfway), and the stop runs alone for the same reason. setsid keeps the service alive after the adb shell closes.
@@ -621,12 +624,12 @@ pub fn install_module(
         concat!(
             "S=/data/local/tmp/nk_mod_stage; ",
             "mkdir -p {m}/system/etc/security/cacerts /data/adb/service.d || exit 2; ",
-            "rm -f {m}/disable {m}/remove {m}/system/etc/security/cacerts/*.0; ",
+            "rm -f {m}/disable {m}/remove {m}/system/etc/security/cacerts/*.[0-9]; ",
             "cp -f $S/module.prop $S/service.sh $S/nkdns {m}/ || exit 3; ",
             "cp -f $S/hosts.tmpl {m}/system/etc/hosts.tmpl || exit 3; ",
-            "cp -f $S/*.0 {m}/system/etc/security/cacerts/ || exit 3; ",
+            "cp -f $S/*.[0-9] {m}/system/etc/security/cacerts/ || exit 3; ",
             "cp -f $S/nikke_phantom_switch.sh /data/adb/service.d/nikke_phantom_switch.sh || exit 3; ",
-            "chmod 644 {m}/module.prop {m}/system/etc/hosts.tmpl {m}/system/etc/security/cacerts/*.0; ",
+            "chmod 644 {m}/module.prop {m}/system/etc/hosts.tmpl {m}/system/etc/security/cacerts/*.[0-9]; ",
             "chmod 755 {m}/service.sh {m}/nkdns /data/adb/service.d/nikke_phantom_switch.sh; ",
             "rm -rf $S; ",
             // NIKKE's anti-cheat closes the game when it sees Magisk mounts: hide them from it.
