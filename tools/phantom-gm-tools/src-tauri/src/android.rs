@@ -836,7 +836,7 @@ const KEEPALIVE: &str = "/data/adb/service.d/phantom_server_keepalive.sh";
 const FIND_ROOTFS: &str = "R=/data/data/com.termux/files/usr/var/lib/proot-distro/containers/debian/rootfs; [ -d $R/root ] || R=/data/data/com.termux/files/usr/var/lib/proot-distro/installed-rootfs/debian; ";
 
 /// Runs the server inside Debian (as on a Linux PC) and restarts it if it stops.
-const RUN_PHANTOM_SH: &str = "#!/bin/bash\nexport DOTNET_gcServer=0\nexport DOTNET_GCHeapHardLimit=0x10000000\ncd /root/phantom_server\nwhile true; do\n  echo \"[$(date '+%F %T')] Iniciando Phantom.Server...\"\n  ./Phantom.Server --HttpsPort=8443 --HttpPort=8080 --headless < /dev/null\n  echo \"[$(date '+%F %T')] Phantom.Server terminó ($?). Reiniciando en 3 s...\"\n  sleep 3\ndone\n";
+const RUN_PHANTOM_SH: &str = "#!/bin/bash\n# Only one server at a time: a second one cannot use port 8443.\nif (echo > /dev/tcp/127.0.0.1/8443) 2>/dev/null; then echo 'Phantom ya está funcionando en este teléfono (puerto 8443 ocupado). No hace falta arrancarlo otra vez.'; exit 0; fi\nexport DOTNET_gcServer=0\nexport DOTNET_GCHeapHardLimit=0x10000000\ncd /root/phantom_server\nwhile true; do\n  echo \"[$(date '+%F %T')] Iniciando Phantom.Server...\"\n  ./Phantom.Server --HttpsPort=8443 --HttpPort=8080 --headless < /dev/null\n  echo \"[$(date '+%F %T')] Phantom.Server terminó ($?). Reiniciando en 3 s...\"\n  sleep 3\ndone\n";
 
 /// Run by Termux: starts Debian with the server unless it is already running.
 const PHANTOM_START_SH: &str = "pgrep -f '[r]un_phantom.sh' >/dev/null && exit 0\nexec proot-distro login debian -- bash /root/run_phantom.sh > $HOME/phantom_server.log 2>&1\n";
