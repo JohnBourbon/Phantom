@@ -695,17 +695,70 @@ fn patch_device_sodium(adb: &Path, serial: &str) -> Result<String, String> {
             "mkdir -p /data/adb/nikke_sodium; ",
             "[ -f /data/adb/nikke_sodium/libsodium_orig.so ] || cp /data/local/tmp/libsodium_orig.so /data/adb/nikke_sodium/libsodium_orig.so; ",
             "cp /data/local/tmp/libsodium_phantom.so /data/adb/nikke_sodium/libsodium_phantom.so; ",
-            "rm -f /data/local/tmp/ls_orig.so /data/local/tmp/libsodium_orig.so /data/local/tmp/libsodium_phantom.so; ",
-            "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1); ",
-            "cp /data/adb/nikke_sodium/libsodium_phantom.so \"$D/.s.new\" && ",
-            "chown system:system \"$D/.s.new\" && chmod 755 \"$D/.s.new\" && ",
-            "chcon u:object_r:apk_data_file:s0 \"$D/.s.new\" && ",
-            "mv -f \"$D/.s.new\" \"$D/libsodium.so\""
+            "rm -f /data/local/tmp/ls_orig.so /data/local/tmp/libsodium_orig.so /data/local/tmp/libsodium_phantom.so"
         ),
     )?;
+    let lib = "/data/adb/nikke_sodium/libsodium_phantom.so";
+    let mut reinstalled = false;
+    if let Err(first) = swap_game_lib(adb, serial, lib) {
+        // Play Store installs NIKKE on incfs ("play while downloading"), where no new file can be
+        // created in its folder, even as root. Reinstalling from the APKs already on the phone
+        // makes a normal install and keeps the game's data.
+        if !first.contains("Permission denied") {
+            return Err(format!("No se pudo instalar libsodium.so: {first}"));
+        }
+        reinstall_from_device_apks(adb, serial)?;
+        swap_game_lib(adb, serial, lib).map_err(|e| format!("No se pudo instalar libsodium.so tras reinstalar NIKKE: {e}"))?;
+        reinstalled = true;
+    }
 
     let _ = fs::remove_dir_all(&tmp);
-    Ok(format!("libsodium.so instalado ({note})."))
+    Ok(if reinstalled {
+        format!("NIKKE estaba instalado en modo incfs: se reinstaló desde sus propios APK (los datos se conservan) y libsodium.so quedó instalado ({note}).")
+    } else {
+        format!("libsodium.so instalado ({note}).")
+    })
+}
+
+/// Puts `src` in place of NIKKE's libsodium.so: copy next to it, then rename over it
+/// (never rm first: on incfs rm works but creating a file fails, leaving no lib).
+fn swap_game_lib(adb: &Path, serial: &str, src: &str) -> Result<String, String> {
+    run_su_mm(
+        adb,
+        serial,
+        &format!(
+            concat!(
+                "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1); [ -n \"$D\" ] || exit 1; ",
+                "cp {src} \"$D/.s.new\" && ",
+                "chown system:system \"$D/.s.new\" && chmod 755 \"$D/.s.new\" && ",
+                "chcon u:object_r:apk_data_file:s0 \"$D/.s.new\" && ",
+                "mv -f \"$D/.s.new\" \"$D/libsodium.so\""
+            ),
+            src = src
+        ),
+    )
+}
+
+/// Reinstalls NIKKE from the APKs it already has on the phone, as a normal (not incfs) install.
+/// `-r` keeps its data and the downloaded game resources.
+fn reinstall_from_device_apks(adb: &Path, serial: &str) -> Result<(), String> {
+    let _ = run_su(adb, serial, "am force-stop com.proximabeta.nikke");
+    let out = run_su(
+        adb,
+        serial,
+        concat!(
+            "B=$(dirname $(ls -d /data/app/*/com.proximabeta.nikke-*/lib)); [ -d \"$B\" ] || exit 1; ",
+            "T=/data/local/tmp/nk_apks; rm -rf $T; mkdir -p $T; cp $B/*.apk $T/ || exit 2; ",
+            "S=$(pm install-create -r | grep -o '[0-9][0-9]*'); [ -n \"$S\" ] || exit 3; ",
+            "for f in $T/*.apk; do pm install-write -S $(stat -c %s $f) $S $(basename $f) $f >/dev/null || exit 4; done; ",
+            "R=$(pm install-commit $S); rm -rf $T; echo \"$R\""
+        ),
+    )
+    .map_err(|e| format!("No se pudo reinstalar NIKKE desde sus APK: {e}"))?;
+    if !out.contains("Success") {
+        return Err(format!("No se pudo reinstalar NIKKE desde sus APK: {}", out.trim()));
+    }
+    Ok(())
 }
 
 pub fn restore_sodium(custom_adb: Option<&str>, serial: &str) -> Result<String, String> {
@@ -898,6 +951,14 @@ mod device_tests {
     #[ignore]
     fn device_uninstall() {
         println!("{:?}", super::uninstall_module(None, &env("NK_SERIAL")));
+    }
+    #[test]
+    #[ignore]
+    fn device_reinstall_and_swap() {
+        let adb = super::find_adb(None).unwrap();
+        let serial = env("NK_SERIAL");
+        println!("{:?}", super::reinstall_from_device_apks(&adb, &serial));
+        println!("{:?}", super::swap_game_lib(&adb, &serial, "/data/adb/nikke_sodium/libsodium_phantom.so"));
     }
     #[test]
     #[ignore]
