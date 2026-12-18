@@ -1,0 +1,802 @@
+use serde::Serialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+const NKDNS_BIN: &[u8] = include_bytes!("../resources/android/nkdns");
+const HOSTS_TMPL: &[u8] = include_bytes!("../resources/android/hosts.tmpl");
+const MODULE_PROP: &[u8] = include_bytes!("../resources/android/module.prop");
+const SERVICE_SH_TMPL: &str = include_str!("../resources/android/service.sh.tmpl");
+const FALLBACK_LIBSODIUM: &[u8] = include_bytes!("../resources/android/libsodium_phantom.so");
+
+/// Decoded 32-byte Phantom server public key ("04hFDd1e/BOEF2h4b0MdkX2h6W5REeqyW+0r9+eSeh0=").
+const PHANTOM_SERVER_PK: [u8; 32] = [
+    0xd3, 0x88, 0x45, 0x0d, 0xdd, 0x5e, 0xfc, 0x13,
+    0x84, 0x17, 0x68, 0x78, 0x6f, 0x43, 0x1d, 0x91,
+    0x7d, 0xa1, 0xe9, 0x6e, 0x51, 0x11, 0xea, 0xb2,
+    0x5b, 0xed, 0x2b, 0xf7, 0xe7, 0x92, 0x7a, 0x1d,
+];
+
+const MODULE_DIR: &str = "/data/adb/modules/00_nikke_phantom_route";
+const SERVER_DIR_ANDROID: &str = "/data/adb/phantom_server";
+const SERVER_LOG_ANDROID: &str = "/data/local/tmp/phantom_server.log";
+const ROUTE_LOG_ANDROID: &str = "/data/local/tmp/nikke_phantom_route.log";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AndroidDevice {
+    pub serial: String,
+    pub model: String,
+    pub state: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AndroidStatus {
+    pub adb_found: bool,
+    pub adb_path: String,
+    pub devices: Vec<AndroidDevice>,
+    pub selected_serial: String,
+    pub root_ok: bool,
+    pub root_version: String,
+    pub nikke_installed: bool,
+    pub module_installed: bool,
+    pub module_server: String,
+    pub module_port: String,
+    pub sodium_patched: bool,
+    pub termux_installed: bool,
+    pub server_deployed: bool,
+    pub server_running: bool,
+}
+
+fn new_cmd(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    cmd
+}
+
+pub fn find_adb(custom_path: Option<&str>) -> Option<PathBuf> {
+    if let Some(p) = custom_path.map(str::trim).filter(|s| !s.is_empty()) {
+        let pb = PathBuf::from(p);
+        if pb.is_file() {
+            return Some(pb);
+        }
+    }
+    if let Ok(out) = new_cmd("adb").arg("version").stdout(Stdio::null()).stderr(Stdio::null()).status() {
+        if out.success() {
+            return Some(PathBuf::from("adb"));
+        }
+    }
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("adb.exe"));
+            candidates.push(dir.join("platform-tools").join("adb.exe"));
+        }
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        candidates.push(
+            PathBuf::from(local)
+                .join("Android")
+                .join("Sdk")
+                .join("platform-tools")
+                .join("adb.exe"),
+        );
+    }
+    candidates.push(PathBuf::from(r"C:\platform-tools\adb.exe"));
+    candidates.push(PathBuf::from(r"E:\platform-tools\adb.exe"));
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+fn run_adb(adb: &Path, serial: Option<&str>, args: &[&str]) -> Result<String, String> {
+    let mut cmd = new_cmd(&adb.to_string_lossy());
+    if let Some(s) = serial.filter(|s| !s.trim().is_empty()) {
+        cmd.args(["-s", s]);
+    }
+    cmd.args(args);
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Error ejecutando adb: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+    if !out.status.success() {
+        let detail = if !stderr.trim().is_empty() {
+            stderr.trim()
+        } else {
+            stdout.trim()
+        };
+        return Err(format!("adb {} falló: {}", args.join(" "), detail));
+    }
+    Ok(stdout)
+}
+
+fn run_su(adb: &Path, serial: &str, shell_cmd: &str) -> Result<String, String> {
+    let escaped = shell_cmd.replace('\'', "'\\''");
+    run_adb(adb, Some(serial), &["shell", &format!("su -c '{escaped}'")])
+}
+
+fn list_devices(adb: &Path) -> Vec<AndroidDevice> {
+    let Ok(out) = run_adb(adb, None, &["devices", "-l"]) else {
+        return Vec::new();
+    };
+    let mut devices = Vec::new();
+    for line in out.lines().skip(1) {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut parts = line.split_whitespace();
+        let Some(serial) = parts.next() else { continue };
+        let Some(state) = parts.next() else { continue };
+        let mut model = serial.to_string();
+        for token in parts {
+            if let Some(m) = token.strip_prefix("model:") {
+                model = m.replace('_', " ");
+            }
+        }
+        devices.push(AndroidDevice {
+            serial: serial.to_string(),
+            model,
+            state: state.to_string(),
+        });
+    }
+    devices
+}
+
+pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> AndroidStatus {
+    let Some(adb) = find_adb(custom_adb) else {
+        return AndroidStatus {
+            adb_found: false,
+            adb_path: String::new(),
+            devices: Vec::new(),
+            selected_serial: String::new(),
+            root_ok: false,
+            root_version: String::new(),
+            nikke_installed: false,
+            module_installed: false,
+            module_server: String::new(),
+            module_port: String::new(),
+            sodium_patched: false,
+            termux_installed: false,
+            server_deployed: false,
+            server_running: false,
+        };
+    };
+
+    let devices = list_devices(&adb);
+    let selected = preferred_serial
+        .filter(|s| devices.iter().any(|d| d.serial == *s && d.state == "device"))
+        .map(str::to_string)
+        .or_else(|| {
+            devices
+                .iter()
+                .find(|d| d.state == "device")
+                .map(|d| d.serial.clone())
+        })
+        .unwrap_or_default();
+
+    if selected.is_empty() {
+        return AndroidStatus {
+            adb_found: true,
+            adb_path: adb.to_string_lossy().to_string(),
+            devices,
+            selected_serial: String::new(),
+            root_ok: false,
+            root_version: String::new(),
+            nikke_installed: false,
+            module_installed: false,
+            module_server: String::new(),
+            module_port: String::new(),
+            sodium_patched: false,
+            termux_installed: false,
+            server_deployed: false,
+            server_running: false,
+        };
+    }
+
+    let root_ver = run_adb(&adb, Some(&selected), &["shell", "su -v"])
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    let root_ok = !root_ver.is_empty() && !root_ver.to_lowercase().contains("not found");
+
+    let probe = if root_ok {
+        run_su(
+            &adb,
+            &selected,
+            &format!(
+                concat!(
+                    "echo NIKKE=$(pm path com.proximabeta.nikke 2>/dev/null | head -n1);",
+                    "echo TERMUX=$(pm path com.termux 2>/dev/null | head -n1);",
+                    "echo MOD=$([ -f {m}/service.sh ] && echo 1 || echo 0);",
+                    "echo MOD_SERVER=$(grep -m1 '^SERVER=' {m}/service.sh 2>/dev/null | cut -d= -f2 | awk '{{print $1}}');",
+                    "echo MOD_PORT=$(grep -m1 '^PORT=' {m}/service.sh 2>/dev/null | cut -d= -f2 | awk '{{print $1}}');",
+                    "echo SRV_BIN=$([ -x {s}/Phantom.Server ] && echo 1 || echo 0);",
+                    "echo SRV_RUN=$(pidof Phantom.Server 2>/dev/null | head -n1);",
+                    "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1);",
+                    "if [ -n \"$D\" ] && [ -f /data/adb/nikke_sodium/libsodium_phantom.so ]; then ",
+                    "  H1=$(sha256sum \"$D/libsodium.so\" 2>/dev/null | awk '{{print $1}}');",
+                    "  H2=$(sha256sum /data/adb/nikke_sodium/libsodium_phantom.so 2>/dev/null | awk '{{print $1}}');",
+                    "  [ -n \"$H1\" ] && [ \"$H1\" = \"$H2\" ] && echo SODIUM=1 || echo SODIUM=0;",
+                    "else echo SODIUM=0; fi"
+                ),
+                m = MODULE_DIR,
+                s = SERVER_DIR_ANDROID
+            ),
+        )
+        .unwrap_or_default()
+    } else {
+        String::new()
+    };
+
+    let kv = |key: &str| -> String {
+        probe
+            .lines()
+            .find_map(|l| l.trim().strip_prefix(&format!("{key}=")))
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+
+    AndroidStatus {
+        adb_found: true,
+        adb_path: adb.to_string_lossy().to_string(),
+        devices,
+        selected_serial: selected,
+        root_ok,
+        root_version: root_ver,
+        nikke_installed: !kv("NIKKE").is_empty(),
+        module_installed: kv("MOD") == "1",
+        module_server: kv("MOD_SERVER"),
+        module_port: kv("MOD_PORT"),
+        sodium_patched: kv("SODIUM") == "1",
+        termux_installed: !kv("TERMUX").is_empty(),
+        server_deployed: kv("SRV_BIN") == "1",
+        server_running: !kv("SRV_RUN").is_empty(),
+    }
+}
+
+/// Computes OpenSSL `subject_hash_old` (8 lowercase hex chars) from a PEM certificate.
+/// Used by Android's Conscrypt `/apex/com.android.conscrypt/cacerts/<hash>.0`.
+fn pem_subject_hash_old(pem: &str) -> Option<String> {
+    let der = pem_to_der(pem)?;
+    let (_, cert_body) = der_read_tlv(&der)?;
+    let (_, tbs_body) = der_read_tlv(cert_body)?;
+    let mut rest = tbs_body;
+    // Optional [0] EXPLICIT version
+    if rest.first() == Some(&0xA0) {
+        let (next, _) = der_read_tlv(rest)?;
+        rest = next;
+    }
+    // serialNumber, signature, issuer, validity -> 4 elements before subject
+    for _ in 0..4 {
+        let (next, _) = der_read_tlv(rest)?;
+        rest = next;
+    }
+    // Next TLV is the subject SEQUENCE (include its tag+length+value for subject_hash_old)
+    let (after_subject, _) = der_read_tlv(rest)?;
+    let subject_len = rest.len() - after_subject.len();
+    let subject_der = &rest[..subject_len];
+    let digest = md5::compute(subject_der);
+    let hash = u32::from_le_bytes([digest[0], digest[1], digest[2], digest[3]]);
+    Some(format!("{hash:08x}"))
+}
+
+fn der_read_tlv(input: &[u8]) -> Option<(&[u8], &[u8])> {
+    if input.len() < 2 {
+        return None;
+    }
+    let len_byte = input[1];
+    let (header_len, val_len) = if len_byte & 0x80 == 0 {
+        (2usize, len_byte as usize)
+    } else {
+        let count = (len_byte & 0x7f) as usize;
+        if count == 0 || count > 4 || input.len() < 2 + count {
+            return None;
+        }
+        let mut v = 0usize;
+        for &b in &input[2..2 + count] {
+            v = (v << 8) | (b as usize);
+        }
+        (2 + count, v)
+    };
+    if input.len() < header_len + val_len {
+        return None;
+    }
+    let val = &input[header_len..header_len + val_len];
+    let rest = &input[header_len + val_len..];
+    Some((rest, val))
+}
+
+fn pem_to_der(pem: &str) -> Option<Vec<u8>> {
+    let mut b64 = String::new();
+    let mut inside = false;
+    for line in pem.lines() {
+        let t = line.trim();
+        if t.starts_with("-----BEGIN CERTIFICATE-----") {
+            inside = true;
+            continue;
+        }
+        if t.starts_with("-----END CERTIFICATE-----") {
+            break;
+        }
+        if inside {
+            b64.push_str(t);
+        }
+    }
+    b64_decode(&b64)
+}
+
+fn b64_decode(s: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(s.len() * 3 / 4);
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    for b in s.bytes() {
+        let val = match b {
+            b'A'..=b'Z' => b - b'A',
+            b'a'..=b'z' => b - b'a' + 26,
+            b'0'..=b'9' => b - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' | b'\r' | b'\n' | b' ' => continue,
+            _ => return None,
+        };
+        buf = (buf << 6) | (val as u32);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buf >> bits) & 0xFF) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// Pure-Rust ARM64 ELF64 patcher for NIKKE Android's `libsodium.so`.
+/// Equivalent to `android/patch_libsodium.py` without needing Python, pyelftools, or capstone.
+fn patch_libsodium_elf(input: &[u8]) -> Result<Vec<u8>, String> {
+    if input.windows(32).any(|w| w == PHANTOM_SERVER_PK) {
+        return Ok(input.to_vec());
+    }
+    if input.len() < 64 || &input[0..4] != b"\x7fELF" || input[4] != 2 || input[5] != 1 {
+        return Err("libsodium.so no es un ELF64 little-endian válido.".to_string());
+    }
+
+    let u16_le = |off: usize| -> Result<u16, String> {
+        let s: [u8; 2] = input.get(off..off + 2).ok_or("ELF truncado")?.try_into().unwrap();
+        Ok(u16::from_le_bytes(s))
+    };
+    let u32_le = |off: usize| -> Result<u32, String> {
+        let s: [u8; 4] = input.get(off..off + 4).ok_or("ELF truncado")?.try_into().unwrap();
+        Ok(u32::from_le_bytes(s))
+    };
+    let u64_le = |off: usize| -> Result<u64, String> {
+        let s: [u8; 8] = input.get(off..off + 8).ok_or("ELF truncado")?.try_into().unwrap();
+        Ok(u64::from_le_bytes(s))
+    };
+
+    let e_phoff = u64_le(32)? as usize;
+    let e_shoff = u64_le(40)? as usize;
+    let e_phentsize = u16_le(54)? as usize;
+    let e_phnum = u16_le(56)? as usize;
+    let e_shentsize = u16_le(58)? as usize;
+    let e_shnum = u16_le(60)? as usize;
+    let e_shstrndx = u16_le(62)? as usize;
+
+    // Collect PT_LOAD segments
+    let mut loads: Vec<(u64, u64, u64)> = Vec::new(); // (p_vaddr, p_offset, p_filesz)
+    for i in 0..e_phnum {
+        let base = e_phoff + i * e_phentsize;
+        let p_type = u32_le(base)?;
+        if p_type == 1 {
+            let p_offset = u64_le(base + 8)?;
+            let p_vaddr = u64_le(base + 16)?;
+            let p_filesz = u64_le(base + 32)?;
+            loads.push((p_vaddr, p_offset, p_filesz));
+        }
+    }
+    if loads.is_empty() {
+        return Err("No se encontraron segmentos PT_LOAD en libsodium.so.".to_string());
+    }
+
+    let v2o = |va: u64| -> Option<usize> {
+        for &(p_vaddr, p_offset, p_filesz) in &loads {
+            if va >= p_vaddr && va < p_vaddr + p_filesz {
+                return Some((va - p_vaddr + p_offset) as usize);
+            }
+        }
+        None
+    };
+
+    // Read section header string table
+    let shstr_base = e_shoff + e_shstrndx * e_shentsize;
+    let shstr_off = u64_le(shstr_base + 24)? as usize;
+    let read_cstr = |table_off: usize, name_idx: usize| -> String {
+        let start = table_off + name_idx;
+        if start >= input.len() {
+            return String::new();
+        }
+        let end = input[start..].iter().position(|&b| b == 0).unwrap_or(0);
+        String::from_utf8_lossy(&input[start..start + end]).to_string()
+    };
+
+    let mut dynsym: Option<(usize, usize, usize)> = None; // (off, size, entsize)
+    let mut dynstr_off: Option<usize> = None;
+    let mut note_off: Option<usize> = None;
+
+    for i in 0..e_shnum {
+        let base = e_shoff + i * e_shentsize;
+        let sh_name = u32_le(base)? as usize;
+        let sh_offset = u64_le(base + 24)? as usize;
+        let sh_size = u64_le(base + 32)? as usize;
+        let sh_entsize = u64_le(base + 56)? as usize;
+        let name = read_cstr(shstr_off, sh_name);
+        if name == ".dynsym" {
+            dynsym = Some((sh_offset, sh_size, sh_entsize.max(24)));
+        } else if name == ".dynstr" {
+            dynstr_off = Some(sh_offset);
+        } else if name == ".note.android.ident" {
+            note_off = Some(sh_offset);
+        }
+    }
+
+    let (sym_off, sym_size, sym_entsize) = dynsym.ok_or("Falta sección .dynsym en libsodium.so")?;
+    let str_off = dynstr_off.ok_or("Falta sección .dynstr en libsodium.so")?;
+
+    let mut fn_va: Option<u64> = None;
+    let count = sym_size / sym_entsize;
+    for i in 0..count {
+        let base = sym_off + i * sym_entsize;
+        let st_name = u32_le(base)? as usize;
+        let st_value = u64_le(base + 8)?;
+        if read_cstr(str_off, st_name) == "crypto_kx_client_session_keys" {
+            fn_va = Some(st_value);
+            break;
+        }
+    }
+    let fn_va = fn_va.ok_or("No se encontró crypto_kx_client_session_keys en .dynsym")?;
+    let fn_off = v2o(fn_va).ok_or("No se pudo mapear VA de crypto_kx_client_session_keys")?;
+
+    // Find all `mov xN, x4` (ORR xN, xzr, x4 == 0xAA0403E0 | rd) in the first 0x100 bytes
+    let mut movs: Vec<(u64, usize, u32)> = Vec::new(); // (va, file_off, rd)
+    for step in 0..64usize {
+        let off = fn_off + step * 4;
+        if off + 4 > input.len() {
+            break;
+        }
+        let insn = u32_le(off)?;
+        if (insn & 0xFFFFFFE0) == 0xAA0403E0 {
+            let rd = insn & 0x1F;
+            movs.push((fn_va + (step * 4) as u64, off, rd));
+        }
+    }
+    if movs.is_empty() {
+        return Err("No se encontró 'mov xN, x4' en crypto_kx_client_session_keys".to_string());
+    }
+
+    // Find 48+ zero-byte cave in first PT_LOAD segment after headers / .note.android.ident
+    let first_filesz = loads[0].2 as usize;
+    let mut search_start = e_phoff + e_phnum * e_phentsize;
+    if let Some(n) = note_off {
+        search_start = search_start.max(n);
+    }
+    let first_va_anchor = movs[0].0 as i64;
+    let mut cave: Option<usize> = None;
+    let mut run_start: Option<usize> = None;
+    for idx in search_start..first_filesz.min(input.len()) {
+        if input[idx] == 0 {
+            if run_start.is_none() {
+                run_start = Some(idx);
+            }
+            let rs = run_start.unwrap();
+            if idx - rs + 1 >= 48 {
+                let aligned = (rs + 15) & !15;
+                if aligned + 32 <= idx + 1 && (first_va_anchor - aligned as i64).abs() < 0xFFF00 {
+                    cave = Some(aligned);
+                    break;
+                }
+            }
+        } else {
+            run_start = None;
+        }
+    }
+    let cave = cave.ok_or("No se encontró espacio libre (cave) de 32 bytes dentro de ±1MB")?;
+
+    let mut data = input.to_vec();
+    data[cave..cave + 32].copy_from_slice(&PHANTOM_SERVER_PK);
+
+    let (va0, off0, r0) = movs[0];
+    let imm = ((cave as i64 - va0 as i64) as u64) & 0x1FFFFF;
+    let adr: u32 = 0x10000000 | (((imm & 3) as u32) << 29) | (((imm >> 2) as u32) << 5) | r0;
+    data[off0..off0 + 4].copy_from_slice(&adr.to_le_bytes());
+
+    for &(_, off_i, rb) in &movs[1..] {
+        let mov_r0: u32 = 0xAA0003E0 | (r0 << 16) | rb;
+        data[off_i..off_i + 4].copy_from_slice(&mov_r0.to_le_bytes());
+    }
+
+    Ok(data)
+}
+
+pub fn install_module(
+    custom_adb: Option<&str>,
+    serial: &str,
+    server_ip: &str,
+    port: u16,
+    remote_ip: &str,
+    patch_sodium: bool,
+) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe. Instala Android platform-tools o elige adb.exe.")?;
+    let ip = server_ip.trim();
+    if ip.is_empty() {
+        return Err("Debes ingresar una IP de servidor válida (ej: 192.168.1.50 o 127.0.0.1).".to_string());
+    }
+
+    // Ensure PC CA cert exists and compute its Android subject_hash_old
+    let cert_files = crate::certs::ensure_certs()?;
+    let ca_pem = fs::read_to_string(&cert_files.ca_pem)
+        .map_err(|e| format!("No se pudo leer ca.pem: {e}"))?;
+    let ca_hash = pem_subject_hash_old(&ca_pem).unwrap_or_else(|| "eeb98093".to_string());
+
+    let stage = std::env::temp_dir().join("phantom_android_mod");
+    let _ = fs::remove_dir_all(&stage);
+    fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
+
+    let service_sh = SERVICE_SH_TMPL
+        .replace("__SERVER_IP__", ip)
+        .replace("__SERVER_PORT__", &port.to_string())
+        .replace("__REMOTE_IP__", remote_ip.trim())
+        .replace("__CA_HASH__", &ca_hash)
+        .replace("\r\n", "\n");
+
+    fs::write(stage.join("module.prop"), MODULE_PROP).map_err(|e| e.to_string())?;
+    fs::write(stage.join("service.sh"), service_sh.as_bytes()).map_err(|e| e.to_string())?;
+    fs::write(stage.join("nkdns"), NKDNS_BIN).map_err(|e| e.to_string())?;
+    fs::write(stage.join("hosts.tmpl"), HOSTS_TMPL).map_err(|e| e.to_string())?;
+    fs::write(stage.join(format!("{ca_hash}.0")), ca_pem.as_bytes()).map_err(|e| e.to_string())?;
+
+    let mut report = Vec::new();
+    run_su(&adb, serial, "rm -rf /data/local/tmp/nk_mod_stage && mkdir -p /data/local/tmp/nk_mod_stage")?;
+    for fname in ["module.prop", "service.sh", "nkdns", "hosts.tmpl"] {
+        let local = stage.join(fname);
+        run_adb(&adb, Some(serial), &["push", &local.to_string_lossy(), &format!("/data/local/tmp/nk_mod_stage/{fname}")])?;
+    }
+    let ca_file = format!("{ca_hash}.0");
+    run_adb(
+        &adb,
+        Some(serial),
+        &["push", &stage.join(&ca_file).to_string_lossy(), &format!("/data/local/tmp/nk_mod_stage/{ca_file}")],
+    )?;
+
+    let install_cmd = format!(
+        concat!(
+            "pkill -f '{m}/service.sh' 2>/dev/null; ",
+            "pkill -f 'nkdns /data/local/nk_dnsd.conf' 2>/dev/null; ",
+            "mkdir -p {m}/system/etc/security/cacerts; ",
+            "cp -f /data/local/tmp/nk_mod_stage/module.prop {m}/module.prop; ",
+            "cp -f /data/local/tmp/nk_mod_stage/service.sh {m}/service.sh; ",
+            "cp -f /data/local/tmp/nk_mod_stage/nkdns {m}/nkdns; ",
+            "cp -f /data/local/tmp/nk_mod_stage/hosts.tmpl {m}/system/etc/hosts.tmpl; ",
+            "rm -f {m}/system/etc/security/cacerts/*.0; ",
+            "cp -f /data/local/tmp/nk_mod_stage/{ca} {m}/system/etc/security/cacerts/{ca}; ",
+            "chmod 644 {m}/module.prop {m}/system/etc/hosts.tmpl {m}/system/etc/security/cacerts/{ca}; ",
+            "chmod 755 {m}/service.sh {m}/nkdns; ",
+            "rm -rf /data/local/tmp/nk_mod_stage; ",
+            "nohup sh {m}/service.sh >/dev/null 2>&1 &"
+        ),
+        m = MODULE_DIR,
+        ca = ca_file
+    );
+    run_su(&adb, serial, &install_cmd)?;
+    report.push(format!("Módulo instalado en {MODULE_DIR} ({ip}:{port}, CA {ca_file}) y servicio iniciado."));
+
+    if patch_sodium {
+        let sodium_msg = patch_device_sodium(&adb, serial)?;
+        report.push(sodium_msg);
+    }
+
+    let _ = fs::remove_dir_all(&stage);
+    Ok(report.join(" "))
+}
+
+pub fn patch_device_sodium_cmd(custom_adb: Option<&str>, serial: &str) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    patch_device_sodium(&adb, serial)
+}
+
+fn patch_device_sodium(adb: &Path, serial: &str) -> Result<String, String> {
+    let _ = run_su(adb, serial, "am force-stop com.proximabeta.nikke");
+    run_su(
+        adb,
+        serial,
+        "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1); [ -n \"$D\" ] || exit 1; cp \"$D/libsodium.so\" /data/local/tmp/ls_orig.so && chmod 644 /data/local/tmp/ls_orig.so",
+    )
+    .map_err(|e| format!("No se pudo extraer libsodium.so de NIKKE: {e}"))?;
+
+    let tmp = std::env::temp_dir().join("phantom_sodium");
+    let _ = fs::create_dir_all(&tmp);
+    let orig_local = tmp.join("libsodium_orig.so");
+    let patched_local = tmp.join("libsodium_phantom.so");
+
+    run_adb(adb, Some(serial), &["pull", "/data/local/tmp/ls_orig.so", &orig_local.to_string_lossy()])?;
+    let orig_bytes = fs::read(&orig_local).map_err(|e| e.to_string())?;
+
+    let (patched_bytes, note) = match patch_libsodium_elf(&orig_bytes) {
+        Ok(bytes) => (bytes, "parcheado dinámicamente"),
+        Err(_) => (FALLBACK_LIBSODIUM.to_vec(), "usando libsodium_phantom.so embebido"),
+    };
+    fs::write(&patched_local, &patched_bytes).map_err(|e| e.to_string())?;
+
+    run_adb(adb, Some(serial), &["push", &orig_local.to_string_lossy(), "/data/local/tmp/libsodium_orig.so"])?;
+    run_adb(adb, Some(serial), &["push", &patched_local.to_string_lossy(), "/data/local/tmp/libsodium_phantom.so"])?;
+
+    run_su(
+        adb,
+        serial,
+        concat!(
+            "mkdir -p /data/adb/nikke_sodium; ",
+            "[ -f /data/adb/nikke_sodium/libsodium_orig.so ] || cp /data/local/tmp/libsodium_orig.so /data/adb/nikke_sodium/libsodium_orig.so; ",
+            "cp /data/local/tmp/libsodium_phantom.so /data/adb/nikke_sodium/libsodium_phantom.so; ",
+            "rm -f /data/local/tmp/ls_orig.so /data/local/tmp/libsodium_orig.so /data/local/tmp/libsodium_phantom.so; ",
+            "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1); ",
+            "cp /data/adb/nikke_sodium/libsodium_phantom.so \"$D/.s.new\" && ",
+            "chown system:system \"$D/.s.new\" && chmod 755 \"$D/.s.new\" && ",
+            "chcon u:object_r:apk_data_file:s0 \"$D/.s.new\" && ",
+            "mv -f \"$D/.s.new\" \"$D/libsodium.so\""
+        ),
+    )?;
+
+    let _ = fs::remove_dir_all(&tmp);
+    Ok(format!("libsodium.so instalado ({note})."))
+}
+
+pub fn restore_sodium(custom_adb: Option<&str>, serial: &str) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    let _ = run_su(&adb, serial, "am force-stop com.proximabeta.nikke");
+    run_su(
+        &adb,
+        serial,
+        concat!(
+            "[ -f /data/adb/nikke_sodium/libsodium_orig.so ] || exit 1; ",
+            "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1); ",
+            "cp /data/adb/nikke_sodium/libsodium_orig.so \"$D/.s.new\" && ",
+            "chown system:system \"$D/.s.new\" && chmod 755 \"$D/.s.new\" && ",
+            "chcon u:object_r:apk_data_file:s0 \"$D/.s.new\" && ",
+            "mv -f \"$D/.s.new\" \"$D/libsodium.so\""
+        ),
+    )?;
+    Ok("libsodium.so original restaurado correctamente.".to_string())
+}
+
+pub fn uninstall_module(custom_adb: Option<&str>, serial: &str) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    let _ = run_su(
+        &adb,
+        serial,
+        &format!(
+            "pkill -f '{m}/service.sh' 2>/dev/null; pkill -f 'nkdns /data/local/nk_dnsd.conf' 2>/dev/null; rm -rf {m} /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
+            m = MODULE_DIR
+        ),
+    );
+    Ok("Módulo 00_nikke_phantom_route desinstalado (reinicia el teléfono para limpiar iptables).".to_string())
+}
+
+pub fn deploy_termux_server(
+    custom_adb: Option<&str>,
+    serial: &str,
+    arm64_dir: &str,
+    gamecommon_path: Option<&str>,
+    port: u16,
+) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    let src_dir = Path::new(arm64_dir.trim());
+    if !src_dir.join("Phantom.Server").is_file() {
+        return Err(format!(
+            "No se encontró el binario linux-arm64 'Phantom.Server' dentro de \"{}\".",
+            src_dir.display()
+        ));
+    }
+
+    // Push server directory to /data/local/tmp/phantom_server_stage
+    run_su(&adb, serial, "rm -rf /data/local/tmp/phantom_server_stage && mkdir -p /data/local/tmp/phantom_server_stage")?;
+    run_adb(
+        &adb,
+        Some(serial),
+        &["push", &format!("{}/.", src_dir.to_string_lossy()), "/data/local/tmp/phantom_server_stage/"],
+    )?;
+
+    // Push PC certs (site.crt + site.key) signed by the same CA we installed in the module
+    let cert_files = crate::certs::ensure_certs()?;
+    run_adb(&adb, Some(serial), &["push", &cert_files.site_crt.to_string_lossy(), "/data/local/tmp/phantom_server_stage/site.crt"])?;
+    run_adb(&adb, Some(serial), &["push", &cert_files.site_key.to_string_lossy(), "/data/local/tmp/phantom_server_stage/site.key"])?;
+
+    if let Some(gc) = gamecommon_path.map(str::trim).filter(|s| !s.is_empty()) {
+        if Path::new(gc).is_file() {
+            run_adb(&adb, Some(serial), &["push", gc, "/data/local/tmp/phantom_server_stage/gamecommon.json"])?;
+        }
+    }
+
+    let start_script = format!(
+        "#!/system/bin/sh\ncd {s}\nexec ./Phantom.Server --headless --HttpsPort={p} --HttpPort=8080\n",
+        s = SERVER_DIR_ANDROID,
+        p = port
+    );
+    let tmp_sh = std::env::temp_dir().join("start_phantom.sh");
+    fs::write(&tmp_sh, start_script.as_bytes()).map_err(|e| e.to_string())?;
+    run_adb(&adb, Some(serial), &["push", &tmp_sh.to_string_lossy(), "/data/local/tmp/phantom_server_stage/start_phantom.sh"])?;
+    let _ = fs::remove_file(&tmp_sh);
+
+    let termux_helper = format!(
+        "#!/data/data/com.termux/files/usr/bin/sh\necho 'Iniciando Phantom.Server en puerto {p}...'\nsu -c 'cd {s} && ./Phantom.Server --headless --HttpsPort={p} --HttpPort=8080'\n",
+        s = SERVER_DIR_ANDROID,
+        p = port
+    );
+    let tmp_tsh = std::env::temp_dir().join("termux_start_phantom.sh");
+    fs::write(&tmp_tsh, termux_helper.as_bytes()).map_err(|e| e.to_string())?;
+    run_adb(&adb, Some(serial), &["push", &tmp_tsh.to_string_lossy(), "/data/local/tmp/termux_start_phantom.sh"])?;
+    let _ = fs::remove_file(&tmp_tsh);
+
+    run_su(
+        &adb,
+        serial,
+        &format!(
+            concat!(
+                "pkill -f '{s}/Phantom.Server' 2>/dev/null; ",
+                "mkdir -p {s}; ",
+                "cp -af /data/local/tmp/phantom_server_stage/. {s}/; ",
+                "chmod 755 {s}/Phantom.Server {s}/start_phantom.sh; ",
+                "if [ -d /data/data/com.termux/files/home ]; then ",
+                "  U=$(stat -c '%u:%g' /data/data/com.termux/files/home); ",
+                "  cp -f /data/local/tmp/termux_start_phantom.sh /data/data/com.termux/files/home/start_phantom.sh; ",
+                "  chown $U /data/data/com.termux/files/home/start_phantom.sh; ",
+                "  chmod 755 /data/data/com.termux/files/home/start_phantom.sh; ",
+                "fi; ",
+                "rm -rf /data/local/tmp/phantom_server_stage /data/local/tmp/termux_start_phantom.sh"
+            ),
+            s = SERVER_DIR_ANDROID
+        ),
+    )?;
+
+    Ok(format!("Phantom.Server ARM64 instalado en {SERVER_DIR_ANDROID} y script ~/start_phantom.sh creado en Termux."))
+}
+
+pub fn start_termux_server(custom_adb: Option<&str>, serial: &str, port: u16) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    let cmd = format!(
+        concat!(
+            "[ -x {s}/Phantom.Server ] || exit 1; ",
+            "pkill -f '{s}/Phantom.Server' 2>/dev/null; sleep 1; ",
+            ": > {log}; ",
+            "cd {s} && nohup ./Phantom.Server --headless --HttpsPort={p} --HttpPort=8080 >> {log} 2>&1 &"
+        ),
+        s = SERVER_DIR_ANDROID,
+        log = SERVER_LOG_ANDROID,
+        p = port
+    );
+    run_su(&adb, serial, &cmd)
+        .map_err(|e| format!("No se pudo arrancar Phantom.Server en el teléfono (¿ya lo instalaste?): {e}"))?;
+    Ok(format!("Phantom.Server iniciado en el teléfono (puerto HTTPS {port})."))
+}
+
+pub fn stop_termux_server(custom_adb: Option<&str>, serial: &str) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    let _ = run_su(&adb, serial, &format!("pkill -f '{SERVER_DIR_ANDROID}/Phantom.Server' 2>/dev/null"));
+    Ok("Phantom.Server detenido en el teléfono.".to_string())
+}
+
+pub fn get_termux_logs(custom_adb: Option<&str>, serial: &str) -> Result<Vec<String>, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    let out = run_su(
+        &adb,
+        serial,
+        &format!(
+            "echo '=== ROUTE LOG ==='; tail -n 25 {r} 2>/dev/null; echo '=== PHANTOM SERVER LOG ==='; tail -n 120 {s} 2>/dev/null",
+            r = ROUTE_LOG_ANDROID,
+            s = SERVER_LOG_ANDROID
+        ),
+    )?;
+    Ok(out.lines().map(|l| l.to_string()).collect())
+}

@@ -6,6 +6,7 @@ use tauri::State;
 use url::Url;
 
 mod activator;
+mod android;
 mod cert_bundle;
 mod launcher;
 mod updater;
@@ -425,6 +426,93 @@ fn pick_server_exe(title: String) -> Option<String> {
         .map(|p| p.to_string_lossy().to_string())
 }
 
+#[tauri::command]
+fn pick_json_file(title: String) -> Option<String> {
+    rfd::FileDialog::new()
+        .set_title(&title)
+        .add_filter("JSON", &["json"])
+        .pick_file()
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn android_status(
+    adb_path: Option<String>,
+    serial: Option<String>,
+) -> android::AndroidStatus {
+    android::get_status(adb_path.as_deref(), serial.as_deref())
+}
+
+#[tauri::command]
+fn android_install_module(
+    adb_path: Option<String>,
+    serial: String,
+    server_ip: String,
+    port: u16,
+    remote_ip: String,
+    patch_sodium: bool,
+) -> Result<String, String> {
+    android::install_module(
+        adb_path.as_deref(),
+        &serial,
+        &server_ip,
+        port,
+        &remote_ip,
+        patch_sodium,
+    )
+}
+
+#[tauri::command]
+fn android_patch_sodium(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android::patch_device_sodium_cmd(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command]
+fn android_restore_sodium(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android::restore_sodium(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command]
+fn android_uninstall_module(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android::uninstall_module(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command]
+fn android_deploy_termux_server(
+    adb_path: Option<String>,
+    serial: String,
+    arm64_dir: String,
+    gamecommon_path: Option<String>,
+    port: u16,
+) -> Result<String, String> {
+    android::deploy_termux_server(
+        adb_path.as_deref(),
+        &serial,
+        &arm64_dir,
+        gamecommon_path.as_deref(),
+        port,
+    )
+}
+
+#[tauri::command]
+fn android_start_termux_server(
+    adb_path: Option<String>,
+    serial: String,
+    port: u16,
+) -> Result<String, String> {
+    android::start_termux_server(adb_path.as_deref(), &serial, port)
+}
+
+#[tauri::command]
+fn android_stop_termux_server(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android::stop_termux_server(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command]
+fn android_termux_logs(adb_path: Option<String>, serial: String) -> Result<Vec<String>, String> {
+    android::get_termux_logs(adb_path.as_deref(), &serial)
+}
+
 fn main() {
     selfupdate::cleanup();
     // Port 443 is only forwarded to a remote server while GM Tools is open: drop any forward left
@@ -465,8 +553,18 @@ fn main() {
             get_server_logs,
             pick_folder,
             pick_server_exe,
+            pick_json_file,
             pick_remote_ca,
             clear_remote_ca,
+            android_status,
+            android_install_module,
+            android_patch_sodium,
+            android_restore_sodium,
+            android_uninstall_module,
+            android_deploy_termux_server,
+            android_start_termux_server,
+            android_stop_termux_server,
+            android_termux_logs,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Phantom GM Tools")

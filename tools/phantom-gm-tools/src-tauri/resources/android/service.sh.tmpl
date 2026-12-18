@@ -1,0 +1,134 @@
+#!/system/bin/sh
+# NIKKE -> Phantom server route module (rooted Android, Magisk/KernelSU).
+# Configured automatically by Phantom GM Tools.
+MODDIR=${0%/*}
+SERVER=__SERVER_IP__
+PORT=__SERVER_PORT__
+DNS_PORT=5300
+REMOTE=__REMOTE_IP__
+CA_HASH=__CA_HASH__
+CA="$MODDIR/system/etc/security/cacerts/${CA_HASH}.0"
+CERT_DIR=/apex/com.android.conscrypt/cacerts
+
+while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done
+if ! echo "$SERVER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
+  echo "$(date) SERVER is not set: edit $MODDIR/service.sh" >> /data/local/tmp/nikke_phantom_route.log
+  exit 0
+fi
+
+sed "s/SERVER_IP/$SERVER/" "$MODDIR/system/etc/hosts.tmpl" > /data/local/nk_hosts
+chmod 644 /data/local/nk_hosts; chcon u:object_r:system_file:s0 /data/local/nk_hosts
+rm -rf /data/local/nk_cacerts; mkdir -p /data/local/nk_cacerts
+cp -af "$CERT_DIR"/. /data/local/nk_cacerts/ 2>/dev/null
+cp -f "$CA" /data/local/nk_cacerts/; chmod 644 /data/local/nk_cacerts/*
+chcon -R u:object_r:system_file:s0 /data/local/nk_cacerts
+
+if [ "$SERVER" = "127.0.0.1" ]; then
+  if [ "$PORT" != "443" ]; then
+    iptables -t nat -C OUTPUT -p tcp -d 127.0.0.1 --dport 443 -j REDIRECT --to-ports $PORT 2>/dev/null || \
+      iptables -t nat -A OUTPUT -p tcp -d 127.0.0.1 --dport 443 -j REDIRECT --to-ports $PORT
+  fi
+else
+  iptables -t nat -C OUTPUT -p tcp -d $SERVER --dport 443 -j DNAT --to-destination $SERVER:$PORT 2>/dev/null || \
+    iptables -t nat -A OUTPUT -p tcp -d $SERVER --dport 443 -j DNAT --to-destination $SERVER:$PORT
+fi
+
+settings put global private_dns_mode off
+NAMES="aws-na-dr.intlgame.com aws-na.intlgame.com common-web.intlgame.com data-aws-na.intlgame.com li-sg.intlgame.com sg-vas.intlgame.com global-lobby.nikke-kr.com hmt-lobby.nikke-kr.com jp-lobby.nikke-kr.com kr-lobby.nikke-kr.com sea-lobby.nikke-kr.com us-lobby.nikke-kr.com na-community.playerinfinite.com www.jupiterlauncher.com"
+for h in '|096177732d6e612d647208696e746c67616d6503636f6d00|' '|066177732d6e6108696e746c67616d6503636f6d00|' '|0a636f6d6d6f6e2d77656208696e746c67616d6503636f6d00|' '|0b646174612d6177732d6e6108696e746c67616d6503636f6d00|' '|056c692d736708696e746c67616d6503636f6d00|' '|0673672d76617308696e746c67616d6503636f6d00|' '|0c676c6f62616c2d6c6f626279086e696b6b652d6b7203636f6d00|' '|09686d742d6c6f626279086e696b6b652d6b7203636f6d00|' '|086a702d6c6f626279086e696b6b652d6b7203636f6d00|' '|086b722d6c6f626279086e696b6b652d6b7203636f6d00|' '|097365612d6c6f626279086e696b6b652d6b7203636f6d00|' '|0875732d6c6f626279086e696b6b652d6b7203636f6d00|' '|0c6e612d636f6d6d756e6974790e706c61796572696e66696e69746503636f6d00|' '|037777770f6a7570697465726c61756e6368657203636f6d00|'; do
+  iptables -t nat -C OUTPUT -p udp --dport 53 -m string --algo bm --hex-string "$h" -j DNAT --to-destination 127.0.0.1:5300 2>/dev/null || \
+    iptables -t nat -A OUTPUT -p udp --dport 53 -m string --algo bm --hex-string "$h" -j DNAT --to-destination 127.0.0.1:5300
+  ip6tables -C OUTPUT -p udp --dport 53 -m string --algo bm --hex-string "$h" -j REJECT 2>/dev/null || \
+    ip6tables -A OUTPUT -p udp --dport 53 -m string --algo bm --hex-string "$h" -j REJECT
+done
+if [ -n "$REMOTE" ]; then
+  iptables -t nat -C OUTPUT -p tcp -d $REMOTE --dport 443 -j DNAT --to-destination $REMOTE:$PORT 2>/dev/null || \
+    iptables -t nat -A OUTPUT -p tcp -d $REMOTE --dport 443 -j DNAT --to-destination $REMOTE:$PORT
+fi
+
+target() {
+  if [ "$SERVER" = "127.0.0.1" ]; then
+    echo "127.0.0.1"
+    return
+  fi
+  if ip route get "$SERVER" 2>/dev/null | grep -q "dev wlan0" && ! ip route get "$SERVER" 2>/dev/null | grep -q " via "; then
+    echo "$SERVER"
+  elif ip route get 1.1.1.1 >/dev/null 2>&1; then
+    echo "$REMOTE"
+  fi
+}
+
+TARGET=none
+PENDING=""
+PENDING_COUNT=0
+update_dns() {
+  NEW=$(target)
+  [ -z "$NEW" ] && return
+  [ "$NEW" = "$TARGET" ] && { PENDING=""; return; }
+  if [ "$TARGET" != "none" ]; then
+    pidof com.proximabeta.nikke >/dev/null 2>&1 && { PENDING=""; return; }
+    if [ "$NEW" = "$PENDING" ]; then PENDING_COUNT=$((PENDING_COUNT+1)); else PENDING=$NEW; PENDING_COUNT=1; fi
+    [ "$PENDING_COUNT" -lt 3 ] && return
+  fi
+  PENDING=""
+  TARGET=$NEW
+  : > /data/local/nk_dnsd.conf
+  if [ -n "$TARGET" ]; then
+    for n in $NAMES; do echo "$n $TARGET" >> /data/local/nk_dnsd.conf; done
+  fi
+  pkill -f "busybox dnsd" 2>/dev/null; pkill -f "nkdns /data/local/nk_dnsd.conf" 2>/dev/null
+  if [ -x "$MODDIR/nkdns" ]; then
+    "$MODDIR/nkdns" /data/local/nk_dnsd.conf 5300 >/dev/null 2>&1 &
+  else
+    /data/adb/magisk/busybox dnsd -d -i 127.0.0.1 -p 5300 -t 60 -c /data/local/nk_dnsd.conf
+  fi
+  echo "$(date) NIKKE -> ${TARGET:-none}" >> /data/local/tmp/nikke_phantom_route.log
+}
+update_dns
+
+for n in $(seq 99 200); do
+  ndc resolver flushnet "$n" >/dev/null 2>&1
+done
+
+inject_nikke() {
+  T="$1"
+  nsenter -t "$T" -m -- grep -q "nk_hosts" /proc/self/mountinfo 2>/dev/null || \
+    nsenter -t "$T" -m -- mount --bind /data/local/nk_hosts /system/etc/hosts 2>/dev/null
+  for D in /system/etc/security/cacerts "$CERT_DIR"; do
+    nsenter -t "$T" -m -- test -r "$D/${CA_HASH}.0" 2>/dev/null && continue
+    nsenter -t "$T" -m -- mount -t tmpfs -o mode=755,context=u:object_r:system_file:s0 tmpfs "$D" 2>/dev/null || return 1
+    nsenter -t "$T" -m -- cp -af /data/local/nk_cacerts/. "$D"/ 2>/dev/null
+  done
+  return 0
+}
+
+heal_dns() {
+  ping -c1 -W1 global-lobby.nikke-kr.com 2>&1 | grep -q "unknown host" || return 0
+  ping -c1 -W1 google.com 2>&1 | grep -q "unknown host" && return 0
+  echo "$(date) stale DNS cache for NIKKE, reconnecting the network" >> /data/local/tmp/nikke_phantom_route.log
+  if ip -4 addr show wlan0 2>/dev/null | grep -q inet; then
+    cmd wifi set-wifi-enabled disabled; sleep 2; cmd wifi set-wifi-enabled enabled
+  else
+    svc data disable; sleep 2; svc data enable
+  fi
+}
+
+DONE=""
+TICK=0
+while true; do
+  P=$(pidof com.proximabeta.nikke 2>/dev/null)
+  if [ -n "$P" ]; then
+    for T in $P; do
+      echo " $DONE " | grep -q " $T " && continue
+      inject_nikke "$T" && DONE="$DONE $T"
+    done
+  else
+    DONE=""
+  fi
+  TICK=$((TICK + 1))
+  if [ $((TICK % 3)) -eq 0 ]; then
+    update_dns
+    [ -z "$P" ] && heal_dns
+  fi
+  sleep 1
+done

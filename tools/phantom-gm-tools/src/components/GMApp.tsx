@@ -4,15 +4,16 @@ import { invoke } from '@tauri-apps/api/core';
 import {
   Activity, ArrowRight, Boxes, CalendarDays, Check, Database, Gauge, KeyRound,
   LayoutDashboard, LogOut, Mail, MessageSquare, RefreshCw, Search, Server,
-  ShieldCheck, Sparkles, Swords, Trash2, UserPlus, Users, Wifi, Wrench, X,
+  ShieldCheck, Smartphone, Sparkles, Swords, Trash2, UserPlus, Users, Wifi, Wrench, X,
 } from 'lucide-solid';
 import { lang, languages, setLang, tr, trMsg, type Language } from '../i18n';
 
 // The game has no Spanish text, so Spanish shows English names.
 const gameLang = () => ({ es: 'en', en: 'en', ja: 'ja', zh: 'zh-CN' } as const)[lang()];
 import ActivatorPanel from './ActivatorPanel';
+import AndroidPanel from './AndroidPanel';
 
-type Tab = 'activator' | 'overview' | 'accounts' | 'characters' | 'operations' | 'events' | 'messenger';
+type Tab = 'activator' | 'android' | 'overview' | 'accounts' | 'characters' | 'operations' | 'events' | 'messenger';
 
 type ServerStatus = {
   serverVersion: string;
@@ -688,6 +689,7 @@ export default function GMApp() {
 
   const navItems: { id: Tab; label: () => string; icon: any }[] = [
     { id: 'activator', label: () => t('navActivator'), icon: Server },
+    { id: 'android', label: () => 'Android (Root / ADB)', icon: Smartphone },
     { id: 'overview', label: () => t('navOverview'), icon: LayoutDashboard },
     { id: 'accounts', label: () => t('navAccounts'), icon: Users },
     { id: 'characters', label: () => t('navCharacters'), icon: Swords },
@@ -838,7 +840,7 @@ export default function GMApp() {
 
         <div class="content-scroll flex-1 overflow-y-auto px-8 py-6">
           {/* Inline Connect Banner (just like griffin-tools-publish) */}
-          <Show when={!connected() && tab() !== 'activator'}>
+          <Show when={!connected() && tab() !== 'activator' && tab() !== 'android'}>
             <section class="connect-card relative mx-auto mb-6 max-w-[1040px] overflow-hidden rounded-2xl border border-gold-300/15 p-6 shadow-[0_20px_70px_#0005]">
               <div class="relative flex flex-wrap items-center justify-between gap-6">
                 <div class="max-w-sm">
@@ -886,6 +888,11 @@ export default function GMApp() {
                 if (!connected()) autoLoginFromPlayAccount();
               }}
             />
+          </Show>
+
+          {/* Android Root / ADB Tab */}
+          <Show when={tab() === 'android'}>
+            <AndroidPanel onNotify={(m, e) => notify(m, !!e)} />
           </Show>
 
           {/* Overview & Config */}
