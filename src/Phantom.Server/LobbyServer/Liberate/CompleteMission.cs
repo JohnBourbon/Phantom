@@ -1,6 +1,5 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Liberate;
 
@@ -9,34 +8,51 @@ public class CompleteMission : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqCompleteLiberateMission req = await ReadData<ReqCompleteLiberateMission>();
-        User user = GetUser();
-        ResCompleteLiberateMission response = new();
+        var req = await ReadData<ReqCompleteLiberateMission>();
+        var user = GetUser();
+        ResCompleteLiberateMission response;
+        lock (user)
+            response = Complete(user, req.MissionId);
 
-        LiberateMissionRecord? mission = GameData.Instance.LiberateMissionTable.Values
-            .Where(x => x.Id == req.MissionId).FirstOrDefault();
+        await WriteDataAsync(response);
+    }
 
-        if (user.LiberateDatas.TryGetValue(user.CurCharacterIdId, out var liberateData))
+    private ResCompleteLiberateMission Complete(User user, int slot)
+    {
+        ResCompleteLiberateMission response = new() { Error = LiberateDataExpiredError.Expired };
+        if (!user.LiberateDatas.TryGetValue(user.CurCharacterIdId, out var progress))
+            return response;
+
+        var now = DateTime.UtcNow;
+        if (LiberateHelper.Refresh(progress, now))
         {
-            NetLiberateMissionData? missionState = liberateData.MissionData.FirstOrDefault(x => x.Id == req.MissionId);
-            if (missionState.CreatedAt.IsOlderThan24Hours())
-            {
-                missionState.MissionState = LiberateMissionState.Closed;
-                response.Data = liberateData;
-                response.Error = LiberateDataExpiredError.Expired;
-            }
-            else
-            {
-                missionState.MissionState = LiberateMissionState.Rewarded;
-                liberateData.ProgressPoint += mission.MissionPointValue;
-                liberateData.RewardedCount += 1;
-                response.Data = liberateData;
-                response.Error = LiberateDataExpiredError.Success;
-            }
+            JsonDb.Save();
+            response.Data = progress.Clone();
+            return response;
         }
 
+        response.Data = progress.Clone();
+        var mission = progress.MissionData.FirstOrDefault(x => x.Id == slot);
+        if (mission?.MissionState == LiberateMissionState.Rewarded)
+        {
+            response.Error = LiberateDataExpiredError.Success;
+            return response;
+        }
+
+        if (progress.IsCompleted || mission is null || mission.MissionState != LiberateMissionState.Running ||
+            !GameData.Instance.LiberateCharacterTable.TryGetValue(progress.CharacterId, out var character) ||
+            (character.MissionMaxClearAmount > 0 && progress.RewardedCount >= character.MissionMaxClearAmount) ||
+            !GameData.Instance.LiberateMissionTable.TryGetValue(mission.MissionTid, out var definition) ||
+            !LiberateHelper.HasMissionProgress(GameContext, user, mission, definition, now))
+            return response;
+
+        mission.MissionState = LiberateMissionState.Rewarded;
+        progress.ProgressPoint += definition.MissionPointValue;
+        progress.RewardedCount++;
         JsonDb.Save();
-        // TODO
-        await WriteDataAsync(response);
+
+        response.Data = progress.Clone();
+        response.Error = LiberateDataExpiredError.Success;
+        return response;
     }
 }

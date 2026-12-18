@@ -5,21 +5,24 @@ public class GetProgressList : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqGetLiberateProgressList req = await ReadData<ReqGetLiberateProgressList>();
+        await ReadData<ReqGetLiberateProgressList>();
         User user = GetUser();
 
         ResGetLiberateProgressList response = new();
-        foreach (var item in user.LiberateDatas)
+        lock (user)
         {
-            NetLiberateProgressData netLiberate = new NetLiberateProgressData
+            foreach (var item in user.LiberateDatas)
             {
-                CharacterId = item.Value.CharacterId,
-                IsCompleted = item.Value.IsCompleted,
-                ProgressPoint = item.Value.ProgressPoint,
-                RewardedCount = item.Value.RewardedCount,
-                Step = item.Value.Step
-            };
-            response.LiberateProgressData.Add(netLiberate);
+                NetLiberateProgressData netLiberate = new NetLiberateProgressData
+                {
+                    CharacterId = item.Value.CharacterId,
+                    IsCompleted = item.Value.IsCompleted,
+                    ProgressPoint = item.Value.ProgressPoint,
+                    RewardedCount = item.Value.RewardedCount,
+                    Step = item.Value.Step
+                };
+                response.LiberateProgressData.Add(netLiberate);
+            }
         }
 
         await WriteDataAsync(response);

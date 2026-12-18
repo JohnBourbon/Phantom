@@ -6,55 +6,81 @@ namespace Phantom.Server.LobbyServer.Liberate;
 [GameRequest("/liberate/resetmission")]
 public class ResetMission : LobbyMessage
 {
+    private const int GemPrice = 50;
+
     protected override async Task HandleAsync()
     {
-        ReqResetLiberateMission req = await ReadData<ReqResetLiberateMission>();
-        User user = GetUser();
-        ResResetLiberateMission response = new();
+        var req = await ReadData<ReqResetLiberateMission>();
+        var user = GetUser();
+        ResResetLiberateMission response;
+        lock (user)
+            response = Reset(user, req.MissionId);
 
-        if (user.LiberateDatas.TryGetValue(user.CurCharacterIdId, out var liberateData))
+        await WriteDataAsync(response);
+    }
+
+    private static ResResetLiberateMission Reset(User user, int slot)
+    {
+        ResResetLiberateMission response = new() { Error = LiberateDataExpiredError.Expired };
+        if (!user.LiberateDatas.TryGetValue(user.CurCharacterIdId, out var progress))
+            return response;
+
+        var now = DateTime.UtcNow;
+        if (LiberateHelper.Refresh(progress, now))
         {
-            // 直接获取 groupId，如果为 null 则提前返回或处理
-            NetLiberateMissionData? firstMission = liberateData.MissionData.FirstOrDefault(x => x.Id == req.MissionId);
-            LiberateMissionRecord? currentMission = GameData.Instance.LiberateMissionTable.Values
-                .FirstOrDefault(x => x.Id == firstMission.MissionTid);
-
-            LiberateMissionGroupRecord? resetgroup = GameData.Instance.LiberateMissionGroupTable.Values
-                .Where(x => x.DefaultMissionGroupId == currentMission.GroupId && x.MissionStep == liberateData.Step)
-                .FirstOrDefault();
-            List<int> missIds = new();
-
-            if (resetgroup == null)
-            {
-                missIds = GameData.Instance.LiberateMissionTable.Values
-                    .Where(x => x.GroupId == currentMission.GroupId)
-                    .Select(x => x.Id)
-                    .Distinct()
-                    .ToList();
-            }
-            else
-            {
-                missIds = GameData.Instance.LiberateMissionTable.Values
-                    .Where(x => x.GroupId == resetgroup.ResetMissionGroupId)
-                    .Select(x => x.Id)
-                    .Distinct()
-                    .ToList();
-            }
-            var randomId = missIds[Random.Shared.Next(missIds.Count)]; // 使用 Random.Shared 避免每次 new
-
-            firstMission.MissionTid = randomId;
-            firstMission.MissionState = LiberateMissionState.Running;
-            firstMission.CreatedAt = DateTime.UtcNow.Ticks;
-            firstMission.ReceivedAt = DateTime.UtcNow.Ticks;
-            firstMission.TriggerStartAt = DateTime.UtcNow.Ticks;
-            firstMission.TriggerEndAt = DateTime.UtcNow.AddHours(24).Ticks;
-
-            response.Data = liberateData;
-            response.Error = LiberateDataExpiredError.Success;
+            JsonDb.Save();
+            response.Data = progress.Clone();
+            return response;
         }
 
-        // TODO
+        response.Data = progress.Clone();
+        var data = GameData.Instance;
+        var mission = progress.MissionData.FirstOrDefault(x => x.Id == slot);
+        if (progress.IsCompleted || mission is null || mission.MissionState == LiberateMissionState.Closed ||
+            !data.LiberateCharacterTable.TryGetValue(progress.CharacterId, out var character))
+            return response;
+
+        long day = LiberateHelper.DailyStart(now).Ticks;
+        if (user.LiberateRerollDay != day)
+        {
+            user.LiberateRerollDay = day;
+            user.LiberateRerolledSlots.Clear();
+        }
+
+        string key = $"{character.Id}:{slot}";
+        if (user.LiberateRerolledSlots.Contains(key) ||
+            (character.MissionMaxClearAmount > 0 && progress.RewardedCount >= character.MissionMaxClearAmount))
+            return response;
+
+        var step = LiberateHelper.Steps(character).FirstOrDefault(x => x.MissionStep == progress.Step);
+        if (step is null)
+            return response;
+
+        int group = step.ResetMissionGroupId > 0 ? step.ResetMissionGroupId : step.DefaultMissionGroupId;
+        var used = progress.MissionData.Select(x => x.MissionTid).ToHashSet();
+        var candidates = data.LiberateMissionTable.Values
+            .Where(x => x.GroupId == group && !used.Contains(x.Id)).ToArray();
+        long free = Math.Clamp(user.Currency.GetValueOrDefault(CurrencyType.FreeCash), 0, GemPrice);
+        long paid = GemPrice - free;
+        if (candidates.Length == 0 || !user.CanSubtractCurrency(CurrencyType.ChargeCash, paid))
+            return response;
+
+        int index = progress.MissionData.IndexOf(mission);
+        var replacement = LiberateHelper.CreateMission(character, slot,
+            candidates[Random.Shared.Next(candidates.Length)].Id, now);
+        if (free > 0)
+            user.SubtractCurrency(CurrencyType.FreeCash, free);
+        if (paid > 0)
+            user.SubtractCurrency(CurrencyType.ChargeCash, paid);
+
+        user.LiberateRerolledSlots.Add(key);
+        progress.MissionData[index] = replacement;
         JsonDb.Save();
-        await WriteDataAsync(response);
+
+        response.Data = progress.Clone();
+        response.Error = LiberateDataExpiredError.Success;
+        foreach (var currency in new[] { CurrencyType.FreeCash, CurrencyType.ChargeCash })
+            response.CurrencyList.Add(new NetUserCurrencyData { Type = (int)currency, Value = user.GetCurrencyVal(currency) });
+        return response;
     }
 }
