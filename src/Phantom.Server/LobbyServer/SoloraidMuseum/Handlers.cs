@@ -41,7 +41,9 @@ public class SetStageMode : LobbyMessage
     protected override async Task HandleAsync()
     {
         var req = await ReadData<ReqSetSoloRaidMuseumStageMode>();
-        SoloRaidMuseumHelper.SetMode(GetUser(), req.StageId, req.StageMode);
+        var user = GetUser();
+        lock (user)
+            SoloRaidMuseumHelper.SetMode(user, req.StageId, req.StageMode);
         await WriteDataAsync(new ResSetSoloRaidMuseumStageMode());
     }
 }
@@ -51,8 +53,8 @@ public class GetRankerSquad : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        await ReadData<ReqGetSoloRaidMuseumRankerSquad>();
-        await WriteDataAsync(new ResGetSoloRaidMuseumRankerSquad());
+        var req = await ReadData<ReqGetSoloRaidMuseumRankerSquad>();
+        await WriteDataAsync(SoloRaidMuseumHelper.GetRankerSquad(req.StageId, req.TargetUsn));
     }
 }
 
@@ -123,13 +125,19 @@ public class OpenChallenge : LobbyMessage
     {
         var req = await ReadData<ReqOpenSoloRaidMuseumChallenge>();
         Logging.WriteLine($"[SoloRaidMuseum] request challenge/open stage={req.StageId}, teams=[{string.Join(',', req.TeamList)}]", LogType.Info);
-        var mode = SoloRaidMuseumHelper.Open(GetUser(), req.StageId, false, req.TeamList);
-        await WriteDataAsync(new ResOpenSoloRaidMuseumChallenge
+        var user = GetUser();
+        ResOpenSoloRaidMuseumChallenge response;
+        lock (user)
         {
-            StageJoinCount = mode.StageJoinCount,
-            TotalDamage = mode.TotalDamage,
-            JoinData = SoloRaidMuseumHelper.JoinData(mode),
-        });
+            var mode = SoloRaidMuseumHelper.Open(user, req.StageId, false, req.TeamList);
+            response = new ResOpenSoloRaidMuseumChallenge
+            {
+                StageJoinCount = mode.StageJoinCount,
+                TotalDamage = mode.TotalDamage,
+                JoinData = SoloRaidMuseumHelper.JoinData(mode),
+            };
+        }
+        await WriteDataAsync(response);
     }
 }
 
@@ -140,14 +148,20 @@ public class OpenNoLimit : LobbyMessage
     {
         var req = await ReadData<ReqOpenSoloRaidMuseumNoLimit>();
         Logging.WriteLine($"[SoloRaidMuseum] request nolimit/open stage={req.StageId}, teams=[{string.Join(',', req.TeamList)}]", LogType.Info);
-        var mode = SoloRaidMuseumHelper.Open(GetUser(), req.StageId, true, req.TeamList);
-        await WriteDataAsync(new ResOpenSoloRaidMuseumNoLimit
+        var user = GetUser();
+        ResOpenSoloRaidMuseumNoLimit response;
+        lock (user)
         {
-            StageJoinCount = mode.StageJoinCount,
-            TotalDamage = mode.TotalDamage,
-            TotalStep = mode.TotalStep,
-            JoinData = SoloRaidMuseumHelper.JoinData(mode),
-        });
+            var mode = SoloRaidMuseumHelper.Open(user, req.StageId, true, req.TeamList);
+            response = new ResOpenSoloRaidMuseumNoLimit
+            {
+                StageJoinCount = mode.StageJoinCount,
+                TotalDamage = mode.TotalDamage,
+                TotalStep = mode.TotalStep,
+                JoinData = SoloRaidMuseumHelper.JoinData(mode),
+            };
+        }
+        await WriteDataAsync(response);
     }
 }
 
@@ -157,7 +171,9 @@ public class EnterChallenge : LobbyMessage
     protected override async Task HandleAsync()
     {
         var req = await ReadData<ReqEnterSoloRaidMuseumChallenge>();
-        SoloRaidMuseumHelper.Enter(GetUser(), req.StageId, false, req.Team);
+        var user = GetUser();
+        lock (user)
+            SoloRaidMuseumHelper.Enter(user, req.StageId, false, req.Team);
         await WriteDataAsync(new ResEnterSoloRaidMuseumChallenge());
     }
 }
@@ -168,7 +184,9 @@ public class EnterNoLimit : LobbyMessage
     protected override async Task HandleAsync()
     {
         var req = await ReadData<ReqEnterSoloRaidMuseumNoLimit>();
-        SoloRaidMuseumHelper.Enter(GetUser(), req.StageId, true, req.Team);
+        var user = GetUser();
+        lock (user)
+            SoloRaidMuseumHelper.Enter(user, req.StageId, true, req.Team);
         await WriteDataAsync(new ResEnterSoloRaidMuseumNoLimit());
     }
 }
@@ -180,7 +198,9 @@ public class CloseChallenge : LobbyMessage
     {
         var req = await ReadData<ReqCloseSoloRaidMuseumChallenge>();
         Logging.WriteLine($"[SoloRaidMuseum] request challenge/close stage={req.StageId}", LogType.Debug);
-        SoloRaidMuseumHelper.Close(GetUser(), req.StageId, false);
+        var user = GetUser();
+        lock (user)
+            SoloRaidMuseumHelper.Close(user, req.StageId, false);
         await WriteDataAsync(new ResCloseSoloRaidMuseumChallenge());
     }
 }
@@ -192,7 +212,9 @@ public class CloseNoLimit : LobbyMessage
     {
         var req = await ReadData<ReqCloseSoloRaidMuseumNoLimit>();
         Logging.WriteLine($"[SoloRaidMuseum] request nolimit/close stage={req.StageId}", LogType.Debug);
-        SoloRaidMuseumHelper.Close(GetUser(), req.StageId, true);
+        var user = GetUser();
+        lock (user)
+            SoloRaidMuseumHelper.Close(user, req.StageId, true);
         await WriteDataAsync(new ResCloseSoloRaidMuseumNoLimit());
     }
 }
@@ -203,16 +225,22 @@ public class SetChallengeDamage : LobbyMessage
     protected override async Task HandleAsync()
     {
         var req = await ReadData<ReqSetSoloRaidMuseumChallengeDamage>();
-        var (stage, mode) = SoloRaidMuseumHelper.SetDamage(GetUser(), req.StageId, false, req.BattleData, req.BattleResult);
-        await WriteDataAsync(new ResSetSoloRaidMuseumChallengeDamage
+        var user = GetUser();
+        ResSetSoloRaidMuseumChallengeDamage response;
+        lock (user)
         {
-            StageJoinCount = mode.StageJoinCount,
-            TotalDamage = mode.TotalDamage,
-            JoinData = SoloRaidMuseumHelper.JoinData(mode),
-            UpdatedStageInfo = SoloRaidMuseumHelper.ToInfo(stage, mode, false),
-            IsNoLimitUnlocked = stage.IsNoLimitUnlocked,
-            UnreceivedMission = SoloRaidMuseumHelper.HasUnreceivedMission(stage, false),
-        });
+            var (stage, mode) = SoloRaidMuseumHelper.SetDamage(user, req.StageId, false, req.BattleData, req.AntiCheatBattleData, req.BattleResult);
+            response = new ResSetSoloRaidMuseumChallengeDamage
+            {
+                StageJoinCount = mode.StageJoinCount,
+                TotalDamage = mode.TotalDamage,
+                JoinData = SoloRaidMuseumHelper.JoinData(mode),
+                UpdatedStageInfo = SoloRaidMuseumHelper.ToInfo(stage, mode, false),
+                IsNoLimitUnlocked = stage.IsNoLimitUnlocked,
+                UnreceivedMission = SoloRaidMuseumHelper.HasUnreceivedMission(stage, false),
+            };
+        }
+        await WriteDataAsync(response);
     }
 }
 
@@ -222,16 +250,22 @@ public class SetNoLimitDamage : LobbyMessage
     protected override async Task HandleAsync()
     {
         var req = await ReadData<ReqSetSoloRaidMuseumNoLimitDamage>();
-        var (stage, mode) = SoloRaidMuseumHelper.SetDamage(GetUser(), req.StageId, true, req.BattleData, req.BattleResult);
-        await WriteDataAsync(new ResSetSoloRaidMuseumNoLimitDamage
+        var user = GetUser();
+        ResSetSoloRaidMuseumNoLimitDamage response;
+        lock (user)
         {
-            StageJoinCount = mode.StageJoinCount,
-            TotalDamage = mode.TotalDamage,
-            TotalStep = mode.TotalStep,
-            JoinData = SoloRaidMuseumHelper.JoinData(mode),
-            UpdatedStageInfo = SoloRaidMuseumHelper.ToInfo(stage, mode, true),
-            UnreceivedMission = SoloRaidMuseumHelper.HasUnreceivedMission(stage, true),
-        });
+            var (stage, mode) = SoloRaidMuseumHelper.SetDamage(user, req.StageId, true, req.BattleData, req.AntiCheatBattleData, req.BattleResult);
+            response = new ResSetSoloRaidMuseumNoLimitDamage
+            {
+                StageJoinCount = mode.StageJoinCount,
+                TotalDamage = mode.TotalDamage,
+                TotalStep = mode.TotalStep,
+                JoinData = SoloRaidMuseumHelper.JoinData(mode),
+                UpdatedStageInfo = SoloRaidMuseumHelper.ToInfo(stage, mode, true),
+                UnreceivedMission = SoloRaidMuseumHelper.HasUnreceivedMission(stage, true),
+            };
+        }
+        await WriteDataAsync(response);
     }
 }
 
