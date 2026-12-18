@@ -38,6 +38,7 @@ public class IncreaseEquipmentExp : LobbyMessage
             var item = user.Items.FirstOrDefault(candidate => candidate.Isn == group.Key);
             long count = group.Sum(material => (long)material.Count);
             if (item is null || item == target || item.Csn != 0 || count > item.Count ||
+                EquipmentTransfer.IsOverload(user, item) ||
                 group.Any(material => material.Count <= 0 || material.Tid != item.ItemType))
                 throw new BadHttpRequestException("Invalid enhancement material", 400);
 

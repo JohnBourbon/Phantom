@@ -13,19 +13,21 @@ public class ClearEquipment : LobbyMessage
 
         ResClearEquipment response = new();
 
-        foreach (DbItemData item in user.Items.ToArray())
+        lock (user)
         {
-            if (item.Isn == req.Isn)
+            var item = user.Items.FirstOrDefault(item => item.Isn == req.Isn);
+            if (item != null)
             {
-                // update character Id
-                item.Csn = 0;
+                if (req.Csn != 0 && item.Csn == req.Csn && !EquipmentTransfer.IsOverload(user, item))
+                {
+                    item.Csn = 0;
+                    item.Position = 0;
+                    JsonDb.Save();
+                }
 
                 response.Item = NetUtils.ToNet(item);
-                break;
             }
         }
-
-        JsonDb.Save();
 
         await WriteDataAsync(response);
     }
