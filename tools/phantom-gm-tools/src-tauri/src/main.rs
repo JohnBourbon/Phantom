@@ -477,21 +477,76 @@ fn android_uninstall_module(adb_path: Option<String>, serial: String) -> Result<
     android::uninstall_module(adb_path.as_deref(), &serial)
 }
 
+/// Progress of the phone server setup (shown in the Android panel).
+#[derive(Default)]
+struct PhoneJob(updater::UpdaterState);
+
+/// One button: builds the server for Android, installs Termux if missing, sets up Debian,
+/// installs and starts the server on the phone, and points the module at it (127.0.0.1).
 #[tauri::command]
-fn android_deploy_termux_server(
+async fn android_setup_phone_server(
+    job: State<'_, PhoneJob>,
     adb_path: Option<String>,
     serial: String,
-    arm64_dir: String,
-    gamecommon_path: Option<String>,
-    port: u16,
 ) -> Result<String, String> {
-    android::deploy_termux_server(
-        adb_path.as_deref(),
-        &serial,
-        &arm64_dir,
-        gamecommon_path.as_deref(),
-        port,
-    )
+    use std::sync::atomic::Ordering;
+    let st = &job.0;
+    if st.busy.swap(true, Ordering::SeqCst) {
+        return Err("Ya hay una instalación en curso.".to_string());
+    }
+    if let Ok(mut l) = st.log.lock() {
+        l.clear();
+    }
+    let result = async {
+        let build = updater::build_android_server(st).await?;
+        let (a, sr) = (adb_path.clone(), serial.clone());
+        let has_termux = tauri::async_runtime::spawn_blocking(move || android::termux_installed(a.as_deref(), &sr))
+            .await
+            .map_err(|e| e.to_string())?;
+        if !has_termux {
+            let apk = updater::download_termux_apk(st).await?;
+            st.push("• Instalando Termux en el teléfono...");
+            let (a, sr) = (adb_path.clone(), serial.clone());
+            tauri::async_runtime::spawn_blocking(move || android::install_apk(a.as_deref(), &sr, &apk))
+                .await
+                .map_err(|e| e.to_string())??;
+        }
+        let key = updater::game_key_path();
+        if key.is_none() {
+            st.push("⚠ Este PC no tiene gamecommon.json: el servidor del teléfono lo buscará solo.");
+        }
+        let log = std::sync::Arc::clone(&st.log);
+        let (a, sr) = (adb_path.clone(), serial.clone());
+        let msg = tauri::async_runtime::spawn_blocking(move || {
+            let push = |line: String| {
+                if let Ok(mut l) = log.lock() {
+                    l.push(line);
+                }
+            };
+            android::setup_phone_server(a.as_deref(), &sr, &build, key.as_deref(), &push)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        st.push(format!("✔ {msg}"));
+        st.push("• Conectando el módulo de NIKKE al servidor del teléfono...");
+        let (a, sr) = (adb_path.clone(), serial.clone());
+        let m = tauri::async_runtime::spawn_blocking(move || android::install_module(a.as_deref(), &sr, "127.0.0.1", 8443, "", true))
+            .await
+            .map_err(|e| e.to_string())??;
+        Ok::<String, String>(format!("{msg} {m}"))
+    }
+    .await;
+    match &result {
+        Ok(_) => st.push("✔ Listo: abre NIKKE en el teléfono."),
+        Err(e) => st.push(format!("✖ {e}")),
+    }
+    st.busy.store(false, Ordering::SeqCst);
+    result
+}
+
+#[tauri::command]
+fn android_phone_log(job: State<'_, PhoneJob>) -> Vec<String> {
+    updater::log_lines(&job.0)
 }
 
 #[tauri::command]
@@ -529,6 +584,7 @@ fn main() {
         .manage(HttpState { client })
         .manage(activator::ServerProcessState::default())
         .manage(updater::UpdaterState::default())
+        .manage(PhoneJob::default())
         .invoke_handler(tauri::generate_handler![
             save_gm_token,
             gm_self_update_check,
@@ -561,7 +617,8 @@ fn main() {
             android_patch_sodium,
             android_restore_sodium,
             android_uninstall_module,
-            android_deploy_termux_server,
+            android_setup_phone_server,
+            android_phone_log,
             android_start_termux_server,
             android_stop_termux_server,
             android_termux_logs,

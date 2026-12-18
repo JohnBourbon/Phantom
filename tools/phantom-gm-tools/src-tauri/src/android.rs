@@ -23,8 +23,6 @@ const PHANTOM_SERVER_PK: [u8; 32] = [
 const STOP_MODULE: &str = "pkill -f '[0]0_nikke_phantom_route/service.sh'; pkill -f '[n]ikke_phantom_switch.sh'; pkill -f '[n]kdns /data/local/nk_dnsd.conf'; exit 0";
 
 const MODULE_DIR: &str = "/data/adb/modules/00_nikke_phantom_route";
-const SERVER_DIR_ANDROID: &str = "/data/adb/phantom_server";
-const SERVER_LOG_ANDROID: &str = "/data/local/tmp/phantom_server.log";
 const ROUTE_LOG_ANDROID: &str = "/data/local/tmp/nikke_phantom_route.log";
 
 #[derive(Debug, Clone, Serialize)]
@@ -226,8 +224,8 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
                     "echo MOD=$([ -f {m}/service.sh ] && echo 1 || echo 0);",
                     "echo MOD_SERVER=$(grep -m1 '^SERVER=' {m}/service.sh 2>/dev/null | cut -d= -f2 | awk '{{print $1}}');",
                     "echo MOD_PORT=$(grep -m1 '^PORT=' {m}/service.sh 2>/dev/null | cut -d= -f2 | awk '{{print $1}}');",
-                    "echo SRV_BIN=$([ -x {s}/Phantom.Server ] && echo 1 || echo 0);",
-                    "echo SRV_RUN=$(pidof Phantom.Server 2>/dev/null | head -n1);",
+                    "{rf}echo SRV_BIN=$([ -x $R/root/phantom_server/Phantom.Server ] && echo 1 || echo 0);",
+                    "echo SRV_RUN=$(pgrep -f '[P]hantom.Server --HttpsPort' | head -n1);",
                     "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1);",
                     "if [ -n \"$D\" ] && [ -f /data/adb/nikke_sodium/libsodium_phantom.so ]; then ",
                     "  H1=$(sha256sum \"$D/libsodium.so\" 2>/dev/null | awk '{{print $1}}');",
@@ -236,7 +234,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
                     "else echo SODIUM=0; fi"
                 ),
                 m = MODULE_DIR,
-                s = SERVER_DIR_ANDROID
+                rf = FIND_ROOTFS
             ),
         )
         .unwrap_or_default()
@@ -829,111 +827,222 @@ pub fn uninstall_module(custom_adb: Option<&str>, serial: &str) -> Result<String
     Ok("Módulo 00_nikke_phantom_route desinstalado y libsodium.so original restaurado (reinicia el teléfono para limpiar iptables).".to_string())
 }
 
-pub fn deploy_termux_server(
-    custom_adb: Option<&str>,
-    serial: &str,
-    arm64_dir: &str,
-    gamecommon_path: Option<&str>,
-    port: u16,
-) -> Result<String, String> {
-    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
-    let src_dir = Path::new(arm64_dir.trim());
-    if !src_dir.join("Phantom.Server").is_file() {
-        return Err(format!(
-            "No se encontró el binario linux-arm64 'Phantom.Server' dentro de \"{}\".",
-            src_dir.display()
-        ));
-    }
+const TERMUX_HOME: &str = "/data/data/com.termux/files/home";
+const TERMUX_PREFIX: &str = "/data/data/com.termux/files/usr";
+const SERVER_OFF_FLAG: &str = "/data/adb/phantom_server_off";
+const KEEPALIVE: &str = "/data/adb/service.d/phantom_server_keepalive.sh";
 
-    // Push server directory to /data/local/tmp/phantom_server_stage
+/// Debian's root folder inside Termux (proot-distro 5 uses containers/, older ones installed-rootfs/).
+const FIND_ROOTFS: &str = "R=/data/data/com.termux/files/usr/var/lib/proot-distro/containers/debian/rootfs; [ -d $R/root ] || R=/data/data/com.termux/files/usr/var/lib/proot-distro/installed-rootfs/debian; ";
+
+/// Runs the server inside Debian (as on a Linux PC) and restarts it if it stops.
+const RUN_PHANTOM_SH: &str = "#!/bin/bash\nexport DOTNET_gcServer=0\nexport DOTNET_GCHeapHardLimit=0x10000000\ncd /root/phantom_server\nwhile true; do\n  echo \"[$(date '+%F %T')] Iniciando Phantom.Server...\"\n  ./Phantom.Server --HttpsPort=8443 --HttpPort=8080 --headless < /dev/null\n  echo \"[$(date '+%F %T')] Phantom.Server terminó ($?). Reiniciando en 3 s...\"\n  sleep 3\ndone\n";
+
+/// Run by Termux: starts Debian with the server unless it is already running.
+const PHANTOM_START_SH: &str = "pgrep -f '[r]un_phantom.sh' >/dev/null && exit 0\nexec proot-distro login debian -- bash /root/run_phantom.sh > $HOME/phantom_server.log 2>&1\n";
+
+/// One-time Termux setup: proot-distro, Debian, and the libraries the server needs.
+const SETUP_SH: &str = r#"exec > $HOME/phantom_setup.log 2>&1
+export DEBIAN_FRONTEND=noninteractive
+echo "• Preparando Termux..."
+if ! command -v proot-distro >/dev/null; then
+  apt-get update && yes | apt-get -y -o Dpkg::Options::=--force-confnew install proot-distro || { echo SETUP_FAIL proot-distro; echo DONE; exit 1; }
+fi
+R=$PREFIX/var/lib/proot-distro
+if [ ! -d $R/containers/debian/rootfs/root ] && [ ! -d $R/installed-rootfs/debian/root ]; then
+  echo "• Instalando Debian..."
+  proot-distro install debian || { echo SETUP_FAIL debian; echo DONE; exit 1; }
+fi
+echo "• Instalando librerías de Debian..."
+proot-distro login debian -- bash -c 'export DEBIAN_FRONTEND=noninteractive; dpkg -s ca-certificates >/dev/null 2>&1 && ls /usr/lib/*/libicuuc.so.* >/dev/null 2>&1 && exit 0; apt-get update && apt-get install -y ca-certificates $(apt-cache search --names-only "^libicu[0-9]+$" | cut -d" " -f1 | head -1)' || { echo SETUP_FAIL libs; echo DONE; exit 1; }
+echo SETUP_OK
+echo DONE
+"#;
+
+/// Boot script: keeps the phone's server running (unless it was stopped from GM Tools).
+const KEEPALIVE_SH: &str = r#"#!/system/bin/sh
+# Keeps Phantom running inside Termux's Debian. Installed by Phantom GM Tools.
+until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
+sleep 30
+H=/data/data/com.termux/files/home
+while true; do
+  if [ ! -f /data/adb/phantom_server_off ] && [ -f $H/phantom_start.sh ] && ! pgrep -f '[r]un_phantom.sh' >/dev/null; then
+    am start-foreground-service --user 0 -n com.termux/com.termux.app.RunCommandService -a com.termux.RUN_COMMAND \
+      --es com.termux.RUN_COMMAND_PATH /data/data/com.termux/files/usr/bin/bash \
+      --esa com.termux.RUN_COMMAND_ARGUMENTS $H/phantom_start.sh \
+      --es com.termux.RUN_COMMAND_WORKDIR $H --ez com.termux.RUN_COMMAND_BACKGROUND true >/dev/null 2>&1
+  fi
+  sleep 60
+done
+"#;
+
+/// Server files that come from the build (the player's data on the phone is never replaced).
+const BUILD_FILES: [&str; 4] = ["Phantom.Server", "appsettings.json", "log4net.config", "gameversion.json"];
+
+/// Writes `content` to `dest` on the phone, owned by Termux's user when `termux_owned`.
+fn put_text(adb: &Path, serial: &str, content: &str, dest: &str, mode: &str, termux_owned: bool) -> Result<(), String> {
+    let name = dest.rsplit('/').next().unwrap_or("f");
+    let local = std::env::temp_dir().join(format!("nk_{name}"));
+    fs::write(&local, content.replace("\r\n", "\n").as_bytes()).map_err(|e| e.to_string())?;
+    let tmp = format!("/data/local/tmp/nk_put_{name}");
+    run_adb(adb, Some(serial), &["push", &local.to_string_lossy(), &tmp])?;
+    let _ = fs::remove_file(&local);
+    let own = if termux_owned { format!("U=$(stat -c %u /data/data/com.termux); chown $U:$U {dest}; ") } else { String::new() };
+    run_su(adb, serial, &format!("cp -f {tmp} {dest} && rm -f {tmp} && chmod {mode} {dest}; {own}exit 0"))?;
+    Ok(())
+}
+
+/// Runs a script inside the Termux app (RUN_COMMAND): only the app itself has network access.
+fn termux_run(adb: &Path, serial: &str, script_path: &str) -> Result<(), String> {
     run_su(
-        &adb,
-        serial,
-        "rm -rf /data/local/tmp/phantom_server_stage && mkdir -p /data/local/tmp/phantom_server_stage && chown shell:shell /data/local/tmp/phantom_server_stage && chmod 777 /data/local/tmp/phantom_server_stage",
-    )?;
-    run_adb(
-        &adb,
-        Some(serial),
-        &["push", &format!("{}/.", src_dir.to_string_lossy()), "/data/local/tmp/phantom_server_stage/"],
-    )?;
-
-    // Push PC certs (site.crt + site.key) signed by the same CA we installed in the module
-    let cert_files = crate::certs::ensure_certs()?;
-    run_adb(&adb, Some(serial), &["push", &cert_files.site_crt.to_string_lossy(), "/data/local/tmp/phantom_server_stage/site.crt"])?;
-    run_adb(&adb, Some(serial), &["push", &cert_files.site_key.to_string_lossy(), "/data/local/tmp/phantom_server_stage/site.key"])?;
-
-    if let Some(gc) = gamecommon_path.map(str::trim).filter(|s| !s.is_empty()) {
-        if Path::new(gc).is_file() {
-            run_adb(&adb, Some(serial), &["push", gc, "/data/local/tmp/phantom_server_stage/gamecommon.json"])?;
-        }
-    }
-
-    let start_script = format!(
-        "#!/system/bin/sh\ncd {s}\nexec ./Phantom.Server --headless --HttpsPort={p} --HttpPort=8080\n",
-        s = SERVER_DIR_ANDROID,
-        p = port
-    );
-    let tmp_sh = std::env::temp_dir().join("start_phantom.sh");
-    fs::write(&tmp_sh, start_script.as_bytes()).map_err(|e| e.to_string())?;
-    run_adb(&adb, Some(serial), &["push", &tmp_sh.to_string_lossy(), "/data/local/tmp/phantom_server_stage/start_phantom.sh"])?;
-    let _ = fs::remove_file(&tmp_sh);
-
-    let termux_helper = format!(
-        "#!/data/data/com.termux/files/usr/bin/sh\necho 'Iniciando Phantom.Server en puerto {p}...'\nsu -c 'cd {s} && ./Phantom.Server --headless --HttpsPort={p} --HttpPort=8080'\n",
-        s = SERVER_DIR_ANDROID,
-        p = port
-    );
-    let tmp_tsh = std::env::temp_dir().join("termux_start_phantom.sh");
-    fs::write(&tmp_tsh, termux_helper.as_bytes()).map_err(|e| e.to_string())?;
-    run_adb(&adb, Some(serial), &["push", &tmp_tsh.to_string_lossy(), "/data/local/tmp/termux_start_phantom.sh"])?;
-    let _ = fs::remove_file(&tmp_tsh);
-
-    run_su(
-        &adb,
+        adb,
         serial,
         &format!(
             concat!(
-                "pkill -f '{s}/Phantom.Server' 2>/dev/null; ",
-                "mkdir -p {s}; ",
-                "cp -af /data/local/tmp/phantom_server_stage/. {s}/; ",
-                "chmod 755 {s}/Phantom.Server {s}/start_phantom.sh; ",
-                "if [ -d /data/data/com.termux/files/home ]; then ",
-                "  U=$(stat -c '%u:%g' /data/data/com.termux/files/home); ",
-                "  cp -f /data/local/tmp/termux_start_phantom.sh /data/data/com.termux/files/home/start_phantom.sh; ",
-                "  chown $U /data/data/com.termux/files/home/start_phantom.sh; ",
-                "  chmod 755 /data/data/com.termux/files/home/start_phantom.sh; ",
-                "fi; ",
-                "rm -rf /data/local/tmp/phantom_server_stage /data/local/tmp/termux_start_phantom.sh"
+                "P={h}/.termux/termux.properties; mkdir -p {h}/.termux; ",
+                "grep -q '^allow-external-apps *= *true' $P 2>/dev/null || echo 'allow-external-apps = true' >> $P; ",
+                "U=$(stat -c %u /data/data/com.termux); chown -R $U:$U {h}/.termux; ",
+                "am start-foreground-service --user 0 -n com.termux/com.termux.app.RunCommandService -a com.termux.RUN_COMMAND ",
+                "--es com.termux.RUN_COMMAND_PATH {p}/bin/bash --esa com.termux.RUN_COMMAND_ARGUMENTS {s} ",
+                "--es com.termux.RUN_COMMAND_WORKDIR {h} --ez com.termux.RUN_COMMAND_BACKGROUND true >/dev/null"
             ),
-            s = SERVER_DIR_ANDROID
+            h = TERMUX_HOME,
+            p = TERMUX_PREFIX,
+            s = script_path
         ),
-    )?;
-
-    Ok(format!("Phantom.Server ARM64 instalado en {SERVER_DIR_ANDROID} y script ~/start_phantom.sh creado en Termux."))
+    )
+    .map(|_| ())
 }
 
-pub fn start_termux_server(custom_adb: Option<&str>, serial: &str, port: u16) -> Result<String, String> {
+pub fn termux_installed(custom_adb: Option<&str>, serial: &str) -> bool {
+    find_adb(custom_adb)
+        .and_then(|adb| run_adb(&adb, Some(serial), &["shell", "pm path com.termux"]).ok())
+        .is_some_and(|o| o.contains("package:"))
+}
+
+pub fn install_apk(custom_adb: Option<&str>, serial: &str, apk: &Path) -> Result<(), String> {
     let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
-    let cmd = format!(
+    run_adb(&adb, Some(serial), &["install", "-r", &apk.to_string_lossy()]).map(|_| ())
+}
+
+/// Sets up Termux + Debian on the phone, installs the server built in `build_dir` and starts it.
+/// `log` receives progress lines.
+pub fn setup_phone_server(
+    custom_adb: Option<&str>,
+    serial: &str,
+    build_dir: &Path,
+    game_key: Option<&Path>,
+    log: &dyn Fn(String),
+) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    for f in BUILD_FILES {
+        if !build_dir.join(f).is_file() {
+            return Err(format!("Falta {f} en la compilación para Android."));
+        }
+    }
+
+    // 1) Termux sets itself up the first time it is opened.
+    log("• Abriendo Termux para que se prepare...".into());
+    run_su(&adb, serial, &format!(
+        "[ -x {p}/bin/bash ] && exit 0; am start -n com.termux/.app.TermuxActivity >/dev/null 2>&1; for i in $(seq 1 120); do [ -x {p}/bin/bash ] && exit 0; sleep 2; done; exit 1",
+        p = TERMUX_PREFIX
+    )).map_err(|_| "Termux no terminó de prepararse. Ábrelo una vez en el teléfono, espera a que muestre el símbolo $ y vuelve a intentarlo.".to_string())?;
+
+    // 2) proot-distro, Debian and the server's libraries (downloads, inside the Termux app).
+    log("• Instalando Debian en Termux (la primera vez tarda varios minutos)...".into());
+    put_text(&adb, serial, SETUP_SH, &format!("{TERMUX_HOME}/phantom_setup.sh"), "700", true)?;
+    run_su(&adb, serial, &format!("rm -f {TERMUX_HOME}/phantom_setup.log"))?;
+    termux_run(&adb, serial, &format!("{TERMUX_HOME}/phantom_setup.sh"))?;
+    let mut shown = 0usize;
+    let mut finished = false;
+    for _ in 0..600 {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let out = run_su(&adb, serial, &format!("cat {TERMUX_HOME}/phantom_setup.log 2>/dev/null; exit 0")).unwrap_or_default();
+        let lines: Vec<&str> = out.lines().collect();
+        for l in lines.iter().skip(shown) {
+            if l.starts_with('•') {
+                log(format!("  {}", l.trim_start_matches('•').trim()));
+            }
+        }
+        shown = lines.len();
+        if out.contains("SETUP_FAIL") {
+            let tail = lines.iter().rev().take(8).rev().cloned().collect::<Vec<_>>().join(" | ");
+            return Err(format!("No se pudo preparar Debian en Termux: {tail}"));
+        }
+        if out.contains("SETUP_OK") {
+            finished = true;
+            break;
+        }
+    }
+    if !finished {
+        return Err("La instalación de Debian en Termux tardó demasiado. Revisa que el teléfono tenga internet y vuelve a intentarlo.".to_string());
+    }
+
+    // 3) Server files into Debian's /root (stop it first; the phone's database is kept).
+    log("• Copiando el servidor al teléfono...".into());
+    let _ = run_su(&adb, serial, &format!("touch {SERVER_OFF_FLAG}; pkill -f '[r]un_phantom.sh'; pkill -f '[P]hantom.Server --HttpsPort'; exit 0"));
+    run_su(&adb, serial, "rm -rf /data/local/tmp/nk_srv && mkdir -p /data/local/tmp/nk_srv && chmod 777 /data/local/tmp/nk_srv")?;
+    for f in BUILD_FILES {
+        run_adb(&adb, Some(serial), &["push", &build_dir.join(f).to_string_lossy(), &format!("/data/local/tmp/nk_srv/{f}")])?;
+    }
+    let cert_files = crate::certs::ensure_certs()?;
+    run_adb(&adb, Some(serial), &["push", &cert_files.site_crt.to_string_lossy(), "/data/local/tmp/nk_srv/site.crt"])?;
+    run_adb(&adb, Some(serial), &["push", &cert_files.site_key.to_string_lossy(), "/data/local/tmp/nk_srv/site.key"])?;
+    if let Some(k) = game_key {
+        run_adb(&adb, Some(serial), &["push", &k.to_string_lossy(), "/data/local/tmp/nk_srv/gamecommon.json"])?;
+    }
+    if build_dir.join("gameconfig.json").is_file() {
+        run_adb(&adb, Some(serial), &["push", &build_dir.join("gameconfig.json").to_string_lossy(), "/data/local/tmp/nk_srv/gameconfig.default.json"])?;
+    }
+    run_su(&adb, serial, &format!(
         concat!(
-            "[ -x {s}/Phantom.Server ] || exit 1; ",
-            "pkill -f '{s}/Phantom.Server' 2>/dev/null; sleep 1; ",
-            ": > {log}; ",
-            "cd {s} && nohup ./Phantom.Server --headless --HttpsPort={p} --HttpPort=8080 >> {log} 2>&1 &"
+            "{r}U=$(stat -c %u /data/data/com.termux); D=$R/root/phantom_server; mkdir -p $D || exit 1; ",
+            "S=/data/local/tmp/nk_srv; cp -f $S/Phantom.Server $S/appsettings.json $S/log4net.config $S/gameversion.json $S/site.crt $S/site.key $D/ || exit 2; ",
+            "[ -f $S/gamecommon.json ] && cp -f $S/gamecommon.json $D/; ",
+            "[ -f $D/gameconfig.json ] || {{ [ -f $S/gameconfig.default.json ] && cp $S/gameconfig.default.json $D/gameconfig.json; }}; ",
+            "chmod 755 $D/Phantom.Server; chown -R $U:$U $D; rm -rf $S"
         ),
-        s = SERVER_DIR_ANDROID,
-        log = SERVER_LOG_ANDROID,
-        p = port
-    );
-    run_su(&adb, serial, &cmd)
-        .map_err(|e| format!("No se pudo arrancar Phantom.Server en el teléfono (¿ya lo instalaste?): {e}"))?;
-    Ok(format!("Phantom.Server iniciado en el teléfono (puerto HTTPS {port})."))
+        r = FIND_ROOTFS
+    ))?;
+    put_text(&adb, serial, RUN_PHANTOM_SH, "/data/local/tmp/nk_run_phantom.sh", "755", false)?;
+    run_su(&adb, serial, &format!(
+        "{FIND_ROOTFS}U=$(stat -c %u /data/data/com.termux); cp -f /data/local/tmp/nk_run_phantom.sh $R/root/run_phantom.sh && chown $U:$U $R/root/run_phantom.sh && chmod 755 $R/root/run_phantom.sh; rm -f /data/local/tmp/nk_run_phantom.sh"
+    ))?;
+    put_text(&adb, serial, PHANTOM_START_SH, &format!("{TERMUX_HOME}/phantom_start.sh"), "700", true)?;
+
+    // 4) Start it, and keep it running after reboots.
+    log("• Arrancando el servidor en el teléfono...".into());
+    run_su(&adb, serial, "mkdir -p /data/adb/service.d")?;
+    put_text(&adb, serial, KEEPALIVE_SH, KEEPALIVE, "755", false)?;
+    run_su(&adb, serial, &format!(
+        "rm -f {SERVER_OFF_FLAG}; pkill -f '[p]hantom_server_keepalive.sh'; exit 0"
+    ))?;
+    run_su(&adb, serial, &format!("setsid sh {KEEPALIVE} </dev/null >/dev/null 2>&1 &"))?;
+    termux_run(&adb, serial, &format!("{TERMUX_HOME}/phantom_start.sh"))?;
+    for _ in 0..60 {
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        let code = run_adb(&adb, Some(serial), &["shell", "curl -sk -m4 -o /dev/null -w %{http_code} -X POST https://127.0.0.1:8443/v1/getserverinfo"])
+            .unwrap_or_default();
+        if code.trim() == "200" {
+            return Ok("Servidor Phantom instalado y funcionando en el teléfono (Termux + Debian).".to_string());
+        }
+    }
+    let tail = run_su(&adb, serial, &format!("tail -n 6 {TERMUX_HOME}/phantom_server.log 2>/dev/null; exit 0")).unwrap_or_default();
+    Err(format!("El servidor se instaló pero no respondió en 4 minutos. Últimas líneas: {}", tail.lines().collect::<Vec<_>>().join(" | ")))
+}
+
+pub fn start_termux_server(custom_adb: Option<&str>, serial: &str, _port: u16) -> Result<String, String> {
+    let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
+    run_su(&adb, serial, &format!("[ -f {TERMUX_HOME}/phantom_start.sh ] || exit 1; rm -f {SERVER_OFF_FLAG}"))
+        .map_err(|_| "Primero instala el servidor en el teléfono.".to_string())?;
+    termux_run(&adb, serial, &format!("{TERMUX_HOME}/phantom_start.sh"))?;
+    Ok("Servidor iniciándose en el teléfono (tarda unos segundos).".to_string())
 }
 
 pub fn stop_termux_server(custom_adb: Option<&str>, serial: &str) -> Result<String, String> {
     let adb = find_adb(custom_adb).ok_or("No se encontró adb.exe.")?;
-    let _ = run_su(&adb, serial, &format!("pkill -f '{SERVER_DIR_ANDROID}/Phantom.Server' 2>/dev/null"));
-    Ok("Phantom.Server detenido en el teléfono.".to_string())
+    let _ = run_su(&adb, serial, &format!("touch {SERVER_OFF_FLAG}; pkill -f '[r]un_phantom.sh'; pkill -f '[P]hantom.Server --HttpsPort'; exit 0"));
+    Ok("Servidor detenido en el teléfono (no vuelve a arrancar solo hasta que pulses Arrancar).".to_string())
 }
 
 pub fn get_termux_logs(custom_adb: Option<&str>, serial: &str) -> Result<Vec<String>, String> {
@@ -942,9 +1051,9 @@ pub fn get_termux_logs(custom_adb: Option<&str>, serial: &str) -> Result<Vec<Str
         &adb,
         serial,
         &format!(
-            "echo '=== ROUTE LOG ==='; tail -n 25 {r} 2>/dev/null; echo '=== PHANTOM SERVER LOG ==='; tail -n 120 {s} 2>/dev/null; exit 0",
+            "echo '=== MÓDULO ==='; tail -n 15 {r} 2>/dev/null; echo '=== SERVIDOR DEL TELÉFONO ==='; tail -n 120 {h}/phantom_server.log 2>/dev/null; exit 0",
             r = ROUTE_LOG_ANDROID,
-            s = SERVER_LOG_ANDROID
+            h = TERMUX_HOME
         ),
     )?;
     Ok(out.lines().map(|l| l.to_string()).collect())
@@ -972,6 +1081,23 @@ mod device_tests {
     #[ignore]
     fn device_uninstall() {
         println!("{:?}", super::uninstall_module(None, &env("NK_SERIAL")));
+    }
+    #[test]
+    #[ignore]
+    fn device_stop_server() {
+        println!("{:?}", super::stop_termux_server(None, &env("NK_SERIAL")));
+    }
+    #[test]
+    #[ignore]
+    fn device_phone_server() {
+        let st = crate::updater::UpdaterState::default();
+        let build = tauri::async_runtime::block_on(crate::updater::build_android_server(&st));
+        for l in crate::updater::log_lines(&st) { println!("{l}"); }
+        let build = build.expect("build");
+        let key = crate::updater::game_key_path();
+        let r = super::setup_phone_server(None, &env("NK_SERIAL"), &build, key.as_deref(), &|l| println!("{l}"));
+        println!("{r:?}");
+        assert!(r.is_ok());
     }
     #[test]
     #[ignore]

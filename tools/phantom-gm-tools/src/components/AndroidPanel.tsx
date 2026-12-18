@@ -38,8 +38,7 @@ export default function AndroidPanel(props: {
   const [serverPort, setServerPort] = createSignal(8443);
   const [remoteIp, setRemoteIp] = createSignal('');
   const [patchSodium, setPatchSodium] = createSignal(true);
-  const [arm64Dir, setArm64Dir] = createSignal('');
-  const [gameCommonPath, setGameCommonPath] = createSignal('');
+  const [setupLog, setSetupLog] = createSignal<string[]>([]);
   const [logs, setLogs] = createSignal<string[]>([]);
   const [busy, setBusy] = createSignal(false);
 
@@ -91,20 +90,6 @@ export default function AndroidPanel(props: {
       setAdbPath(picked);
       await refreshStatus();
     }
-  }
-
-  async function pickArm64Folder() {
-    const picked = await invoke<string | null>('pick_folder', {
-      title: 'Selecciona la carpeta con Phantom.Server (linux-arm64)',
-    });
-    if (picked) setArm64Dir(picked);
-  }
-
-  async function pickGameCommon() {
-    const picked = await invoke<string | null>('pick_json_file', {
-      title: 'Selecciona gamecommon.json',
-    });
-    if (picked) setGameCommonPath(picked);
   }
 
   async function installModule() {
@@ -181,24 +166,30 @@ export default function AndroidPanel(props: {
     }
   }
 
-  async function deployServer() {
+  async function setupPhoneServer() {
     if (!serial()) return props.onNotify('Conecta un teléfono Android primero.', true);
-    if (!arm64Dir().trim()) return props.onNotify('Selecciona la carpeta del build linux-arm64.', true);
     setBusy(true);
+    setSetupLog([]);
+    const timer = setInterval(async () => {
+      try {
+        setSetupLog(await invoke<string[]>('android_phone_log'));
+      } catch { /* ignore */ }
+    }, 1500);
     try {
-      const msg = await invoke<string>('android_deploy_termux_server', {
+      const msg = await invoke<string>('android_setup_phone_server', {
         adbPath: adbPath().trim() || null,
         serial: serial(),
-        arm64Dir: arm64Dir().trim(),
-        gamecommonPath: gameCommonPath().trim() || null,
-        port: Number(serverPort()) || 8443,
       });
       props.onNotify(msg);
-      await refreshStatus();
     } catch (err) {
       props.onNotify(String(err), true);
     } finally {
+      clearInterval(timer);
+      try {
+        setSetupLog(await invoke<string[]>('android_phone_log'));
+      } catch { /* ignore */ }
       setBusy(false);
+      await refreshStatus();
     }
   }
 
@@ -415,7 +406,7 @@ export default function AndroidPanel(props: {
             <div class="stat-icon steel"><Terminal size={17} /></div>
             <div>
               <h3 class="card-title">Paso 2 · Servidor Phantom en Termux</h3>
-              <p class="card-caption">Sube Phantom.Server ARM64, crea ~/start_phantom.sh y arráncalo automático</p>
+              <p class="card-caption">Termux + Debian en el teléfono, como un servidor en un PC</p>
             </div>
             <span class={`tiny-chip ml-auto ${status()?.serverRunning ? '' : 'muted-chip'}`}>
               <i class={`status-dot ${status()?.serverRunning ? 'online' : ''}`} />
@@ -423,39 +414,15 @@ export default function AndroidPanel(props: {
             </span>
           </div>
 
-          <label class="field-label">
-            Carpeta Phantom.Server (linux-arm64)
-            <div class="flex gap-2">
-              <input
-                class="input-field flex-1"
-                value={arm64Dir()}
-                onInput={(e) => setArm64Dir(e.currentTarget.value)}
-                placeholder="Carpeta que contiene el binario Phantom.Server (ARM64)"
-              />
-              <button class="secondary-button" onClick={pickArm64Folder}>
-                <FolderOpen size={14} /> Buscar
-              </button>
-            </div>
-          </label>
-
-          <label class="field-label">
-            gamecommon.json (opcional si ya está en la carpeta)
-            <div class="flex gap-2">
-              <input
-                class="input-field flex-1"
-                value={gameCommonPath()}
-                onInput={(e) => setGameCommonPath(e.currentTarget.value)}
-                placeholder="E:\Documentos\Phantom\gamecommon.json"
-              />
-              <button class="secondary-button" onClick={pickGameCommon}>
-                <FolderOpen size={14} /> Elegir
-              </button>
-            </div>
-          </label>
+          <p class="text-[11px] text-ice-500 leading-relaxed">
+            Un solo botón: compila el servidor para Android, instala Termux si falta, prepara Debian dentro de
+            Termux, copia y arranca el servidor, y conecta el módulo de NIKKE a él. El servidor vuelve a
+            arrancar solo al reiniciar el teléfono. La primera vez tarda varios minutos y necesita internet.
+          </p>
 
           <div class="flex flex-wrap gap-2">
-            <button class="secondary-button" disabled={busy() || !ready() || !arm64Dir()} onClick={deployServer}>
-              <Upload size={14} /> Instalar Server en Teléfono
+            <button class="secondary-button" disabled={busy() || !ready()} onClick={setupPhoneServer}>
+              <Upload size={14} /> Instalar servidor en el teléfono
             </button>
             <button class="primary-button" disabled={busy() || !ready() || !status()?.serverDeployed} onClick={startServer}>
               <Play size={14} /> Arrancar en Termux
@@ -467,6 +434,12 @@ export default function AndroidPanel(props: {
               Logs
             </button>
           </div>
+
+          <Show when={setupLog().length > 0}>
+            <pre class="command-output">
+              <For each={setupLog()}>{(line) => `${line}\n`}</For>
+            </pre>
+          </Show>
 
           <pre class="command-output flex-1">
             <Show when={logs().length > 0} fallback="Sin logs del teléfono aún. Pulsa 'Logs' o arranca el servidor.">

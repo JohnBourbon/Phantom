@@ -58,7 +58,7 @@ pub struct UpdaterState {
 }
 
 impl UpdaterState {
-    fn push(&self, line: impl Into<String>) {
+    pub fn push(&self, line: impl Into<String>) {
         if let Ok(mut l) = self.log.lock() {
             l.push(line.into());
             if l.len() > 400 {
@@ -400,6 +400,11 @@ async fn ensure_dotnet(state: &UpdaterState) -> Result<(), String> {
 
 /// Runs `dotnet publish`, streaming its output into the update log.
 fn publish(state: &UpdaterState, source: &Path, out: &Path, commit: &str) -> Result<(), String> {
+    publish_rid(state, source, out, commit, "win-x64")
+}
+
+/// `dotnet publish` for one runtime: win-x64 for this PC, linux-arm64 for a phone (single file).
+fn publish_rid(state: &UpdaterState, source: &Path, out: &Path, commit: &str, rid: &str) -> Result<(), String> {
     let project = source.join(SERVER_PROJECT);
     if !project.is_file() {
         return Err(format!("El código descargado no contiene {SERVER_PROJECT}."));
@@ -413,9 +418,10 @@ fn publish(state: &UpdaterState, source: &Path, out: &Path, commit: &str) -> Res
         "-c",
         "Release",
         "-r",
-        "win-x64",
+        rid,
         "--self-contained",
         "true",
+        "-p:PublishSingleFile=true",
         "-o",
         &out_s,
         &rev,
@@ -454,8 +460,9 @@ fn publish(state: &UpdaterState, source: &Path, out: &Path, commit: &str) -> Res
     if !status.success() {
         return Err("La compilación del servidor falló (revisa el registro).".to_string());
     }
-    if !out.join("Phantom.Server.exe").is_file() {
-        return Err("La compilación terminó sin generar Phantom.Server.exe.".to_string());
+    let exe = if rid.starts_with("win") { "Phantom.Server.exe" } else { "Phantom.Server" };
+    if !out.join(exe).is_file() {
+        return Err(format!("La compilación terminó sin generar {exe}."));
     }
     Ok(())
 }
@@ -688,4 +695,92 @@ async fn run_update(
 
 pub fn log_lines(state: &UpdaterState) -> Vec<String> {
     state.log.lock().map(|l| l.clone()).unwrap_or_default()
+}
+
+
+/// Builds the server for an Android phone (linux-arm64, runs inside Termux's Debian) from the
+/// latest commit. Reuses the build when that commit was already built.
+pub async fn build_android_server(state: &UpdaterState) -> Result<PathBuf, String> {
+    state.push(format!("• Buscando la última versión en github.com/{REPO}..."));
+    let latest = latest_commit()
+        .await?
+        .ok_or_else(|| "El repositorio todavía no tiene versiones publicadas.".to_string())?;
+    let short = latest.commit[..latest.commit.len().min(7)].to_string();
+    let out = build_dir().join(format!("arm64-{short}"));
+    if out.join("Phantom.Server").is_file() {
+        state.push(format!("• Servidor para Android {short} ya compilado."));
+        return Ok(out);
+    }
+    ensure_dotnet(state).await?;
+    let work = build_dir();
+    let source = work.join("sa");
+    let _ = fs::remove_dir_all(&source);
+    state.push("• Descargando el código del servidor...");
+    let src_zip = work.join(format!("phantom-{short}-arm64.zip"));
+    let url = format!("https://codeload.github.com/{REPO}/zip/{}", latest.commit);
+    download(state, &url, &src_zip, "código").await?;
+    {
+        let (z, d) = (src_zip.clone(), source.clone());
+        tauri::async_runtime::spawn_blocking(move || extract_zip(&z, &d, true))
+            .await
+            .map_err(|e| e.to_string())??;
+    }
+    let _ = fs::remove_file(&src_zip);
+    // Only one Android build is kept.
+    if let Ok(entries) = fs::read_dir(&work) {
+        for e in entries.flatten() {
+            if e.file_name().to_string_lossy().starts_with("arm64-") {
+                let _ = fs::remove_dir_all(e.path());
+            }
+        }
+    }
+    state.push("• Compilando el servidor para Android (tarda unos minutos)...");
+    {
+        let log = Arc::clone(&state.log);
+        let (s, o, c) = (source.clone(), out.clone(), latest.commit.clone());
+        let builder = UpdaterState { busy: AtomicBool::new(true), log };
+        tauri::async_runtime::spawn_blocking(move || publish_rid(&builder, &s, &o, &c, "linux-arm64"))
+            .await
+            .map_err(|e| e.to_string())??;
+    }
+    let _ = fs::remove_dir_all(&source);
+    state.push("• Compilación para Android terminada.");
+    Ok(out)
+}
+
+/// Downloads the official Termux app (GitHub release of termux/termux-app, arm64 build).
+pub async fn download_termux_apk(state: &UpdaterState) -> Result<PathBuf, String> {
+    let v: serde_json::Value = http()?
+        .get("https://api.github.com/repos/termux/termux-app/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| format!("No se pudo consultar Termux en GitHub: {e}"))?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    let asset = v["assets"]
+        .as_array()
+        .and_then(|a| {
+            a.iter().find(|x| {
+                let n = x["name"].as_str().unwrap_or_default();
+                n.contains("arm64-v8a") && n.ends_with(".apk")
+            })
+        })
+        .ok_or("No se encontró el APK de Termux para arm64.")?;
+    let url = asset["browser_download_url"].as_str().unwrap_or_default().to_string();
+    let dest = build_dir().join("termux.apk");
+    state.push("• Descargando Termux (app oficial)...");
+    download(state, &url, &dest, "Termux").await?;
+    Ok(dest)
+}
+
+/// gamecommon.json (the game data key) of this PC's server, if it has one.
+pub fn game_key_path() -> Option<PathBuf> {
+    let p = server_dir().join("gamecommon.json");
+    if p.is_file() {
+        return Some(p);
+    }
+    ensure_game_key(None);
+    p.is_file().then_some(p)
 }
