@@ -1,5 +1,5 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Simroom;
 
@@ -9,56 +9,57 @@ public class SimpleModeStart : LobbyMessage
     protected override async Task HandleAsync()
     {
         await ReadData<ReqStartSimRoomSimpleMode>();
-        User user = GetUser();
-
-        // ResStartSimRoomSimpleMode Fields
-        //  SimRoomResult Result
-        //  RepeatedField<NetSimRoomEvent> Events
-        //  NextSimpleModeBuffSelectionInfo
-
-        ResStartSimRoomSimpleMode response = new()
-        {
-            Result = SimRoomResult.Success,
-            // NextSimpleModeBuffSelectionInfo = new()
-            // {
-            //     BuffOptions = { user.ResetableData.SimRoomData.LegacyBuffs }
-            // }
-        };
-
-
-        // Events
-        try
-        {
-            user.ResetableData.SimRoomData.Entered = true;
-            var simRoomEvents = SimRoomHelper.GetSimRoomEvents(user, 5, 3); // 5 = difficulty, 3 = stage
-            if (simRoomEvents is not null)
-            {
-                foreach (var simRoomEvent in simRoomEvents)
-                {
-                    // Check if event is battle and is first order
-                    if (simRoomEvent.EventCase == NetSimRoomEvent.EventOneofCase.Battle && simRoomEvent.Location.Order == 1)
-                    {
-                        var location = simRoomEvent.Location;
-                        if (location is null) continue;
-                        SimRoomHelper.GetBuffOptions(user, location);
-                    }
-                }
-                JsonDb.Save();
-
-                var userSimRoomEvents = user.ResetableData.SimRoomData.Events;
-                if (userSimRoomEvents is not null)
-                {
-                    simRoomEvents = [.. userSimRoomEvents.Select(SimRoomHelper.MToNet)];
-                }
-                // Add events to response
-                response.Events.AddRange(simRoomEvents);
-            }
-        }
-        catch (Exception ex)
-        {
-            Logging.WriteLine($"SimpleModeStart Events Exception: {ex.Message}", LogType.Error);
-        }
-
+        var user = GetUser();
+        ResStartSimRoomSimpleMode response;
+        lock (user)
+            response = Start(user);
         await WriteDataAsync(response);
+    }
+
+    private static ResStartSimRoomSimpleMode Start(User user)
+    {
+        user.ResetDataIfNeeded();
+        var response = new ResStartSimRoomSimpleMode { Result = SimRoomResult.Reset };
+        var room = user.ResetableData.SimRoomData;
+        if (room.Entered)
+        {
+            if (!room.SimpleMode)
+                return response;
+        }
+        else
+        {
+            if (SimRoomRun.SimpleChapter() is not { } chapter)
+                return response;
+
+            var oldEvents = room.Events;
+            room.Events = [];
+            if (SimRoomHelper.GetSimRoomEvents(user, chapter.DifficultyId, chapter.Chapter).Count == 0)
+            {
+                room.Events = oldEvents;
+                return response;
+            }
+
+            room.Entered = true;
+            room.SimpleMode = true;
+            room.SimpleBuffSelectionPending = false;
+            room.CurrentDifficulty = chapter.DifficultyId;
+            room.CurrentChapter = chapter.Chapter;
+            room.Buffs = [];
+            room.RemainingHps = [];
+            room.CurrentSeasonData.IsOverclock = false;
+            foreach (var roomEvent in room.Events.Where(entry => entry.Battle.Id > 0 && entry.Location.Order == 1))
+            {
+                roomEvent.Battle.Progress = (int)SimRoomBattleEventProgress.RewardWaiting;
+                roomEvent.Battle.RemainingTargetHealth = 0;
+                SimRoomHelper.GetBuffOptions(user, SimRoomHelper.MToNet(roomEvent).Location);
+            }
+            user.AddTrigger(Trigger.SimulationRoomStart, 1);
+            JsonDb.Save();
+        }
+
+        response.Events.AddRange(room.Events.Select(SimRoomHelper.MToNet));
+        response.NextSimpleModeBuffSelectionInfo = SimRoomRun.SimpleSelection(user);
+        response.Result = SimRoomResult.Success;
+        return response;
     }
 }

@@ -1,5 +1,5 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Simroom;
 
@@ -10,31 +10,28 @@ public class SimpleModeSkipAll : LobbyMessage
     {
         await ReadData<ReqSkipAllSimRoomSimpleMode>();
         var user = GetUser();
-
-        // ResSkipAllSimRoomSimpleMode Fields
-        //  SimRoomResult Result
-        //  NetRewardData Reward
-        //  NetRewardData RewardByRewardUpEvent
-
-        ResSkipAllSimRoomSimpleMode response = new()
+        var response = new ResSkipAllSimRoomSimpleMode { Result = SimRoomResult.Reset };
+        lock (user)
         {
-            Result = SimRoomResult.Success
-        };
-
-        // Reward
-        try
-        {
-            user.ResetableData.SimRoomData.CurrentDifficulty = 5;
-            user.ResetableData.SimRoomData.CurrentChapter = 3;
-            var reward = SimRoomHelper.SimRoomReceivedReward(user, 5, 3); // 5 = difficulty, 3 = stage
-            if (reward is not null) response.Reward = reward;
+            user.ResetDataIfNeeded();
+            var room = user.ResetableData.SimRoomData;
+            if ((!room.Entered || room.SimpleMode) && SimRoomRun.SimpleChapter() is { } chapter)
+            {
+                bool alreadyReceived = room.ReceivedRewardChapters.Any(entry => entry.Difficulty == chapter.DifficultyId &&
+                    entry.Chapter == chapter.Chapter);
+                room.CurrentDifficulty = chapter.DifficultyId;
+                room.CurrentChapter = chapter.Chapter;
+                room.CurrentSeasonData.IsOverclock = false;
+                response.Reward = SimRoomHelper.SimRoomReceivedReward(user, chapter.DifficultyId, chapter.Chapter);
+                room.Entered = false;
+                room.SimpleMode = false;
+                room.SimpleBuffSelectionPending = false;
+                if (!alreadyReceived)
+                    user.AddTrigger(Trigger.SimulationRoomClearWithoutCondition, 1);
+                JsonDb.Save();
+                response.Result = SimRoomResult.Success;
+            }
         }
-        catch (Exception ex)
-        {
-            Logging.WriteLine($"SkipAllSimpleMode Reward Exception: {ex.Message}", LogType.Error);
-        }
-
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

@@ -733,6 +733,10 @@ public class GameData
     public readonly Dictionary<int, SimulationRoomOverclockOptionRecord> SimulationRoomOcOptionTable = [];
     [LoadRecord("SimulationRoomOcSeasonTable.json", "Id")]
     public readonly Dictionary<int, SimulationRoomOverclockSeasonRecord> SimulationRoomOcSeasonTable = [];
+    [LoadRecord("BoostManagerTable.json", "Id")]
+    public readonly Dictionary<int, BoostManagerRecord_Raw> BoostManagerTable = [];
+    [LoadRecord("BoostBuffTable.json", "Id")]
+    public readonly Dictionary<int, BoostBuffRecord_Raw> BoostBuffTable = [];
 
     // MiniGame AZX Tables
     [LoadRecord("EventAZXAppleGameMissionTable.json", "Id")]

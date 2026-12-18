@@ -1,3 +1,5 @@
+using Phantom.Server.Database;
+
 namespace Phantom.Server.LobbyServer.Simroom;
 
 [GameRequest("/simroom/selectevent")]
@@ -5,15 +7,20 @@ public class SelectEvent : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        // { "location": { "chapter": 3, "stage": 1, "order": 3 }, "event": 111021115 }
-        ReqSelectSimRoomEvent req = await ReadData<ReqSelectSimRoomEvent>();
-        // User user = GetUser();
-
-        ResSelectSimRoomEvent response = new()
+        var request = await ReadData<ReqSelectSimRoomEvent>();
+        var user = GetUser();
+        var result = SimRoomResult.Reset;
+        lock (user)
         {
-            Result = SimRoomResult.Success,
-        };
-
-        await WriteDataAsync(response);
+            user.ResetDataIfNeeded();
+            if (SimRoomRun.FindEvent(user, request.Location, request.Event) is { } roomEvent &&
+                (roomEvent.Selected || SimRoomRun.CanStart(user, roomEvent)))
+            {
+                SimRoomRun.Select(user, roomEvent);
+                JsonDb.Save();
+                result = SimRoomResult.Success;
+            }
+        }
+        await WriteDataAsync(new ResSelectSimRoomEvent { Result = result });
     }
 }
