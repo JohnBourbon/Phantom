@@ -1,4 +1,4 @@
-using Phantom.Server.Models;
+using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Intercept;
 
@@ -24,24 +24,24 @@ public class AnomalousFastClear : LobbyMessage
         string batch = $"anomalous:{req.InterceptAnomalousId}:{req.Count}";
         var response = new ResFastClearInterceptAnomalous
         {
-            TodayRemainingTickets = state.AnomalousTickets,
-            MaxTicketCount = InterceptionAttemptState.MaxAnomalousTickets
+            TodayRemainingTickets = daily.InterceptionTickets,
+            MaxTicketCount = JsonDb.Instance.MaxInterceptionCount
         };
         if (state.QuickClears.TryGetValue(batch, out long damage))
         {
             response.DamageDealt = damage;
             response.RewardList.AddRange(InterceptionMissionProgress.ReadRewards(state, batch));
         }
-        else if (req.Count > 0 && req.Count <= state.AnomalousTickets &&
+        else if (req.Count > 0 && req.Count <= daily.InterceptionTickets &&
             state.AnomalousDamage.TryGetValue(req.InterceptAnomalousId, out damage))
         {
             var batches = new Dictionary<string, long>(state.QuickClears) { [batch] = damage };
-            state = state with { AnomalousTickets = state.AnomalousTickets - req.Count, QuickClears = batches };
+            state = state with { QuickClears = batches };
             response.RewardList.AddRange(InterceptionMissionProgress.SaveAcceptedClear(
-                user, state, daily.InterceptionTickets, req.Count, batch,
+                user, state, daily.InterceptionTickets - req.Count, req.Count, batch,
                 inventory => InterceptionRewards.Anomalous(inventory, req.InterceptAnomalousId, damage)));
             response.DamageDealt = damage;
-            response.TodayRemainingTickets = state.AnomalousTickets;
+            response.TodayRemainingTickets = daily.InterceptionTickets;
         }
         return response;
     }

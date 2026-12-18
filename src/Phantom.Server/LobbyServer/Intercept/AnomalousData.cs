@@ -1,4 +1,4 @@
-using Phantom.Server.Models;
+using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Intercept;
 
@@ -18,8 +18,8 @@ public class GetAnomalousData : LobbyMessage
             response = new()
             {
                 InterceptAnomalousManagerId = 101,
-                TodayRemainingTickets = state.AnomalousTickets,
-                MaxTicketCount = InterceptionAttemptState.MaxAnomalousTickets
+                TodayRemainingTickets = user.ResetableData.InterceptionTickets,
+                MaxTicketCount = JsonDb.Instance.MaxInterceptionCount
             };
             foreach (var (id, damage) in state.AnomalousDamage)
                 response.ThisWeekClearData.Add(new ResInterceptAnomalousData.Types.ClearData

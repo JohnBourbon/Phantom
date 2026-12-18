@@ -768,6 +768,7 @@ public class User
             LastReset = DateTime.UtcNow;
             ResetableData = new()
             {
+                InterceptionTickets = JsonDb.Instance.MaxInterceptionCount,
                 InterceptionAttempts = new()
                 {
                     AnomalousDamage = ResetableData.InterceptionAttempts.AnomalousDamage,
@@ -793,6 +794,16 @@ public class User
             needsSave = true;
         }
 
+
+        if (ResetableData.InterceptionAttempts.AnomalousTickets is int legacyAnomalousTickets)
+        {
+            const int legacyLimit = InterceptionAttemptState.LegacyMaxAnomalousTickets;
+            int spentInAnomaly = legacyLimit - Math.Clamp(legacyAnomalousTickets, 0, legacyLimit);
+            int remainingNormalTickets = Math.Clamp(ResetableData.InterceptionTickets, 0, JsonDb.Instance.MaxInterceptionCount);
+            ResetableData.InterceptionTickets = Math.Max(0, remainingNormalTickets - spentInAnomaly);
+            ResetableData.InterceptionAttempts = ResetableData.InterceptionAttempts with { AnomalousTickets = null };
+            needsSave = true;
+        }
 
         if (needsSave)
         {
