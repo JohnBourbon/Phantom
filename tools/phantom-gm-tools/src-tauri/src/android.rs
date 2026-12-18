@@ -942,7 +942,7 @@ pub fn get_termux_logs(custom_adb: Option<&str>, serial: &str) -> Result<Vec<Str
         &adb,
         serial,
         &format!(
-            "echo '=== ROUTE LOG ==='; tail -n 25 {r} 2>/dev/null; echo '=== PHANTOM SERVER LOG ==='; tail -n 120 {s} 2>/dev/null",
+            "echo '=== ROUTE LOG ==='; tail -n 25 {r} 2>/dev/null; echo '=== PHANTOM SERVER LOG ==='; tail -n 120 {s} 2>/dev/null; exit 0",
             r = ROUTE_LOG_ANDROID,
             s = SERVER_LOG_ANDROID
         ),

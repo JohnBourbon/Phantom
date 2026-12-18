@@ -105,11 +105,17 @@ inject_nikke() {
 # Android caches a failed lookup for a while. If one of NIKKE's names ever fails (a network
 # change, a moment before the redirect was in place), the game cannot find the server until
 # that entry expires. When that happens, reconnect the network to clear the cache.
+LAST_HEAL=0
 heal_dns() {
+  # Away from home with no REMOTE, NIKKE's names have no address on purpose: nothing to repair.
+  case "$TARGET" in ""|none) return 0;; esac
+  # Never reconnect more than once every 10 minutes, whatever happens.
+  NOW=$(date +%s); [ $((NOW - LAST_HEAL)) -lt 600 ] && return 0
   ping -c1 -W1 global-lobby.nikke-kr.com 2>&1 | grep -q "unknown host" || return 0
   # No network at all: nothing to repair.
   ping -c1 -W1 google.com 2>&1 | grep -q "unknown host" && return 0
   echo "$(date) stale DNS cache for NIKKE, reconnecting the network" >> /data/local/tmp/nikke_phantom_route.log
+  LAST_HEAL=$NOW
   if ip -4 addr show wlan0 2>/dev/null | grep -q inet; then
     cmd wifi set-wifi-enabled disabled; sleep 2; cmd wifi set-wifi-enabled enabled
   else
