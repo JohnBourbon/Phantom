@@ -233,6 +233,8 @@ public class User
 
     //解放
     public Dictionary<int, NetLiberateData> LiberateDatas { get; set; } = [];
+    public long LiberateRerollDay { get; set; }
+    public HashSet<string> LiberateRerolledSlots { get; set; } = [];
     public List<int> OpenLiberateTypeIdList { get; set; } = [];
     public int CurCharacterIdId { get; set; } = 0;
 

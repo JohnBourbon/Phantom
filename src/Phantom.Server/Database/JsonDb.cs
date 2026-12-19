@@ -3,6 +3,7 @@ using Phantom.Server.Models;
 using Phantom.Server.Data;
 using Phantom.Server.Utils;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 using Paseto;
 using Paseto.Builder;
 
@@ -17,6 +18,24 @@ internal partial class JsonDb
     public static byte[] ServerPublicKey = Convert.FromBase64String("04hFDd1e/BOEF2h4b0MdkX2h6W5REeqyW+0r9+eSeh0=");
 
     private const string CoreStateKey = "core";
+    private static readonly JsonSerializerSettings SaveReadSettings = new()
+    {
+        ContractResolver = new SaveReadContractResolver()
+    };
+
+    private sealed class SaveReadContractResolver : DefaultContractResolver
+    {
+        protected override JsonProperty CreateProperty(System.Reflection.MemberInfo member, MemberSerialization memberSerialization)
+        {
+            var property = base.CreateProperty(member, memberSerialization);
+            // Shared-ticket saves can contain null for the former separate balance.
+            if (member.DeclaringType == typeof(InterceptionAttemptState) &&
+                member.Name == nameof(InterceptionAttemptState.AnomalousTickets))
+                property.NullValueHandling = NullValueHandling.Ignore;
+
+            return property;
+        }
+    }
     private static readonly object SaveLock = new();
     // Last JSON written per user / for the core state, so Save() only writes what changed.
     private static readonly Dictionary<ulong, string> SavedUserJson = [];
@@ -76,7 +95,7 @@ internal partial class JsonDb
         info.Users = [];
         foreach (var row in context.UserGameData.AsNoTracking().AsEnumerable().OrderBy(x => x.UserId))
         {
-            var user = JsonConvert.DeserializeObject<User>(row.Data);
+            var user = JsonConvert.DeserializeObject<User>(row.Data, SaveReadSettings);
             if (user == null)
             {
                 Logging.Warn($"Could not read the game save of user {row.UserId}; skipping it.");
@@ -107,7 +126,7 @@ internal partial class JsonDb
             text = text.Replace("Char_Select_02_Ticket", "CharSelect02Ticket");
         }
 
-        var info = JsonConvert.DeserializeObject<CoreInfo>(text)
+        var info = JsonConvert.DeserializeObject<CoreInfo>(text, SaveReadSettings)
             ?? throw new Exception("Failed to read db.json");
 
         Logging.WriteLine($"Moving db.json ({info.Users.Count} users) into the database...");
