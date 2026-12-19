@@ -95,6 +95,8 @@ const T: Record<string, [string, string, string]> = {
   'Baneado': ['Banned', 'BAN 済み', '已封禁'],
   'Sick Pulls (SSR)': ['Sick Pulls (SSR)', '神引き (SSR)', '欧皇抽卡 (SSR)'],
   'Consultas ilimitadas': ['Unlimited Advise', '相談無制限', '无限咨询'],
+  'Completar construcciones al cargar Outpost o Lobby': ['Complete construction when loading Outpost or Lobby', 'Outpostまたはロビーの読み込み時に建設を完了', '加载前哨基地或大厅时完成建造'],
+  'Completar asistencia de Login Stamp': ['Complete Login Stamp attendance', 'ログインスタンプの出席を完了', '完成登录签到'],
   'Opciones de juego': ['Gameplay options', 'ゲームオプション', '游戏选项'],
   'Guardar opciones': ['Save options', 'オプションを保存', '保存选项'],
   'Opciones de juego de esta cuenta. Se aplican al guardar.': ['Gameplay options for this account. Applied when you save.', 'このアカウントのゲームオプション。保存すると適用されます。', '此账号的游戏选项。保存后生效。'],

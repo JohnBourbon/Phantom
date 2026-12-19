@@ -37,6 +37,8 @@ type UserSummary = {
   isBanned: boolean;
   sickpulls: boolean;
   unlimitedAdvise?: boolean;
+  completeOutpostConstructionOnLoad?: boolean;
+  completeLoginStampAttendance?: boolean;
   characterCount: number;
   lastNormalStageCleared: number;
 };
@@ -191,6 +193,8 @@ export default function GMApp() {
   const [editIsBanned, setEditIsBanned] = createSignal(false);
   const [editSickpulls, setEditSickpulls] = createSignal(false);
   const [editUnlimitedAdvise, setEditUnlimitedAdvise] = createSignal(false);
+  const [editOutpostConstruction, setEditOutpostConstruction] = createSignal(false);
+  const [editLoginStamp, setEditLoginStamp] = createSignal(false);
   const [accountPane, setAccountPane] = createSignal<'profile' | 'mods'>('profile');
 
   // Characters & Overload Gear
@@ -438,6 +442,8 @@ export default function GMApp() {
     setEditIsBanned(u.isBanned);
     setEditSickpulls(u.sickpulls);
     setEditUnlimitedAdvise(!!u.unlimitedAdvise);
+    setEditOutpostConstruction(!!u.completeOutpostConstructionOnLoad);
+    setEditLoginStamp(!!u.completeLoginStampAttendance);
     setCharDetail(null);
     try {
       const cur = await api<{ currencies: CurrencyRow[]; availableTypes: CurrencyTypeOption[] }>(
@@ -460,6 +466,8 @@ export default function GMApp() {
         isBanned: editIsBanned(),
         sickpulls: editSickpulls(),
         unlimitedAdvise: editUnlimitedAdvise(),
+        completeOutpostConstructionOnLoad: editOutpostConstruction(),
+        completeLoginStampAttendance: editLoginStamp(),
       });
       notify(`Cuenta #${id} actualizada.`);
       await refreshUsers();
@@ -1029,6 +1037,12 @@ export default function GMApp() {
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
                           <input type="checkbox" class="accent-[#e5b94c]" checked={editUnlimitedAdvise()} onChange={(e) => setEditUnlimitedAdvise(e.currentTarget.checked)} /> {tr('Consultas ilimitadas')}
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" class="accent-[#e5b94c]" checked={editOutpostConstruction()} onChange={(e) => setEditOutpostConstruction(e.currentTarget.checked)} /> {tr('Completar construcciones al cargar Outpost o Lobby')}
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" class="accent-[#e5b94c]" checked={editLoginStamp()} onChange={(e) => setEditLoginStamp(e.currentTarget.checked)} /> {tr('Completar asistencia de Login Stamp')}
                         </label>
                       </div>
                       <div class="pt-2 border-t border-white/[0.06]">
