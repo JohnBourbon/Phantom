@@ -6,6 +6,14 @@ namespace Phantom.Server.LobbyServer.Outpost;
 [GameRequest("/outpost/building")]
 public class BuildBuilding : LobbyMessage
 {
+    // Older saves used the server's catalog IDs for rows whose static-data IDs end in 01.
+    internal static int GetConstructionId(int buildingId)
+    {
+        return buildingId % 100 == 0 && GetBuildingCost(buildingId) != null
+            ? buildingId + 1
+            : buildingId;
+    }
+
     private static BuildingCost? GetBuildingCost(int buildingId)
     {
         // Existing server construction catalog.
@@ -51,17 +59,19 @@ public class BuildBuilding : LobbyMessage
 
         lock (user)
         {
-            BuildingCost? cost = GetBuildingCost(req.BuildingId);
-            if (cost != null && OutpostLayout.IsEditableSlot(req.PositionId))
+            int constructionId = GetConstructionId(req.BuildingId);
+            BuildingCost? cost = constructionId % 100 == 1 ? GetBuildingCost(constructionId - 1) : null;
+            if (cost != null && OutpostLayout.IsEditableSlot(user, req.PositionId))
             {
                 OutpostLayout.EnsureInitialized(user);
                 var current = user.OutpostBuildings.FirstOrDefault(
-                    building => building.SlotId == req.PositionId || building.BuildingId == req.BuildingId);
+                    building => building.SlotId == req.PositionId ||
+                    GetConstructionId(building.BuildingId) == constructionId);
 
                 if (current != null)
                 {
                     // A retried request for the same building and slot returns the saved timestamps.
-                    if (current.SlotId == req.PositionId && current.BuildingId == req.BuildingId)
+                    if (current.SlotId == req.PositionId && GetConstructionId(current.BuildingId) == constructionId)
                     {
                         response.StartAt = current.StartAt;
                         response.CompleteAt = current.CompleteAt;
@@ -75,7 +85,7 @@ public class BuildBuilding : LobbyMessage
                     user.OutpostBuildings.Add(new NetUserOutpostData
                     {
                         SlotId = req.PositionId,
-                        BuildingId = req.BuildingId,
+                        BuildingId = constructionId,
                         StartAt = response.StartAt,
                         CompleteAt = response.CompleteAt
                     });

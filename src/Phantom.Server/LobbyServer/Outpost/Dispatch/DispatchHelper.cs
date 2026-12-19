@@ -34,21 +34,38 @@ public class DispatchHelper
 
     public static void SyncDispatchLevel(User user)
     {
-        var completed = user.CompletedTacticAcademyLessons;
-        int count = 0;
-        foreach (var lid in completed.Distinct())
+        var lessons = GameData.Instance.TacticAcademyLessons;
+        int normalLevel = 1;
+        int collectionLevel = 0;
+        int favoriteLevel = 0;
+        foreach (int lessonId in user.CompletedTacticAcademyLessons.Distinct())
         {
-            GameData.Instance.TacticAcademyLessons.TryGetValue(lid, out var lesson);
-            if (lesson != null && lesson.LessonType == LessonType.Dispatch)
-                count++;
+            if (!lessons.TryGetValue(lessonId, out var lesson) || lesson.LessonReward == null)
+                continue;
+
+            foreach (var reward in lesson.LessonReward)
+            {
+                switch (lesson.LessonType)
+                {
+                    case LessonType.Dispatch:
+                        normalLevel = Math.Max(normalLevel, reward.LessonRewardId);
+                        break;
+                    case LessonType.DispatchCollection:
+                        collectionLevel = Math.Max(collectionLevel, reward.LessonRewardId);
+                        break;
+                    case LessonType.DispatchFavorite:
+                        favoriteLevel = Math.Max(favoriteLevel, reward.LessonRewardId);
+                        break;
+                }
+            }
         }
-        int newLv = Math.Max(1, count);
-        if (newLv != user.DispatchLv)
+        if (normalLevel != user.DispatchLv || collectionLevel != user.DispatchCollectionLv ||
+            favoriteLevel != user.DispatchFavoriteLv)
         {
-            user.DispatchLv = newLv;
-            user.DispatchCollectionLv = newLv;
-            user.DispatchFavoriteLv = newLv;
-            user.UserDispatchData.Today = 0;
+            user.DispatchLv = normalLevel;
+            user.DispatchCollectionLv = collectionLevel;
+            user.DispatchFavoriteLv = favoriteLevel;
+            user.UserDispatchData.RefreshForAcademy = true;
         }
     }
 }

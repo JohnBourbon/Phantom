@@ -129,6 +129,9 @@ public class GameData
     [LoadRecord("TacticAcademyFunctionTable.json", "Id")]
     public readonly Dictionary<int, TacticAcademyFunctionRecord> TacticAcademyLessons = [];
 
+    [LoadRecord("OutpostBuildingSlotTable.json", "Id")]
+    public readonly Dictionary<int, OutpostBuildingSlotRecord> OutpostBuildingSlots = [];
+
     [LoadRecord("SIdeStoryStageTable.json", "Id")]
     public readonly Dictionary<int, SideStoryStageRecord> SidestoryRewardTable = [];
 

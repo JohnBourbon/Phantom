@@ -21,7 +21,7 @@ public class SetBuildingDone : LobbyMessage
                     JsonDb.Save();
 
                 if (building.IsDone)
-                    response.BuildingId = building.BuildingId;
+                    response.BuildingId = BuildBuilding.GetConstructionId(building.BuildingId);
             }
         }
 

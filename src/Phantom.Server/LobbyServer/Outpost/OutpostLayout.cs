@@ -1,4 +1,5 @@
 using Phantom.Server.Database;
+using Phantom.Server.Data;
 
 namespace Phantom.Server.LobbyServer.Outpost;
 
@@ -20,9 +21,37 @@ internal static class OutpostLayout
         [38] = 33601
     };
 
-    internal static bool IsFixedBuilding(int buildingId) => InitialBuildings.ContainsValue(buildingId);
+    internal static bool IsFixedBuilding(int buildingId) =>
+        InitialBuildings.ContainsValue(BuildBuilding.GetConstructionId(buildingId));
 
-    internal static bool IsEditableSlot(int slotId) => slotId > 0 && !InitialBuildings.ContainsKey(slotId);
+    internal static bool IsEditableSlot(User user, int slotId)
+    {
+        if (slotId <= 0 || InitialBuildings.ContainsKey(slotId))
+            return false;
+
+        // Preserve access to occupied positions written by older servers.
+        if (user.OutpostBuildings?.Any(building => building.SlotId == slotId) == true)
+            return true;
+
+        int academySlots = user.GetAcademyRewards(LessonType.BuildingSlot)
+            .Sum(reward => Math.Max(0, reward.LessonRewardValue));
+        var slots = GameData.Instance.OutpostBuildingSlots;
+        if (slots.Count > 0)
+        {
+            var editableSlots = slots.Keys.Where(id => id > 0 && !InitialBuildings.ContainsKey(id))
+                .Order().ToArray();
+            int totalAcademySlots = GameData.Instance.TacticAcademyLessons.Values
+                .Where(lesson => lesson.LessonType == LessonType.BuildingSlot)
+                .SelectMany(lesson => lesson.LessonReward ?? [])
+                .Sum(reward => Math.Max(0, reward.LessonRewardValue));
+            // The slot table includes both the starting positions and the Academy unlocks.
+            int startingSlots = Math.Max(0, editableSlots.Length - totalAcademySlots);
+            return editableSlots.Take(startingSlots + academySlots).Contains(slotId);
+        }
+
+        int editablePosition = slotId - InitialBuildings.Keys.Count(fixedSlot => fixedSlot < slotId);
+        return editablePosition <= 7 + academySlots;
+    }
 
     internal static NetUserOutpostData[] GetSnapshot(User user)
     {
@@ -37,7 +66,12 @@ internal static class OutpostLayout
             if (changed)
                 JsonDb.Save();
 
-            return user.OutpostBuildings.Select(building => building.Clone()).ToArray();
+            return user.OutpostBuildings.Select(building =>
+            {
+                var snapshot = building.Clone();
+                snapshot.BuildingId = BuildBuilding.GetConstructionId(snapshot.BuildingId);
+                return snapshot;
+            }).ToArray();
         }
     }
 

@@ -1,4 +1,5 @@
 using Phantom.Server.Data;
+using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Character;
 
@@ -10,16 +11,12 @@ public class GetSynchrodevice : LobbyMessage
         ReqGetSynchroData req = await ReadData<ReqGetSynchroData>();
         User user = GetUser();
 
-        if (user.SynchroSlots.Count == 0)
+        SynchroSlot[] slots;
+        lock (user)
         {
-
-            user.SynchroSlots = [
-                new SynchroSlot() { Slot = 1 },
-        new SynchroSlot() { Slot = 2},
-        new SynchroSlot() { Slot = 3 },
-        new SynchroSlot() { Slot = 4 },
-        new SynchroSlot() { Slot = 5 },
-    ];
+            if (user.EnsureSynchroSlots())
+                JsonDb.Save();
+            slots = user.SynchroSlots.OrderBy(slot => slot.Slot).ToArray();
         }
 
         List<CharacterModel> highestLevelCharacters = [.. user.Characters.OrderByDescending(x => x.Level).Take(5)];
@@ -34,7 +31,7 @@ public class GetSynchrodevice : LobbyMessage
             response.Synchro.StandardCharacters.Add(new NetUserCharacterData() { Default = new() { Csn = item.Csn, Skill1Lv = item.Skill1Lvl, Skill2Lv = item.Skill2Lvl, CostumeId = item.CostumeId, Lv = item.Level, Grade = item.Grade, Tid = item.Tid, UltiSkillLv = item.UltimateLevel }, IsSynchro = user.GetSynchro(item.Csn) });
         }
 
-        foreach (SynchroSlot item in user.SynchroSlots)
+        foreach (SynchroSlot item in slots)
         {
             response.Synchro.Slots.Add(new NetSynchroSlot() { Slot = item.Slot, AvailableRegisterAt = 1, Csn = item.CharacterSerialNumber });
         }

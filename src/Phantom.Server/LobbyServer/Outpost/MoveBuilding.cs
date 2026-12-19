@@ -14,13 +14,14 @@ public class MoveBuilding : LobbyMessage
         {
             if (req.SrcPositionId != req.DstPositionId &&
                 req.SrcPositionId > 0 &&
-                OutpostLayout.IsEditableSlot(req.DstPositionId))
+                OutpostLayout.IsEditableSlot(user, req.DstPositionId))
             {
                 OutpostLayout.EnsureInitialized(user);
                 var source = user.OutpostBuildings.FirstOrDefault(building => building.SlotId == req.SrcPositionId);
                 var destination = user.OutpostBuildings.FirstOrDefault(building => building.SlotId == req.DstPositionId);
 
-                if (CanMove(source) && (destination == null || (OutpostLayout.IsEditableSlot(req.SrcPositionId) && CanMove(destination))))
+                if (CanMove(source) && (destination == null ||
+                    (OutpostLayout.IsEditableSlot(user, req.SrcPositionId) && CanMove(destination))))
                 {
                     source!.SlotId = req.DstPositionId;
                     if (destination != null)

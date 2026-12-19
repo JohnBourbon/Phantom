@@ -27,7 +27,8 @@ internal static class InterceptionMissionProgress
         User inventory = new()
         {
             Items = user.Items.Select(item => item.CopyForInventoryReward()).ToList(),
-            Currency = new(user.Currency)
+            Currency = new(user.Currency),
+            CompletedTacticAcademyLessons = [.. user.CompletedTacticAcademyLessons]
         };
         var rewards = new NetInterceptSingleBattleReward[count];
         for (int i = 0; i < count; i++)

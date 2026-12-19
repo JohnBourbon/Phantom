@@ -65,6 +65,44 @@ public class User
             { CurrencyType.ContentStamina, 2 }
         };
     public List<SynchroSlot> SynchroSlots { get; set; } = [];
+    public int AdditionalSynchroSlots { get; set; }
+
+    internal bool EnsureSynchroSlots()
+    {
+        int slotCount = GetSynchroSlotCount();
+        var existingSlots = SynchroSlots.Select(slot => slot.Slot).ToHashSet();
+        bool changed = false;
+        for (int slot = 1; slot <= slotCount; slot++)
+        {
+            if (existingSlots.Add(slot))
+            {
+                SynchroSlots.Add(new SynchroSlot { Slot = slot });
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    private int GetSynchroSlotCount() => 5 + AdditionalSynchroSlots +
+        GetAcademyRewards(LessonType.SynchroDevice).Sum(reward => Math.Max(0, reward.LessonRewardValue));
+
+    internal int GetNextSynchroSlot()
+    {
+        int next = GetSynchroSlotCount() + 1;
+        var existing = SynchroSlots.Select(slot => slot.Slot).ToHashSet();
+        while (existing.Contains(next))
+            next++;
+        return next;
+    }
+
+    internal SynchroSlot UnlockAdditionalSynchroSlot(int slotNumber)
+    {
+        AdditionalSynchroSlots += slotNumber - GetSynchroSlotCount();
+        var slot = new SynchroSlot { Slot = slotNumber };
+        SynchroSlots.Add(slot);
+        return slot;
+    }
     public bool SynchroDeviceUpgraded { get; set; } = false;
     public int SynchroDeviceLevel { get; set; } = 200;
     public Dictionary<int, RecycleRoomResearchProgress> ResearchProgress { get; set; } = [];
@@ -143,6 +181,19 @@ public class User
     public Dictionary<int,int> GachaPityBannerExecuteCount { get; set; } = new();
 
     public List<int> CompletedTacticAcademyLessons { get; set; } = [];
+
+    internal LessonRewardData[] GetAcademyRewards(LessonType type)
+    {
+        lock (this)
+        {
+            var lessons = GameData.Instance.TacticAcademyLessons;
+            return CompletedTacticAcademyLessons.Distinct()
+                .Select(id => lessons.GetValueOrDefault(id))
+                .Where(lesson => lesson?.LessonType == type)
+                .SelectMany(lesson => lesson!.LessonReward ?? [])
+                .ToArray();
+        }
+    }
     public List<int> CompletedSideStoryStages { get; set; } = [];
     public HashSet<int> ClaimedSideStoryRecommendations { get; set; } = [];
     public List<int> ViewedSideStoryStages { get; set; } = [];
