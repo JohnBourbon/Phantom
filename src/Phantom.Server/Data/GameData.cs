@@ -140,6 +140,9 @@ public class GameData
     public readonly Dictionary<int, DispatchResetRecord> DispatchResetTable = [];
     [LoadRecord("DispatchBoardTable.json", "Id")]
     public readonly Dictionary<int, DispatchBoardRecord> DispatchBoardTable = [];
+    [LoadRecord("OutpostFastBattleTable.json", "FastbattleCondition")]
+    public readonly Dictionary<int, OutpostFastBattleRecord> OutpostFastBattles = [];
+
     [LoadRecord("OutpostBattleTable.json", "Id")]
     public readonly Dictionary<int, OutpostBattleRecord> OutpostBattle = [];
 

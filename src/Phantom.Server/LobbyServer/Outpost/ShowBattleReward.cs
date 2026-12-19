@@ -9,6 +9,7 @@ public class ShowBattleReward : LobbyMessage
     {
         ReqShowOutpostBattleReward req = await ReadData<ReqShowOutpostBattleReward>();
         User user = GetUser();
+        user.ResetDataIfNeeded();
 
         var battleTime = NetUtils.GetOutpostBattleTime(DateTime.UtcNow - user.BattleTime);
 
