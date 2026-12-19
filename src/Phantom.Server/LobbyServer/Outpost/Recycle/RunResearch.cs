@@ -12,28 +12,21 @@ public class RunResearch : LobbyMessage
         User user = GetUser();
         ResRecycleRunResearch response = new();
 
-        user.ResearchProgress.TryGetValue(req.Tid, out RecycleRoomResearchProgress? progress);
-
-        // Check progress is null, non-null means research is already unlocked.
-        if (progress is null)
+        lock (user)
         {
-            RecycleResearchStatRecord researchRecord = GameData.Instance.RecycleResearchStats.Values.FirstOrDefault(e => e.Id == req.Tid)
-                ?? throw new Exception("not found research record with tId " + req.Tid);
-            progress = new()
+            if (!user.ResearchProgress.TryGetValue(req.Tid, out var progress) &&
+                GameData.Instance.RecycleResearchStats.TryGetValue(req.Tid, out var research) &&
+                ResearchProgression.CanUnlock(user, research))
             {
-                Attack = researchRecord.Attack,
-                Defense = researchRecord.Defence,
-                Hp = researchRecord.Hp,
-            };
-            user.ResearchProgress.Add(req.Tid, progress);
-        }
-        response.Recycle = new()
-        {
-            Tid = req.Tid,
-            Lv = progress.Level,
-        };
+                progress = new();
+                ResearchProgression.UpdateStats(research, progress);
+                user.ResearchProgress.Add(req.Tid, progress);
+                JsonDb.Save();
+            }
 
-        JsonDb.Save();
+            if (progress != null)
+                response.Recycle = new() { Tid = req.Tid, Lv = progress.Level };
+        }
 
         await WriteDataAsync(response);
     }

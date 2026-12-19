@@ -1,0 +1,6 @@
+id=00_nikke_phantom_route
+name=NIKKE Phantom route
+version=1.0
+versionCode=1
+author=jhon1466
+description=Connects NIKKE to a Phantom server on the local network.

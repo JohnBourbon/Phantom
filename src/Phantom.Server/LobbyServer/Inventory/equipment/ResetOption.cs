@@ -15,7 +15,7 @@ public class ResetOption : LobbyMessage
 
         ResAwakeningResetOption response = new();
 
-        EquipmentAwakeningData? awakening = user.EquipmentAwakenings.FirstOrDefault(x => x.Isn == req.Isn);
+        EquipmentAwakeningData? awakening = user.EquipmentAwakenings.FirstOrDefault(x => x.Isn == req.Isn && !x.IsNewData);
         if (awakening == null)
         {
             await WriteDataAsync(response);
@@ -28,12 +28,15 @@ public class ResetOption : LobbyMessage
         (int optionId, bool isLocked, bool isDisposableLocked)[] slotLockInfo = new (int optionId, bool isLocked, bool isDisposableLocked)[3];
         List<int> lockedOptionStateEffectIds = new();
 
+        AwakeningOptionLockReserveRequest[] reservations = [req.Slot1, req.Slot2, req.Slot3];
         int lockedOptionCount = 0;
         for (int i = 1; i <= 3; i++)
         {
             int currentOptionId = GetOptionIdForSlot(awakening.Option, i);
-            bool isLocked = IsOptionLocked(awakening.Option, i);
-            bool isDisposableLocked = IsOptionDisposableLocked(awakening.Option, i);
+            bool isLocked = IsOptionLocked(awakening.Option, i) ||
+                (currentOptionId != 0 && reservations[i - 1] == AwakeningOptionLockReserveRequest.ReservePermanentLock);
+            bool isDisposableLocked = IsOptionDisposableLocked(awakening.Option, i) ||
+                (currentOptionId != 0 && !isLocked && reservations[i - 1] == AwakeningOptionLockReserveRequest.ReserveDisposableLock);
 
             slotLockInfo[i - 1] = (currentOptionId, isLocked, isDisposableLocked);
 
@@ -42,7 +45,7 @@ public class ResetOption : LobbyMessage
                 lockedOptionCount++;
 
             // Collect locked options for exclusion list
-            if (isLocked && currentOptionId != 0)
+            if ((isLocked || isDisposableLocked) && currentOptionId != 0)
             {
                 AddOptionToExclusionList(currentOptionId, lockedOptionStateEffectIds);
             }
@@ -91,6 +94,7 @@ public class ResetOption : LobbyMessage
             IsNewData = true
         };
 
+        user.EquipmentAwakenings.RemoveAll(entry => entry.Isn == awakening.Isn && entry.IsNewData);
         user.EquipmentAwakenings.Add(newAwakening);
 
         // Add the reset options to the response
@@ -125,9 +129,10 @@ public class ResetOption : LobbyMessage
 
             if (isLocked && !isDisposableLocked)
             {
+                SetOptionForSlot(awakening.Option, i, currentOptionId, true, false);
                 SetOptionForSlot(resetOption, i, currentOptionId, true, false);
             }
-            else if (isLocked && isDisposableLocked)
+            else if (isDisposableLocked)
             {
                 SetOptionForSlot(resetOption, i, currentOptionId, false, false);
 

@@ -13,13 +13,15 @@ public class NoticePopupView : LobbyMessage
         User user = GetUser();
         ResViewEventFieldNoticePopup response = new();
         //Logging.WriteLine($"{req.EventFieldId},{req.EventFieldNoticePopupTableIds}", LogType.Info);
-        var list = req.EventFieldNoticePopupTableIds.ToList();
+        var list = req.EventFieldNoticePopupTableIds.Distinct().Where(id =>
+            GameData.Instance.EventFieldNoticePopupTable.TryGetValue(id, out var popup) &&
+            popup.EventFieldId == req.EventFieldId).ToList();
         if (user.ViewedNoticePopupTableIds.TryGetValue(req.EventFieldId, out var notice))
         {
             notice.AddRangeUnique(list);
         }
         else
-        {            
+        {
             user.ViewedNoticePopupTableIds.TryAdd(req.EventFieldId, list);
         }
         JsonDb.Save();

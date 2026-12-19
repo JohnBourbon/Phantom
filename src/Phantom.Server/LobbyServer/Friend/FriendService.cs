@@ -6,13 +6,14 @@ using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Friend;
 
-internal sealed class FriendService(User user, GameContext context)
+internal sealed class FriendService(User user, GameContext context, IReadOnlyDictionary<ulong, string> guildNames)
 {
     private const int MaxFriends = 30;
     private const int MaxRequests = 30;
     private const int MaxBlocked = 30;
     private const int MaxClaims = 15;
     private const int PointsPerGift = 2;
+    private const int FixedBatchReceivePoints = 100;
 
     // In the client, state 1 appears in the friend list and state 2 appears
     // under Sent regardless of the Type value.
@@ -41,6 +42,7 @@ internal sealed class FriendService(User user, GameContext context)
                 Usn = checked((long)x.ID),
                 Server = 1001,
                 Nickname = names[x.ID] ?? "",
+                GuildName = guildNames.GetValueOrDefault(x.ID) ?? "",
                 Lv = x.userPointData.UserLevel,
                 Icon = x.ProfileIconId,
                 IconPrism = x.ProfileIconIsPrism,
@@ -56,7 +58,7 @@ internal sealed class FriendService(User user, GameContext context)
     {
         var profile = Profiles[id];
         if (JsonDb.GetUser(id) is { } player)
-            profile.TeamCombat = NetUtils.GetDisplayedTeam(player).TeamCombat;
+            profile.TeamCombat = NetUtils.GetDisplayedTeamCombat(player);
         return profile;
     }
 
@@ -126,7 +128,8 @@ internal sealed class FriendService(User user, GameContext context)
                 && FriendCount(x.Key) < MaxFriends && (search == null
                     || (ulong.TryParse(search, out var id) ? x.Key == id
                         : search.Length > 0 && x.Value.Nickname.Contains(search, StringComparison.OrdinalIgnoreCase))))
-            .Select(x => x.Value).OrderByDescending(x => x.LastActionAt).ThenBy(x => x.Usn).Take(30).ToArray();
+            .OrderByDescending(x => x.Value.LastActionAt).ThenBy(x => x.Value.Usn).Take(30)
+            .Select(x => GetProfileWithTeamCombat(x.Key)).ToArray();
     }
 
     public RequestFriendResult Request(ulong target)
@@ -326,22 +329,27 @@ internal sealed class FriendService(User user, GameContext context)
         foreach (var gift in gifts)
         {
             Claim(gift);
-            response.Senders.Add(Profiles[gift.Sender]);
+            response.Senders.Add(GetProfileWithTeamCombat(gift.Sender));
         }
         response.ReceiveCount = gifts.Length;
         if (response.SendCount > 0 || response.ReceiveCount > 0)
-            Save(response.SendCount, response.ReceiveCount);
+        {
+            int? fixedPoints = response.ReceiveCount > 0 && user.FixedSocialPointsOnBatchReceive
+                ? FixedBatchReceivePoints
+                : null;
+            Save(response.SendCount, response.ReceiveCount, fixedPoints);
+        }
         else
             response.Result = FriendshipPointResult.FriendException;
         return response;
     }
 
-    private void Save(int sends = 0, int claims = 0)
+    private void Save(int sends = 0, int claims = 0, int? pointsOverride = null)
     {
         state.Gifts.RemoveAll(x => x.SentDay < PreviousDay);
         AddTrigger(Trigger.SendFriendShipPoint, sends);
         AddTrigger(Trigger.GetFriendShipPoint, claims);
-        JsonDb.SaveFriends(context, state, user, claims * PointsPerGift);
+        JsonDb.SaveFriends(context, state, user, pointsOverride ?? claims * PointsPerGift);
     }
 
     private void AddTrigger(Trigger type, int count)

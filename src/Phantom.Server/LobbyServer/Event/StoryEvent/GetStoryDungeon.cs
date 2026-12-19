@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Event.StoryEvent;
 
 namespace Phantom.Server.LobbyServer.Event.StoryEvent;
 
@@ -8,44 +9,39 @@ public class GetStoryDungeon : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqStoryDungeonEventData req = await ReadData<ReqStoryDungeonEventData>();
-        User user = GetUser();
-
-        // Get user event data, if not exist, create new one
-        if (!user.EventInfo.TryGetValue(req.EventId, out EventData? eventData))
+        var req = await ReadData<ReqStoryDungeonEventData>();
+        var user = GetUser();
+        if (!GameData.Instance.EventStoryTable.Values.Any(x => x.EventId == req.EventId))
         {
-            eventData = new() { LastDay = user.GetDateDay(), FreeTicket = 5 };
-            user.EventInfo.TryAdd(req.EventId, eventData);
+            ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
         }
-
-
-        ResStoryDungeonEventData response = new()
+        var response = new ResStoryDungeonEventData();
+        lock (user)
         {
-            RemainTicket = EventStoryHelper.GetTicket(user, req.EventId),
-            TeamData = new NetUserTeamData
-            {
-                Type = (int)TeamType.StoryEvent
-            },
-        };
-
-        if (user.UserTeams.TryGetValue((int)TeamType.StoryEvent, out NetUserTeamData? teamData))
-        {
-            response.TeamData = teamData;
+            response.RemainTicket = EventStoryHelper.GetTicket(user, req.EventId);
+            response.TeamData = user.UserTeams.TryGetValue((int)TeamType.StoryEvent, out var team)
+                ? team : new NetUserTeamData { Type = (int)TeamType.StoryEvent };
+            var state = user.EventInfo[req.EventId];
+            if (state.LastStage > 0 && !state.ClearedStages.Contains(state.LastStage) &&
+                EventBattle.Resolve(req.EventId, state.LastStage, out _, out _, out _))
+                state.ClearedStages.Add(state.LastStage);
+            foreach (var group in state.ClearedStages
+                .Where(id => EventBattle.Resolve(req.EventId, id, out _, out _, out _))
+                .GroupBy(id =>
+                {
+                    EventBattle.Resolve(req.EventId, id, out _, out var difficulty, out _);
+                    return difficulty.Id;
+                }))
+                response.LastClearedEventStageList.Add(new NetLastClearedEventStageData
+                {
+                    DifficultyId = group.Key,
+                    StageId = group.Max()
+                });
+            // A fresh query opens a new quick battle operation.
+            state.CompletedBattleResponses.Clear();
+            JsonDb.Save();
         }
-        foreach (var stageId in eventData.ClearedStages)
-        {
-            response.LastClearedEventStageList.Add(new NetLastClearedEventStageData()
-            {
-                StageId = stageId
-            });
-        }
-        response.LastClearedEventStageList.Add(new NetLastClearedEventStageData()
-        {
-            StageId = eventData.LastStage
-        });
-        // TODO
-
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

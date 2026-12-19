@@ -2,6 +2,7 @@ using log4net;
 using Phantom.Server.Data;
 using Phantom.Server.Utils;
 using Phantom.Server.Database;
+using Phantom.Server.Services;
 
 namespace Phantom.Server.LobbyServer.PartyMatch;
 
@@ -72,7 +73,7 @@ public class JoinPartyByCode : LobbyMessage
         User user = GetUser();
         ResJoinPartyByCode response = new();
         var party = PartyManager.GetByCode(req.Code);
-        response.Error = party == null ? JoinPartyError.NotFound : PartyManager.Join(party, user.ID);
+        response.Error = party == null ? JoinPartyError.NotFound : PartyManager.Join(party, user.ID, byCode: true);
         if (party != null && response.Error == JoinPartyError.Success)
         {
             response.PartyAssignment = PartyManager.Assignment(party, ctx);
@@ -90,7 +91,11 @@ public class InviteParty : LobbyMessage
         ReqInviteParty req = await ReadData<ReqInviteParty>();
         User user = GetUser();
         var party = PartyManager.Get(req.PartyId);
-        var error = party == null ? InvitePartyError.NotInvitable : PartyManager.Invite(user.ID, (ulong)req.ToUsn, party);
+        var target = req.ToUsn > 0 ? JsonDb.GetUser((ulong)req.ToUsn) : null;
+        var error = party != null && target != null && (req.EventId == 0 || req.EventId == party.EventId) &&
+            PartyDiscovery.CanInvite(user.ID, target)
+            ? PartyManager.Invite(user.ID, target.ID, party)
+            : InvitePartyError.NotInvitable;
         await WriteDataAsync(new ResInviteParty { Error = error });
     }
 }
@@ -101,7 +106,9 @@ public class ListFriendParty : LobbyMessage
     protected override async Task HandleAsync()
     {
         await ReadData<ReqListFriendParty>();
-        await WriteDataAsync(new ResListFriendParty());
+        var response = new ResListFriendParty();
+        response.FriendPartyList.AddRange(PartyDiscovery.For(GetUser().ID, union: false));
+        await WriteDataAsync(response);
     }
 }
 
@@ -111,7 +118,119 @@ public class ListGuildMemberParty : LobbyMessage
     protected override async Task HandleAsync()
     {
         await ReadData<ReqListGuildMemberParty>();
-        await WriteDataAsync(new ResListGuildMemberParty());
+        var response = new ResListGuildMemberParty();
+        response.GuildPartyList.AddRange(PartyDiscovery.For(GetUser().ID, union: true));
+        await WriteDataAsync(response);
+    }
+}
+
+[GameRequest("/partymatch/listinvitablefriend")]
+public class ListInvitableFriend : LobbyMessage
+{
+    protected override async Task HandleAsync()
+    {
+        var req = await ReadData<ReqListInvitableFriend>();
+        var response = new ResListInvitableFriend();
+        var userId = GetUser().ID;
+        response.UserList.AddRange(PartyDiscovery.Invitable(userId, req.EventId, PartyDiscovery.Contacts(userId, union: false)));
+        await WriteDataAsync(response);
+    }
+}
+
+[GameRequest("/partymatch/listinvitableguildmember")]
+public class ListInvitableGuildMember : LobbyMessage
+{
+    protected override async Task HandleAsync()
+    {
+        var req = await ReadData<ReqListInvitableGuildMember>();
+        var response = new ResListInvitableGuildMember();
+        var userId = GetUser().ID;
+        response.UserList.AddRange(PartyDiscovery.Invitable(userId, req.EventId, PartyDiscovery.Contacts(userId, union: true)));
+        await WriteDataAsync(response);
+    }
+}
+
+[GameRequest("/partymatch/searchuser")]
+public class SearchUserForPartyInvite : LobbyMessage
+{
+    protected override async Task HandleAsync()
+    {
+        var req = await ReadData<ReqSearchUserForInvite>();
+        var response = new ResSearchUserForInvite();
+        string keyword = req.SearchKeyWord.Trim();
+        if (keyword.Length > 0)
+        {
+            var candidates = ulong.TryParse(keyword, out ulong id)
+                ? GameContext.Users.Where(user => user.ID == id)
+                : GameContext.Users.Where(user => user.Nickname.ToUpper().Contains(keyword.ToUpperInvariant()));
+            response.UserList.AddRange(PartyDiscovery.Invitable(GetUser().ID, req.EventId,
+                candidates.OrderBy(user => user.ID).Select(user => user.ID)).Take(30));
+        }
+
+        await WriteDataAsync(response);
+    }
+}
+
+internal static class PartyDiscovery
+{
+    internal static HashSet<ulong> Contacts(ulong userId, bool union)
+    {
+        var guild = union ? GuildService.FindMembership(userId) : null;
+        return JsonDb.ReadFriends(_ =>
+        {
+            var friends = JsonDb.Instance.Friends;
+            var ids = union
+                ? guild?.Members.Select(member => member.UserId).ToHashSet() ?? []
+                : friends.Relationships.Where(pair => pair.AcceptedAt.HasValue && pair.Includes(userId))
+                    .Select(pair => pair.Other(userId)).ToHashSet();
+            ids.Remove(userId);
+            ids.ExceptWith(BlockedContacts(userId, friends.Blocks.Select(block => (block.Owner, block.Target))));
+            return ids;
+        });
+
+    }
+
+    private static IEnumerable<ulong> BlockedContacts(ulong userId, IEnumerable<(ulong Owner, ulong Target)> blocks) =>
+        blocks.Where(block => block.Owner == userId || block.Target == userId)
+            .Select(block => block.Owner == userId ? block.Target : block.Owner);
+
+    private static HashSet<ulong> BlockedContacts(ulong userId) => JsonDb.ReadFriends(_ =>
+        BlockedContacts(userId, JsonDb.Instance.Friends.Blocks.Select(block => (block.Owner, block.Target))).ToHashSet());
+
+    internal static bool CanInvite(ulong userId, User target) =>
+        target.ID != userId && !target.IsBanned && !BlockedContacts(userId).Contains(target.ID);
+
+    internal static IEnumerable<NetInvitableUser> Invitable(ulong userId, int eventId, IEnumerable<ulong> candidates)
+    {
+        var excluded = BlockedContacts(userId);
+        excluded.Add(userId);
+        var raid = MultiRaidHelper.RaidForEvent(eventId);
+        int rewardLimit = raid?.RewardLimitCount is > 0 ? raid.RewardLimitCount : 3;
+        foreach (var id in candidates)
+        {
+            if (excluded.Contains(id) || JsonDb.GetUser(id) is not { IsBanned: false } target) continue;
+
+            int rewardedCount = target.ResetableData.MultiRaidRewardedCount.GetValueOrDefault(eventId);
+            yield return new NetInvitableUser
+            {
+                User = LobbyHandler.CreateWholeUserDataFromDbUser(target),
+                RemainRewardCount = Math.Max(0, rewardLimit - rewardedCount)
+            };
+        }
+    }
+
+    internal static IEnumerable<NetAvailableParty> For(ulong userId, bool union)
+    {
+        foreach (var party in PartyManager.Discover(userId, Contacts(userId, union)))
+        {
+            if (JsonDb.GetUser(party.Leader) is not { } leader) continue;
+            yield return new NetAvailableParty
+            {
+                User = LobbyHandler.CreateWholeUserDataFromDbUser(leader),
+                PartyId = party.Id,
+                Code = party.Code
+            };
+        }
     }
 }
 

@@ -15,13 +15,17 @@ public class CloseTrial : LobbyMessage
             PeriodResult = SoloRaidPeriodResult.Success
         };
 
-        try
+        lock (user)
         {
-            SoloRaidHelper.CloseSoloRaid(user, req.RaidId, req.RaidLevel, SoloRaidType.Trial);
-        }
-        catch (Exception ex)
-        {
-            Logging.WriteLine($"CloseSoloRaidTrial Error: {ex.Message}", LogType.Error);
+            try
+            {
+                SoloRaidHelper.CloseSoloRaid(user, req.RaidId, req.RaidLevel, SoloRaidType.Trial);
+            }
+            catch (Exception ex)
+            {
+                response.PeriodResult = SoloRaidPeriodResult.Failure;
+                Logging.WriteLine($"CloseSoloRaidTrial Error: {ex.Message}", LogType.Error);
+            }
         }
 
         await WriteDataAsync(response);

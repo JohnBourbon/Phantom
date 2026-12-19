@@ -63,6 +63,8 @@ public class DbItemData
 
     // For harmony cubes that can be equipped to multiple characters
     public List<long> CsnList { get; set; } = [];
+
+    internal DbItemData CopyForInventoryReward() => (DbItemData)MemberwiseClone();
 }
 
 public class EquipmentAwakeningData
@@ -80,6 +82,15 @@ public class EquipmentAwakeningData
 public class EventData
 {
     public List<string> CompletedScenarios { get; set; } = [];
+    public long StartedAt { get; set; }
+    public List<int> BoxRewardOrders { get; set; } = [];
+    public string LastBoxDrawResponse { get; set; } = "";
+    public int ActiveStage { get; set; }
+    public int ActiveTeam { get; set; }
+    public int ActiveDay { get; set; }
+    public Dictionary<string, string> CompletedBattleResponses { get; set; } = [];
+    public int FastClearReceiptDay { get; set; }
+    public Dictionary<string, string> FastClearReceipts { get; set; } = [];
     public List<int> ClearedStages { get; set; } = []; // List of cleared stage IDs
     public int Diff { get; set; } = 0; // Default value for Diff
     public int LastStage { get; set; } = 0; // Default value for LastStage
@@ -129,7 +140,8 @@ public class CharacterWishlistData
 public class LoginEventData
 {
     public List<int> Days { get; set; } = [];
-    public int LastDay { get; set; } = 0; // Default value for LastDay
+    public int LastDay { get; set; } // Legacy field. Older builds overwrite it when listing stamps.
+    public int? AttendanceDay { get; set; }
     public long LastDate { get; set; } = 0; // Default value for LastDate
 }
 // EventMissionData
@@ -197,6 +209,8 @@ public class RecycleRoomResearchProgress
 // Simroom Data
 public class SimRoomData
 {
+    public bool SimpleMode { get; set; }
+    public bool SimpleBuffSelectionPending { get; set; }
     public int CurrentDifficulty { get; set; }
     public int CurrentChapter { get; set; }
     public List<int> Buffs { get; set; } = [];
@@ -221,7 +235,13 @@ public class OverclockData
     public OverclockHighScoreData CurrentSeasonHighScore { get; set; } = new();
     public OverclockHighScoreData CurrentSubSeasonHighScore { get; set; } = new();
     public OverclockHighScoreData LatestOption { get; set; } = new();
+    public OverclockRewardProgress? RewardProgress { get; set; }
 }
+public sealed record OverclockRewardProgress(int Season, long PeriodStartTicks, int HighestClaimedLevel)
+{
+    public Dictionary<int, int> BoostClaimedLevels { get; init; } = [];
+}
+
 public class OverclockHighScoreData
 {
     public int Season { get; set; }
@@ -251,6 +271,9 @@ public class SimRoomChapterInfo
 }
 public class SimRoomBattleEvent
 {
+    public int PendingTeam { get; set; }
+    public long[] PendingRoster { get; set; } = [];
+    public long EnteredAt { get; set; }
     public int Id { get; set; }
     public List<int> BuffOptions { get; set; } = [];
     public int Progress { get; set; }
@@ -269,6 +292,10 @@ public class SimRoomSelectionGroupElement
     public int Id { get; set; }
     public bool IsDone { get; set; }
     public int RandomBuff { get; set; }
+    public bool BuffClaimed { get; set; }
+    public List<SimRoomCharacterHp> ChangedHps { get; set; } = [];
+    public List<int> DeletedBuffs { get; set; } = [];
+    public List<int> AcquiredBuffs { get; set; } = [];
 }
 public class SimRoomCharacterHp
 {
@@ -281,11 +308,16 @@ public class ResetableData
     public int WipeoutCount { get; set; } = 0;
     public bool ClearedSimulationRoom { get; set; } = false;
     public int InterceptionTickets { get; set; } = 3;
+    public InterceptionAttemptState InterceptionAttempts { get; set; } = new();
     public List<int> CompletedDailyMissions { get; set; } = [];
     public int DailyMissionPoints { get; set; }
+    public int UnionRaidPlayCount { get; set; }
+    public int UnionRaidHardPlayCount { get; set; }
+    public List<long> UnionRaidUsedCsns { get; set; } = [];
     public SimRoomData SimRoomData { get; set; } = new();
 
     public Dictionary<CorporationTowerType, int> TowerCount { get; set; } = System.Enum.GetValues<CorporationTowerType>().ToDictionary(t => t, _ => 0);
+    public TowerAttempt? PendingTowerAttempt { get; set; }
     public Dictionary<int, int> DailyCounselCount { get; set; } = [];
     /// <summary>Co-op (multi raid) rewarded clears today, per event.</summary>
     public Dictionary<int, int> MultiRaidRewardedCount { get; set; } = [];
@@ -294,6 +326,36 @@ public class ResetableData
     public int DispatchCount { get; set; } = 0;
 
 }
+public sealed record TowerAttempt(int TowerId, int TeamNumber);
+
+public record InterceptionAttemptState
+{
+    public const int LegacyMaxAnomalousTickets = 5;
+    public PendingInterceptionBattle? PendingNormalBattle { get; init; }
+    public long LastClosedNormalBattleAt { get; init; }
+    // Only populated by saves that still have separate Anomaly tickets.
+    public int? AnomalousTickets { get; init; }
+    public int PendingAnomalousBoss { get; init; }
+    public long PendingAnomalousEnteredAt { get; init; }
+    public long LastFinishedAnomalousEnteredAt { get; init; }
+    public Dictionary<string, long> NormalDamage { get; init; } = [];
+    public Dictionary<int, long> AnomalousDamage { get; init; } = [];
+    public HashSet<string> AnomalousFinishes { get; init; } = [];
+    // The fast-clear protocol has no request ID. Identical batches in the same daily window share a receipt.
+    public Dictionary<string, long> QuickClears { get; init; } = [];
+    public Dictionary<string, byte[][]> RewardReceipts { get; init; } = [];
+}
+
+public sealed record PendingInterceptionBattle(int Type, int BossId, int TeamNumber, long EnteredAt)
+{
+    public InterceptionHistorySlot[] Slots { get; init; } = [];
+}
+
+public sealed record InterceptionClearHistory(int Type, int BossId, long Damage, int Step,
+    long ClearedAt, InterceptionHistorySlot[] Slots);
+
+public sealed record InterceptionHistorySlot(int Slot, int Tid, int Level, int Combat);
+
 public class WeeklyResetableData
 {
     public DateTime WeekStartedAt { get; set; }
@@ -467,6 +529,7 @@ public class PassData
 // MiniGameAzxData
 public class MiniGameAzxData
 {
+    public bool AttemptActive { get; set; }
     public List<MiniGameAzxScoreData> ScoreDatas { get; set; } = [];
     public List<AchievementMissionData> AchievementMissionDataList { get; set; } = [];
     public List<ConditionalBoardData> ConditionalBoardDataList { get; set; } = [];
@@ -528,6 +591,9 @@ public class SoloRaidLevelData
 {
     public int RaidLevel { get; set; }
     public int RaidJoinCount { get; set; }
+    public int? PendingTeam { get; set; }
+    public int OpenedOnDay { get; set; }
+    public HashSet<int> UsedTeams { get; set; } = [];
     public long Hp { get; set; }
     public long TotalDamage { get; set; }
     public bool IsClear { get; set; }
@@ -576,6 +642,12 @@ public class TeamCharacterData
 
 public class MiniGameStoryChoice
 {
+    public bool HasEntered { get; set; }
+    public bool TutorialCompleted { get; set; }
+    public Dictionary<int, bool> Items { get; set; } = [];
+    public Dictionary<int, bool> Albums { get; set; } = [];
+    public HashSet<int> ClaimedAlbums { get; set; } = [];
+    public HashSet<int> ClaimedProgress { get; set; } = [];
     public int Id { get; set; }
     public List<string> Choices { get; set; } = [];
     public List<string> SeenChoices { get; set; } = [];
@@ -593,6 +665,7 @@ public class MiniGameScenarios
 public class DispatchData
 {
     public int Today { get; set; }
+    public bool RefreshForAcademy { get; set; }
     public List<NetUserDispatchData> dispatchDatas { get; set; }
 }
 
@@ -886,10 +959,24 @@ public class DDRStatisticsData
 
 public class RebuildEdenData
 {
+    public int LastEntryRecordedDay { get; set; } = -1;
+    public Dictionary<string, EdenBuildingActionState> Buildings { get; set; } = [];
+    public HashSet<int> HiredUnits { get; set; } = [];
+    public HashSet<string> DispatchPackets { get; set; } = [];
+    public HashSet<int> OneTimeDispatches { get; set; } = [];
+    public int LastDay { get; set; }
+    public long LastUpdatedAt { get; set; }
     public Dictionary<int, RebuildEdenMissionData> MissionDatas { get; set; } = [];
     public Dictionary<int, int> DailyMissions { get; set; } = [];
     public EdenData Data { get; set; } = new();
     public Google.Protobuf.WellKnownTypes.Timestamp? FirstEnteredAt { get; set; }
+}
+
+public class EdenBuildingActionState
+{
+    public int BuildingId { get; set; }
+    public int Level { get; set; } = 1;
+    public int UnitId { get; set; }
 }
 
 public class EdenData
@@ -902,6 +989,7 @@ public class EdenData
 
 public class RebuildEdenMissionData
 {
+    public int VerifiedProgress { get; set; }
     public int MissionId { get; set; }
     public int Progress { get; set; }
     public bool IsReceived { get; set; }
@@ -973,7 +1061,10 @@ public class MiniGameBubbleMarchMissionData
 
 public class IsLandBreakerData
 {
+    public int ResultReceiptDay { get; set; }
+    public Dictionary<string, string> ResultPacketReceipts { get; set; } = [];
     public int IslandBreakerId { get; set; } = 0;
+
     public MiniGameIslandBreakerDailyScore DailyScore { get; set; } = new();
     public MiniGameIslandBreakerHighScore HighScore { get; set; } = new();
     public long CumulativePlayScore { get; set; } = 0;
@@ -1203,6 +1294,7 @@ public class SoloRaidMuseumModeData
     public int BestStep { get; set; }
     public bool IsInProgress { get; set; }
     public List<int> OpenTeams { get; set; } = [];
+    public SoloRaidMuseumLogData? PendingBattle { get; set; }
     public List<SoloRaidMuseumLogData> CurrentLogs { get; set; } = [];
     public List<SoloRaidMuseumLogData> Logs { get; set; } = [];
 }
@@ -1213,4 +1305,34 @@ public class SoloRaidMuseumLogData
     public int Step { get; set; }
     public int TeamNumber { get; set; }
     public List<TeamCharacterData> Team { get; set; } = [];
+}
+
+public class ShootingRangeLogEntry
+{
+    public int ShootingRangeId { get; set; }
+    public long Score { get; set; }
+    public int BattleResult { get; set; }
+    public long CreatedAtTicks { get; set; }
+}
+
+public class UnionRaidPopupEntry
+{
+    public int Level { get; set; }
+    public int Step { get; set; }
+    public int Difficulty { get; set; }
+}
+
+public class LycorisState
+{
+    public int Day { get; set; }
+    public int ActiveMission { get; set; }
+    public NetMiniGameLycorisData Balance { get; set; } = new();
+    public NetMiniGameLycorisDailyTask Daily { get; set; } = new();
+    public Dictionary<int, NetMiniGameLycorisMission> Missions { get; set; } = [];
+    public Dictionary<int, int> SkillIds { get; set; } = [];
+    public HashSet<int> Entered { get; set; } = [];
+    public HashSet<int> ClaimedTasks { get; set; } = [];
+    public int MaxSkillLevels { get; set; }
+    public int SpentCore { get; set; }
+    public int SpentGold { get; set; }
 }

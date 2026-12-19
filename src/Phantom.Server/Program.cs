@@ -39,10 +39,20 @@ internal class Program
             Console.WriteLine($"Phantom Server v{Assembly.GetExecutingAssembly().GetName().Version}");
             Console.WriteLine("Targeting game version " + GameConfig.Root.TargetVersion);
             Console.WriteLine("Git commit " + GitUpdateCheck.GitCommit);
-            if (!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gamecommon.json")))
+            var gameCommonPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gamecommon.json");
+            if (!File.Exists(gameCommonPath))
             {
-                Console.WriteLine("gamecommon.json does not exist in the server directory.");
-                return;
+                // The game data key is public; create the file so a fresh server starts on its own.
+                try
+                {
+                    File.WriteAllText(gameCommonPath, "{\"SmallNumber\":\"y8Icb/P1B/UFusrUmCiEH/DROMdh39bmZJqFEz4aagxoDivE33L4xlXkexQ2GDun0SCBItGpGIRlEwvtowDl2Q==\"}");
+                    Console.WriteLine("gamecommon.json was missing; created it with the default game data key.");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"gamecommon.json does not exist in the server directory and could not be created: {ex.Message}");
+                    return;
+                }
             }
             
             try

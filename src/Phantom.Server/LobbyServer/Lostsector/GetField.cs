@@ -12,7 +12,8 @@ public class GetField : LobbyMessage
         ResGetLostSectorFieldData response = new()
         {
             Field = new NetFieldObjectData(),
-            Json = f.Json
+            Json = f.Json,
+            LostSector = GetLostSectorData.CreateSectorState(req.SectorId, f)
         };
 
         foreach (KeyValuePair<string, NetLostSectorFieldObject> item in f.Objects)

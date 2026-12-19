@@ -21,9 +21,12 @@ public class PasswordAcquire : LobbyMessage
             {
                 FieldPasswordRecord_Raw? password = GameData.Instance.FieldPasswordTable.Values
                     .Where(x => x.Id == item.PasswordTableId).FirstOrDefault();
-                if (user.FieldInfoNew.TryGetValue(req.MapId, out FieldInfoNew? field))
+                if (password != null)
                 {
-                    field.AcquiredPasswordList.Add(password.Id);
+                    if (!user.FieldInfoNew.TryGetValue(req.MapId, out var field))
+                        user.FieldInfoNew[req.MapId] = field = new FieldInfoNew();
+                    if (!field.AcquiredPasswordList.Contains(password.Id))
+                        field.AcquiredPasswordList.Add(password.Id);
                 }
             }
         }

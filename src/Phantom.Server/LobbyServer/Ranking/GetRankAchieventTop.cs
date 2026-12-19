@@ -5,12 +5,10 @@ public class GetRankAchieventTop : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqGetRankAchievementTop req = await ReadData<ReqGetRankAchievementTop>();
-
+        await ReadData<ReqGetRankAchievementTop>();
+        var result = RankingFrameRewards.Update(GetUser(), new ServerRankings(GameContext));
         ResGetRankAchievementTop response = new();
-
-        // TODO
-
+        response.TriggerList.AddRange(result.Progress);
         await WriteDataAsync(response);
     }
 }

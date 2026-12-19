@@ -9,11 +9,10 @@ public class EnterTrial : LobbyMessage
     {
         var req = await ReadData<ReqEnterSoloRaidTrial>();
 
-        Logging.WriteLine($"Entering solo raid {req.RaidId} at level {req.RaidLevel} for user {GetUser().ID} team {req.Team} members");
-
+        bool entered = SoloRaidHelper.EnterBattle(GetUser(), req.RaidId, req.RaidLevel, req.Team, SoloRaidType.Trial);
         ResEnterSoloRaidTrial response = new()
         {
-            PeriodResult = SoloRaidPeriodResult.Success,
+            PeriodResult = entered ? SoloRaidPeriodResult.Success : SoloRaidPeriodResult.Failure
         };
 
         await WriteDataAsync(response);

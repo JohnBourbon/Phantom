@@ -11,13 +11,17 @@ public class FastBattle : LobbyMessage
         var user = GetUser();
         ResFastBattleSoloRaid response = new();
 
-        try
+        lock (user)
         {
-            SoloRaidHelper.FastBattle(user, ref response, req.RaidId, req.RaidLevel, req.ClearCount);
-        }
-        catch (Exception e)
-        {
-            Logging.WriteLine($"FastBattle Error {e.Message}");
+            try
+            {
+                SoloRaidHelper.FastBattle(user, ref response, req.RaidId, req.RaidLevel, req.ClearCount);
+            }
+            catch (Exception e)
+            {
+                response.PeriodResult = SoloRaidPeriodResult.Failure;
+                Logging.WriteLine($"FastBattle Error {e.Message}");
+            }
         }
 
         await WriteDataAsync(response);

@@ -21,6 +21,7 @@ NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre 
 | Archivo | Qué es |
 |---|---|
 | `00_nikke_phantom_route.service.sh` | `service.sh` del módulo Magisk. Arriba están `SERVER` (IP del servidor en casa), `PORT` (8443), `DNS_PORT` (5300) y `REMOTE` (VPS para jugar fuera de casa). |
+| `nkdns/` | DNS mínimo del módulo (`nkdns.c` y el binario para arm64). Responde a los nombres de NIKKE con la IP del servidor, y a las consultas IPv6 con "sin dirección". Con el DNS de busybox, en redes con IPv6 Android daba por fallida la búsqueda y el juego se quedaba en 3/7. Para recompilarlo: `aarch64-linux-android29-clang -O2 -static -s -o nkdns nkdns.c` (NDK de Android). |
 | `nikke_phantom_switch.sh` | Interruptor: va en `/data/adb/service.d/`. Sigue el botón del módulo en Magisk en vivo: encendido pone la `libsodium` de Phantom y la ruta; apagado devuelve la `libsodium` original y quita la ruta para jugar en el oficial. Al cambiar reconecta la red unos segundos para borrar la caché DNS. |
 | `module.prop`, `hosts.tmpl` | Resto del módulo. `hosts.tmpl` lleva los dominios de NIKKE; `SERVER_IP` se cambia por la IP al arrancar. |
 | `phantom_dns.py` | DNS opcional del servidor (puerto 5300), para otros dispositivos de tu red. El módulo ya no lo necesita. Arriba están `SERVER_IP` y la lista de dominios. |
@@ -51,6 +52,7 @@ NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre 
    ```
    module.prop
    service.sh                                  (00_nikke_phantom_route.service.sh)
+   nkdns                                       (nkdns/nkdns, permisos 755)
    system/etc/hosts.tmpl
    system/etc/security/cacerts/eeb98093.0      (ca.pem de PhantomGMTools\certs)
    ```

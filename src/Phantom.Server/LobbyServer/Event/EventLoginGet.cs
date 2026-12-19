@@ -1,4 +1,3 @@
-using Phantom.Server.Data;
 using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Event;
@@ -8,32 +7,38 @@ public class EventLoginGet : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqLoginEventData req = await ReadData<ReqLoginEventData>();
-        User user = GetUser();
-        int evId = req.EventId;
-        ResLoginEventData response = new()
+        var req = await ReadData<ReqLoginEventData>();
+        var user = GetUser();
+        var stamps = LoginStamps.GetDays(req.EventId);
+        long endDate = DateTime.Now.AddDays(13).Ticks;
+        var response = new ResLoginEventData
         {
-            EndDate = DateTime.Now.AddDays(13).Ticks,
-            DisableDate = DateTime.Now.AddDays(13).Ticks,
+            EndDate = endDate,
+            DisableDate = endDate,
             LastAttendance = new LoginEventAttendance()
-        }; // fields "EndDate", "DisableDate", "RewardHistories", "LastAttendance"
-        // Check if event exists
-        if (!user.LoginEventInfo.TryGetValue(evId, out var loginEventData))
-        {
-            loginEventData = new LoginEventData();
-            user.LoginEventInfo.Add(evId, loginEventData);
-            JsonDb.Save();
-        }
-        // Populate response with event data
-        int day = 1;
-        GameData.Instance.LoginEventTable.Values.Where(ev => ev.EventId == evId).ToList().ForEach(ev =>
-        {
-            loginEventData.LastDay = day++;
-            response.RewardHistories.Add(new LoginEventRewardHistory() { IsReceived = loginEventData.Days.Contains(ev.Day), Day = ev.Day });
-        });
+        };
 
-        response.LastAttendance.Day = loginEventData.LastDay;
-        response.LastAttendance.AttendanceDate = loginEventData.LastDate;
+        if (stamps.Length > 0)
+        {
+            lock (user)
+            {
+                var (state, changed) = LoginStamps.UpdateAttendance(user, req.EventId, stamps, DateTime.UtcNow);
+                response.LastAttendance.Day = LoginStamps.GetAvailableDay(user, state, stamps);
+                response.LastAttendance.AttendanceDate = state.LastDate;
+
+                foreach (var stamp in stamps)
+                {
+                    response.RewardHistories.Add(new LoginEventRewardHistory
+                    {
+                        Day = stamp.Key,
+                        IsReceived = state.Days.Contains(stamp.Key)
+                    });
+                }
+
+                if (changed)
+                    JsonDb.Save();
+            }
+        }
 
         await WriteDataAsync(response);
     }

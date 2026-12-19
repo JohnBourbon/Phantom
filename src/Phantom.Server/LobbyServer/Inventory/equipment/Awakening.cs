@@ -13,63 +13,50 @@ public class AwakeningEquipment : LobbyMessage
         ReqEquipmentAwakening req = await ReadData<ReqEquipmentAwakening>();
         User user = GetUser();
 
-        ResEquipmentAwakening response = new();
+        ResEquipmentAwakening response;
+        lock (user)
+            response = Awaken(user, req);
+        await WriteDataAsync(response);
+    }
 
-        DbItemData? equipmentToAwaken = user.Items.FirstOrDefault(x => x.Isn == req.Isn);
-        if (equipmentToAwaken == null)
+    private ResEquipmentAwakening Awaken(User user, ReqEquipmentAwakening req)
+    {
+        var response = new ResEquipmentAwakening();
+        var equipmentToAwaken = user.Items.FirstOrDefault(item => item.Isn == req.Isn);
+        if (req.Csn == 0 || equipmentToAwaken is null || equipmentToAwaken.Count != 1 ||
+            equipmentToAwaken.Csn != req.Csn || !user.Characters.Any(character => character.Csn == req.Csn) ||
+            EquipmentTransfer.IsOverload(user, equipmentToAwaken))
+            return response;
+
+        int awakenedEquipmentTypeId = GetAwakenedEquipmentTypeId(equipmentToAwaken.ItemType);
+        if (awakenedEquipmentTypeId == equipmentToAwaken.ItemType ||
+            !GameData.Instance.ItemEquipTable.TryGetValue(awakenedEquipmentTypeId, out var equipRecord))
+            return response;
+
+        const int materialId = 7080001;
+        const int materialCost = 1;
+        var material = user.Items.FirstOrDefault(item => item.ItemType == materialId && item.Count >= materialCost);
+        if (material is null)
+            return response;
+
+        var awakeningOption = new NetEquipmentAwakeningOption();
+        try
         {
-            await WriteDataAsync(response);
-            return;
+            GenerateAwakeningOptions(awakeningOption, equipRecord, new Random());
         }
-
-        int materialCost = 1;
-        int materialId = 7080001; // Equipment option material
-
-        DbItemData? material = user.Items.FirstOrDefault(x => x.ItemType == materialId);
-        if (material == null || material.Count < materialCost)
+        catch (InvalidOperationException ex)
         {
-            await WriteDataAsync(response);
-            return;
+            Logging.WriteLine($"Failed to generate awakening options: {ex.Message}", LogType.Error);
+            return response;
         }
 
         if (!EquipmentUtils.DeductMaterials(material, materialCost, user, response.Items))
-        {
-            await WriteDataAsync(response);
-            return;
-        }
-
-        int awakenedEquipmentTypeId = GetAwakenedEquipmentTypeId(equipmentToAwaken.ItemType);
+            return response;
 
         equipmentToAwaken.ItemType = awakenedEquipmentTypeId;
         equipmentToAwaken.Level = 0;
         equipmentToAwaken.Exp = 0;
         equipmentToAwaken.Corp = 0;
-
-        Random rng = new();
-
-        NetEquipmentAwakeningOption awakeningOption = new()
-        {
-            Option1Lock = false,
-            IsOption1DisposableLock = false,
-            Option2Lock = false,
-            IsOption2DisposableLock = false,
-            Option3Lock = false,
-            IsOption3DisposableLock = false
-        };
-
-        if (GameData.Instance.ItemEquipTable.TryGetValue(awakenedEquipmentTypeId, out ItemEquipRecord? equipRecord))
-        {
-            try
-            {
-                GenerateAwakeningOptions(awakeningOption, equipRecord, rng);
-            }
-            catch (InvalidOperationException ex)
-            {
-                Logging.WriteLine($"Failed to generate awakening options: {ex.Message}", LogType.Error);
-                await WriteDataAsync(response);
-                return;
-            }
-        }
 
         user.EquipmentAwakenings.Add(new EquipmentAwakeningData()
         {
@@ -87,7 +74,7 @@ public class AwakeningEquipment : LobbyMessage
         response.Items.Add(NetUtils.ToNet(equipmentToAwaken));
 
         JsonDb.Save();
-        await WriteDataAsync(response);
+        return response;
     }
 
     private int GetAwakenedEquipmentTypeId(int originalTypeId)

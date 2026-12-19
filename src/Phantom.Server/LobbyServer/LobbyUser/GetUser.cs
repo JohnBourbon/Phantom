@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.Services;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.LobbyUser;
@@ -13,13 +14,13 @@ public class GetUser : LobbyMessage
         ResGetUserData response = new();
         User user = GetUser();
 
-        TimeSpan battleTime = DateTime.UtcNow - user.BattleTime;
-        long battleTimeMs = (long)(battleTime.TotalNanoseconds / 100);
+        var battleTime = NetUtils.GetOutpostBattleTime(DateTime.UtcNow - user.BattleTime);
 
 
         response.User = LobbyHandler.CreateNetUserDataFromUser(user);
+        response.Gsn = GuildService.FindMembership(user.ID)?.Number ?? 0;
         response.ResetHour = JsonDb.Instance.ResetHourUtcTime;
-        response.OutpostBattleTime = new NetOutpostBattleTime() { MaxBattleTime = 864000000000, MaxOverBattleTime = 12096000000000, BattleTime = battleTimeMs };
+        response.OutpostBattleTime = battleTime;
         response.OutpostBattleLevel = user.OutpostBattleLevel;
         response.IsSimple = req.IsSimple;
 

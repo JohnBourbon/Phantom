@@ -12,7 +12,7 @@ public class SetAzxTutorialConfirmed : LobbyMessage
 
         ResSetMiniGameAzxTutorialConfirmed response = new();
 
-        AzxHelper.SetTutorialConfirmed(user, 1);
+        lock (user) { AzxHelper.SetTutorialConfirmed(user, 1); }
 
         JsonDb.Save();
         await WriteDataAsync(response);

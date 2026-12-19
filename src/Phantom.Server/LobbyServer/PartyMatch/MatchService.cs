@@ -69,7 +69,10 @@ public static class MatchService
         IPAddress? local = ctx?.Connection.LocalIpAddress;
         if (local != null && local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
         if (local != null && !IPAddress.IsLoopback(local)) return local.ToString();
-        // Came through a local relay: hand out this machine's LAN address instead.
+        // Came through a local relay. A tunnel to the internet (frp, a VPS) hands out its public
+        // address so players outside this network can reach the room; otherwise use the LAN address.
+        var publicHost = Utils.GameConfig.Root.PublicRoomHost?.Trim();
+        if (!string.IsNullOrEmpty(publicHost)) return publicHost;
         var lan = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
             .SelectMany(n => n.GetIPProperties().UnicastAddresses)

@@ -12,39 +12,43 @@ public class ChangeSynchroDevice : LobbyMessage
 
         ResSynchroChange response = new();
 
-        List<CharacterModel> highestLevelCharacters = [.. user.Characters.OrderByDescending(x => x.Level).Take(5)];
-
-        int slot = 1;
-        foreach (CharacterModel? item in highestLevelCharacters)
+        lock (user)
         {
-            if (item.Level != 200)
+            var foundation = user.Characters.OrderByDescending(character => character.Level).Take(5).ToArray();
+            if (!user.SynchroDeviceUpgraded && foundation.Length == 5 &&
+                foundation.All(character => character.Level == 200))
             {
-                throw new Exception("expected level to be 200");
+                user.EnsureSynchroSlots();
+                user.SynchroFoundationCharacters = foundation.Select(character => character.Csn).ToList();
+                user.SynchroDeviceUpgraded = true;
+                JsonDb.Save();
             }
 
-            response.Characters.Add(new NetUserCharacterData() { Default = new() { Csn = item.Csn, Skill1Lv = item.Skill1Lvl, Skill2Lv = item.Skill2Lvl, CostumeId = item.CostumeId, Lv = item.Level, Grade = item.Grade, Tid = item.Tid, UltiSkillLv = item.UltimateLevel }, IsSynchro = user.GetSynchro(item.Csn) });
-
-
-
-            foreach (SynchroSlot s in user.SynchroSlots)
+            if (user.SynchroDeviceUpgraded)
             {
-                if (s.Slot == slot)
+                foreach (var character in foundation)
                 {
-                    s.CharacterSerialNumber = item.Csn;
-                    break;
+                    response.Characters.Add(new NetUserCharacterData
+                    {
+                        Default = new()
+                        {
+                            Csn = character.Csn,
+                            Skill1Lv = character.Skill1Lvl,
+                            Skill2Lv = character.Skill2Lvl,
+                            CostumeId = character.CostumeId,
+                            Lv = user.GetCharacterLevel(character.Csn, character.Level),
+                            Grade = character.Grade,
+                            Tid = character.Tid,
+                            UltiSkillLv = character.UltimateLevel
+                        },
+                        IsSynchro = user.GetSynchro(character.Csn)
+                    });
                 }
+
+                foreach (var slot in user.SynchroSlots)
+                    response.Slots.Add(new NetSynchroSlot { Slot = slot.Slot, AvailableRegisterAt = slot.AvailableAt, Csn = slot.CharacterSerialNumber });
             }
-            slot++;
         }
-
-        user.SynchroDeviceUpgraded = true;
-
-        foreach (SynchroSlot item in user.SynchroSlots)
-        {
-            response.Slots.Add(new NetSynchroSlot() { Slot = item.Slot, AvailableRegisterAt = item.AvailableAt, Csn = item.CharacterSerialNumber });
-        }
-
-        JsonDb.Save();
 
         await WriteDataAsync(response);
     }

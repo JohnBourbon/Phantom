@@ -1,4 +1,4 @@
-﻿using Phantom.Server.Data;
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Utils;
 
@@ -12,6 +12,8 @@ public class ClearedTutorialData
 public class User
 {
     private const int BaseDailyCounselCount = 3;
+    public Dictionary<int, LycorisState> LycorisEvents { get; set; } = [];
+    public Dictionary<int, MpdEventState> MpdEvents { get; set; } = [];
 
     // User info
     [Obsolete]
@@ -34,17 +36,22 @@ public class User
     public string Description { get; set; } = "";
     public int ProfileIconId { get; set; } = 30100;
     public bool ProfileIconIsPrism { get; set; } = false;
-    public int ProfileFrame { get; set; } = 1;
+    public const int DefaultProfileFrameId = 1;
+    public int ProfileFrame { get; set; } = DefaultProfileFrameId;
     [Obsolete]
     public bool IsAdmin { get; set; } = false;
     public bool sickpulls { get; set; } = false;
     public bool UnlimitedAdvise { get; set; }
+    public bool FixedSocialPointsOnBatchReceive { get; set; }
+    public bool CompleteOutpostConstructionOnLoad { get; set; }
+    public bool CompleteLoginStampAttendance { get; set; }
     public bool IsBanned { get; set; } = false;
     public int TitleId { get; set; } = 1;
     public DateTime BanStart { get; set; }
     public DateTime BanEnd { get; set; }
     public int BanId { get; set; } = 0;
     public DateTime LastReset { get; set; } = DateTime.MinValue;
+    public DailySupportUsage SupportUsage { get; set; } = new();
     public DateTime LastWeeklyReset { get; set; } = DateTime.MinValue;
     public int TriggerHistoryVersion { get; set; }
 
@@ -59,8 +66,59 @@ public class User
             { CurrencyType.ContentStamina, 2 }
         };
     public List<SynchroSlot> SynchroSlots { get; set; } = [];
+    public int AdditionalSynchroSlots { get; set; }
+    public bool SynchroSlotCountMigrated { get; set; }
+
+    internal bool EnsureSynchroSlots()
+    {
+        int academySlots = GetAcademyRewards(LessonType.SynchroDevice)
+            .Sum(reward => Math.Max(0, reward.LessonRewardValue));
+        var existingSlots = SynchroSlots.Where(slot => slot.Slot > 0).Select(slot => slot.Slot).ToHashSet();
+        bool changed = false;
+        if (!SynchroSlotCountMigrated)
+        {
+            int currentAllowance = 25 + academySlots + AdditionalSynchroSlots;
+            bool alreadyExpanded = Enumerable.Range(1, currentAllowance).All(existingSlots.Contains);
+            // Saves already expanded to the new base cannot distinguish those slots from older purchases.
+            int baseAllowance = (alreadyExpanded ? 25 : 5) + academySlots;
+            int existingExtras = existingSlots.Count(slot => slot > baseAllowance);
+            AdditionalSynchroSlots = Math.Max(AdditionalSynchroSlots, existingExtras);
+            SynchroSlotCountMigrated = true;
+            changed = true;
+        }
+
+        int slotCount = 25 + academySlots + AdditionalSynchroSlots;
+        for (int slot = 1; existingSlots.Count < slotCount; slot++)
+        {
+            if (existingSlots.Add(slot))
+            {
+                SynchroSlots.Add(new SynchroSlot { Slot = slot });
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    internal int GetNextSynchroSlot()
+    {
+        int next = 1;
+        var existing = SynchroSlots.Select(slot => slot.Slot).ToHashSet();
+        while (existing.Contains(next))
+            next++;
+        return next;
+    }
+
+    internal SynchroSlot UnlockAdditionalSynchroSlot(int slotNumber)
+    {
+        AdditionalSynchroSlots++;
+        var slot = new SynchroSlot { Slot = slotNumber };
+        SynchroSlots.Add(slot);
+        return slot;
+    }
     public bool SynchroDeviceUpgraded { get; set; } = false;
     public int SynchroDeviceLevel { get; set; } = 200;
+    public List<int> SynchroFoundationCharacters { get; set; } = [];
     public Dictionary<int, RecycleRoomResearchProgress> ResearchProgress { get; set; } = [];
 
     public ResetableData ResetableData { get; set; } = new();
@@ -94,6 +152,13 @@ public class User
     public List<int> BackgroundList { get; set; } = [];
     public List<int> IconList { get; set; } = [];
     public List<int> FrameList { get; set; } = [];
+    public Dictionary<int, DateTimeOffset> ProfileFrameAcquiredAt { get; set; } = [];
+    public NetProfileFrameHistoryType ProfileFrameHistoryType { get; set; }
+    public Dictionary<int, int> RepresentativeProfileFrames { get; set; } = [];
+    public List<int> RecentAcquireFrameFilterTypes { get; set; } = [];
+
+    public IEnumerable<int> GetOwnedProfileFrameIds() =>
+        FrameList.Prepend(DefaultProfileFrameId).Distinct().Where(GameData.Instance.userFrameTable.ContainsKey);
     public List<int> TitleList { get; set; } = [];
     public Dictionary<long, NetUserMailData> MailDatas { get; set; } = [];       
 
@@ -118,6 +183,12 @@ public class User
     public int InfraCoreExp { get; set; } = 0;
     public int InfraCoreLvl { get; set; } = 1;
     public Dictionary<int, bool> InfraCoreRewardReceived { get; set; } = [];
+
+    internal IEnumerable<InfraCoreGradeRecord> GetPendingInfraCoreRewards() =>
+        GameData.Instance.InfracoreTable.Values
+            .Where(grade => grade.Grade > 0 && grade.Grade <= InfraCoreLvl &&
+                            grade.RewardId > 0 && !InfraCoreRewardReceived.GetValueOrDefault(grade.Grade))
+            .OrderBy(grade => grade.Grade);
     public UserPointData userPointData { get; set; } = new();
     public DateTime LastLogin { get; set; } = DateTime.UtcNow;
     public DateTime BattleTime { get; set; } = DateTime.UtcNow;
@@ -130,7 +201,21 @@ public class User
     public Dictionary<int,int> GachaPityBannerExecuteCount { get; set; } = new();
 
     public List<int> CompletedTacticAcademyLessons { get; set; } = [];
+
+    internal LessonRewardData[] GetAcademyRewards(LessonType type)
+    {
+        lock (this)
+        {
+            var lessons = GameData.Instance.TacticAcademyLessons;
+            return CompletedTacticAcademyLessons.Distinct()
+                .Select(id => lessons.GetValueOrDefault(id))
+                .Where(lesson => lesson?.LessonType == type)
+                .SelectMany(lesson => lesson!.LessonReward ?? [])
+                .ToArray();
+        }
+    }
     public List<int> CompletedSideStoryStages { get; set; } = [];
+    public HashSet<int> ClaimedSideStoryRecommendations { get; set; } = [];
     public List<int> ViewedSideStoryStages { get; set; } = [];
     public List<int> ClearedOutpostScenarioIds { get; set; } = [];
 
@@ -144,10 +229,34 @@ public class User
 
     public JukeBoxSetting LobbyMusic { get; set; } = new() { Location = NetJukeboxLocation.Lobby, TableId = 2, Type = NetJukeboxBgmType.JukeboxTableId };
     public JukeBoxSetting CommanderMusic { get; set; } = new() { Location = NetJukeboxLocation.CommanderRoom, TableId = 5, Type = NetJukeboxBgmType.JukeboxTableId };
-    public OutpostBuffs OutpostBuffs { get; set; } = new();
+    public OutpostBuffs GetOutpostAcademyBuffs()
+    {
+        lock (this)
+        {
+            OutpostBuffs buffs = new();
+            var lessons = GameData.Instance.TacticAcademyLessons;
+            foreach (int lessonId in CompletedTacticAcademyLessons.Distinct())
+            {
+                if (!lessons.TryGetValue(lessonId, out var lesson) ||
+                    lesson.LessonType != LessonType.OutpostBattle || lesson.LessonReward == null)
+                    continue;
+
+                foreach (var reward in lesson.LessonReward)
+                {
+                    var currency = (CurrencyType)reward.LessonRewardId;
+                    if (reward.LessonRewardValue != 0 && currency is
+                        (CurrencyType.Gold or CurrencyType.UserExp or CurrencyType.CharacterExp or CurrencyType.CharacterExp2))
+                        buffs.GetPercentages(currency).Add(reward.LessonRewardValue);
+                }
+            }
+
+            return buffs;
+        }
+    }
     public Dictionary<int, UnlockData> ContentsOpenUnlocked { get; set; } = [];
 
     public List<NetStageClearInfo> StageClearHistorys { get; set; } = [];
+    public InterceptionClearHistory[] InterceptionHistory { get; set; } = [];
 
     public List<BadgeModel> Badges { get; set; } = [];
 
@@ -156,6 +265,8 @@ public class User
     public List<TriggerModel> Triggers { get; set; } = [];
     public int LastTriggerId { get; set; } = 1;
     public List<int> CompletedAchievements { get; set; } = [];
+    public Dictionary<int, int> RankingObjectiveRanks { get; set; } = [];
+    public HashSet<int> MailedRankingFrameMilestones { get; set; } = [];
     public List<NetMessage> MessengerData { get; set; } = [];
     // Manual admin repairs only.  Keeping the original message makes a repair reversible.
     public List<MessengerRepairAuditEntry> MessengerRepairHistory { get; set; } = [];
@@ -175,6 +286,8 @@ public class User
     public List<int> UnlockedArchiveEventQuestIds { get; set; } = [];
 
     public Dictionary<int, NormalShopState> NormalShopStates { get; set; } = []; // key: shop category    
+    public Dictionary<int, CashShopPackagePurchase> EventShopPurchases { get; set; } = [];
+
     public Dictionary<int, CashShopPackagePurchase> CashShopPackagePurchases { get; set; } = [];
     public Dictionary<int, CashShopSubscription> CashShopSubscriptions { get; set; } = [];
     public Dictionary<string, CashShopReceipt> CashShopReceipts { get; set; } = [];
@@ -194,6 +307,9 @@ public class User
     // solo raid data
     public Dictionary<int, SoloRaidInfo> SoloRaidData = []; // key: raidId
     public Dictionary<int, SoloRaidMuseumStageData> SoloRaidMuseumData { get; set; } = []; // key: stageId
+    public Dictionary<int, long> ShootingRangeBestScores { get; set; } = []; // key: shooting range id
+    public List<ShootingRangeLogEntry> ShootingRangeLogs { get; set; } = [];
+    public Dictionary<int, List<UnionRaidPopupEntry>> UnionRaidBossPopups { get; set; } = []; // key: raid id
 
 
     //OutpostConditionTable
@@ -212,6 +328,8 @@ public class User
 
     //解放
     public Dictionary<int, NetLiberateData> LiberateDatas { get; set; } = [];
+    public long LiberateRerollDay { get; set; }
+    public HashSet<string> LiberateRerolledSlots { get; set; } = [];
     public List<int> OpenLiberateTypeIdList { get; set; } = [];
     public int CurCharacterIdId { get; set; } = 0;
 
@@ -482,7 +600,24 @@ public class User
 
     internal bool GetSynchro(long csn)
     {
-        return SynchroSlots.Where(x => x.CharacterSerialNumber == csn).Any();
+        return SynchroSlots.Any(slot => slot.CharacterSerialNumber == csn) ||
+            (SynchroDeviceUpgraded && SynchroFoundationCharacters.Any(id => id == csn));
+    }
+
+    internal bool TryRegisterSynchro(SynchroSlot slot, long csn)
+    {
+        if (slot.CharacterSerialNumber != 0 || GetCharacterBySerialNumber(csn) == null || GetSynchro(csn))
+            return false;
+
+        slot.CharacterSerialNumber = csn;
+        return true;
+    }
+
+    internal int GetSynchroMaxLevel()
+    {
+        int highestLevel = Characters.Count > 0 ? Characters.Max(character => character.Level) : 0;
+        int totalLimitBreaks = Characters.Sum(character => Math.Min(character.Grade, 3));
+        return (int)(highestLevel + Characters.Count + totalLimitBreaks * 1.334);
     }
     internal int GetCharacterLevel(int csn)
     {
@@ -491,14 +626,7 @@ public class User
     }
     internal int GetCharacterLevel(int csn, int characterLevel)
     {
-        foreach (var item in SynchroSlots)
-        {
-            if (item.CharacterSerialNumber == csn)
-            {
-                return GetSynchroLevel();
-            }
-        }
-        return characterLevel;
+        return GetSynchro(csn) ? GetSynchroLevel() : characterLevel;
     }
     internal int GetSynchroLevel()
     {
@@ -597,33 +725,23 @@ public class User
         return msg;
     }
 
-    private bool ShouldResetUser()
+    internal static DateOnly GetDailyMissionDay(DateTime utcNow) =>
+        DateOnly.FromDateTime(utcNow.AddHours(-JsonDb.Instance.ResetHourUtcTime));
+
+    private bool ShouldResetUser() => LastReset == default ||
+        GetDailyMissionDay(LastReset) < GetDailyMissionDay(DateTime.UtcNow);
+
+    private bool ShouldResetWeekly(DateTime utcNow) =>
+        LastWeeklyReset < GetWeeklyResetTime(utcNow, DayOfWeek.Tuesday);
+
+    // Tuesday at 05:00 in the Global client (UTC+9) is Monday at 20:00 UTC.
+    internal static DateTime GetWeeklyMissionResetTime(DateTime utcNow) =>
+        GetWeeklyResetTime(utcNow, DayOfWeek.Monday);
+
+    private static DateTime GetWeeklyResetTime(DateTime utcNow, DayOfWeek weekday)
     {
-        var nowLocal = DateTime.UtcNow;
-
-        // Compute the last reset threshold (most recent 2 PM before or at nowLocal)
-        DateTime todayResetTime = new(
-            nowLocal.Year,
-            nowLocal.Month,
-            nowLocal.Day,
-            JsonDb.Instance.ResetHourUtcTime, 0, 0
-        );
-
-        if (nowLocal < todayResetTime)
-        {
-            todayResetTime = todayResetTime.AddDays(-1);
-        }
-
-        // If user's last reset was before the last scheduled 2 PM, they need reset
-        return LastReset < todayResetTime;
-    }
-
-    private bool ShouldResetWeekly() => LastWeeklyReset < GetWeeklyResetTime(DateTime.UtcNow);
-
-    internal static DateTime GetWeeklyResetTime(DateTime utcNow)
-    {
-        int daysSinceTuesday = ((int)utcNow.DayOfWeek - (int)DayOfWeek.Tuesday + 7) % 7;
-        DateTime resetTime = utcNow.Date.AddDays(-daysSinceTuesday).AddHours(JsonDb.Instance.ResetHourUtcTime);
+        int daysSinceReset = ((int)utcNow.DayOfWeek - (int)weekday + 7) % 7;
+        DateTime resetTime = utcNow.Date.AddDays(-daysSinceReset).AddHours(JsonDb.Instance.ResetHourUtcTime);
         return utcNow < resetTime ? resetTime.AddDays(-7) : resetTime;
     }
 
@@ -699,7 +817,8 @@ public class User
 
     private void ResetData()
     {
-        bool needsSave = ResetWeeklyMissions(GetWeeklyResetTime(DateTime.UtcNow));
+        DateTime now = DateTime.UtcNow;
+        bool needsSave = ResetWeeklyMissions(GetWeeklyMissionResetTime(now), now);
         if (InfraCoreExp > 0)
         {
             int correctLvl = GameData.Instance.GetInfraCoreLev(InfraCoreExp);
@@ -714,11 +833,11 @@ public class User
 
 
         // Check weekly reset
-        if (ShouldResetWeekly())
+        if (ShouldResetWeekly(now))
         {
             Logging.WriteLine("Resetting weekly user data...", LogType.Warning);
 
-            LastWeeklyReset = DateTime.UtcNow;
+            LastWeeklyReset = now;
             var currentSeasonData = ResetableData.SimRoomData.CurrentSeasonData;
             currentSeasonData.LatestOption = new();
             ResetableData = new()
@@ -726,6 +845,10 @@ public class User
                 DailyCounselCount = ResetableData.DailyCounselCount,
                 DailyCounselLimitAtLastUpdate = ResetableData.DailyCounselLimitAtLastUpdate,
                 CounseledNikkesToday = ResetableData.CounseledNikkesToday,
+                InterceptionTickets = ResetableData.InterceptionTickets,
+                InterceptionAttempts = ResetableData.InterceptionAttempts with { AnomalousDamage = [] },
+                TowerCount = ResetableData.TowerCount,
+                PendingTowerAttempt = ResetableData.PendingTowerAttempt,
                 SimRoomData = new()
                 {
                     // Retain old LegacyBuffs data and currentSeason data
@@ -750,6 +873,13 @@ public class User
             LastReset = DateTime.UtcNow;
             ResetableData = new()
             {
+                InterceptionTickets = JsonDb.Instance.MaxInterceptionCount,
+                InterceptionAttempts = new()
+                {
+                    AnomalousDamage = ResetableData.InterceptionAttempts.AnomalousDamage,
+                    LastClosedNormalBattleAt = Math.Max(ResetableData.InterceptionAttempts.LastClosedNormalBattleAt,
+                        ResetableData.InterceptionAttempts.PendingNormalBattle?.EnteredAt ?? 0)
+                },
                 SimRoomData = new()
                 {
                     LegacyBuffs = ResetableData.SimRoomData.LegacyBuffs, // Retain old LegacyBuffs data
@@ -760,7 +890,7 @@ public class User
             };
 
             DispatchResetCount = 0;
-            ResetableData.DispatchCount = GetDispatchCount() + infracore.FunctionList[1].Function;
+            ResetableData.DispatchCount = GetDispatchCount() + GetInfraCoreDispatchBonus();
             ResetableData.DailyCounselCount[1] = GetDailyCounselLimit();
             ResetableData.DailyCounselLimitAtLastUpdate = ResetableData.DailyCounselCount[1];
             GachaDailyFreePulls.Clear();
@@ -770,16 +900,34 @@ public class User
         }
 
 
+        if (ResetableData.InterceptionAttempts.AnomalousTickets is int legacyAnomalousTickets)
+        {
+            const int legacyLimit = InterceptionAttemptState.LegacyMaxAnomalousTickets;
+            int spentInAnomaly = legacyLimit - Math.Clamp(legacyAnomalousTickets, 0, legacyLimit);
+            int remainingNormalTickets = Math.Clamp(ResetableData.InterceptionTickets, 0, JsonDb.Instance.MaxInterceptionCount);
+            ResetableData.InterceptionTickets = Math.Max(0, remainingNormalTickets - spentInAnomaly);
+            ResetableData.InterceptionAttempts = ResetableData.InterceptionAttempts with { AnomalousTickets = null };
+            needsSave = true;
+        }
+
         if (needsSave)
         {
             JsonDb.Save();
         }
     }
 
-    private bool ResetWeeklyMissions(DateTime weekStart)
+    private bool ResetWeeklyMissions(DateTime weekStart, DateTime now)
     {
         if (WeeklyResetableData.WeekStartedAt == weekStart)
             return false;
+
+        // A save already reset at the old Tuesday boundary belongs to this week.
+        DateTime oldWeekStart = GetWeeklyResetTime(now, DayOfWeek.Tuesday);
+        if (oldWeekStart > weekStart && WeeklyResetableData.WeekStartedAt == oldWeekStart)
+        {
+            WeeklyResetableData.WeekStartedAt = weekStart;
+            return true;
+        }
 
         if (WeeklyResetableData.WeekStartedAt == default &&
             WeeklyResetableData.CompletedWeeklyMissions.Count > 0)
@@ -807,11 +955,14 @@ public class User
         return dateTime.Year * 10000 + dateTime.Month * 100 + dateTime.Day;
     }
 
+    internal int GetInfraCoreDispatchBonus() => GameData.Instance.GetInfracoreGrade(InfraCoreLvl)
+        ?.FunctionList?.ElementAtOrDefault(1)?.Function ?? 0;
+
     public int GetDispatchCount()
     {
 
         int dis1 = GameData.Instance.DispatchBoardTable.Values
-            .Where(x => x.DispatchType == DispatchType.Dispatch && x.DispatchBoardLv == DispatchLv).FirstOrDefault().DispatchMax;
+            .Where(x => x.DispatchType == DispatchType.Dispatch && x.DispatchBoardLv == DispatchLv).FirstOrDefault()?.DispatchMax ?? 0;
         int dis2 = GameData.Instance.DispatchBoardTable.Values.Where(x => x.DispatchType == DispatchType.DispatchCollection && x.DispatchBoardLv == DispatchCollectionLv).FirstOrDefault()?.DispatchMax ?? 0;
         int dis3 = GameData.Instance.DispatchBoardTable.Values
             .Where(x => x.DispatchType == DispatchType.DispatchFavorite && x.DispatchBoardLv == DispatchFavoriteLv).FirstOrDefault()?.DispatchMax ?? 0;

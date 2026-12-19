@@ -11,13 +11,15 @@ public class DeleteReadMail : LobbyMessage
         ReqDeleteReadMail req = await ReadData<ReqDeleteReadMail>();
         User user = GetUser();
         ResDeleteReadMail response = new();
-        List<long>? keysToRemove =user.MailDatas.Where(x => x.Value.State == 2).Select(x => x.Key).ToList();
-        foreach (var key in keysToRemove)
+        lock (user)
         {
-            user.MailDatas.Remove(key);
+            var keysToRemove = user.MailDatas.Where(x =>
+                x.Value.State == 2 || (x.Value.State == 1 && !x.Value.HasReward))
+                .Select(x => x.Key).ToList();
+            foreach (var key in keysToRemove)
+                user.MailDatas.Remove(key);
+            JsonDb.Save();
         }
-        // TODO
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

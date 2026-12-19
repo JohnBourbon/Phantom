@@ -1,3 +1,4 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Character;
@@ -7,30 +8,25 @@ public class SynchroAddSlotByItem : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        // Broken protocol so we dIdn't validate request data.
-        // May fix later.
-        ReqSynchroAddSlot req = await ReadData<ReqSynchroAddSlot>();
-
+        ReqSynchroAddSlotByItem req = await ReadData<ReqSynchroAddSlotByItem>();
         User user = GetUser();
-        ResSynchroAddSlot response = new();
+        ResSynchroAddSlotByItem response = new();
 
-        NetSynchroSlot newSlot = new()
+        lock (user)
         {
-            Csn = 0,
-            Slot = user.SynchroSlots.Last().Slot + 1, // any upper bound?
-            AvailableRegisterAt = 0
-        };
-
-        user.SynchroSlots.Add(new SynchroSlot()
-        {
-            Slot = newSlot.Slot,
-            CharacterSerialNumber = newSlot.Csn,
-            AvailableAt = newSlot.AvailableRegisterAt
-        });
-
-        response.Slot = newSlot;
-
-        JsonDb.Save();
+            var item = user.Items.FirstOrDefault(item => item.Isn == req.Isn && item.Count > 0);
+            if (item != null &&
+                GameData.Instance.ConsumableItems.TryGetValue(item.ItemType, out var material) &&
+                material.ItemSubType == ItemSubType.SynchroSlotOpenMaterial)
+            {
+                user.EnsureSynchroSlots();
+                var slot = user.UnlockAdditionalSynchroSlot(user.GetNextSynchroSlot());
+                item.Count--;
+                response.Slot = new NetSynchroSlot { Slot = slot.Slot };
+                response.Item = new NetUserItemData { Isn = item.Isn, Tid = item.ItemType, Count = item.Count };
+                JsonDb.Save();
+            }
+        }
 
         await WriteDataAsync(response);
     }

@@ -38,6 +38,7 @@ public class UsePiece : LobbyMessage
             .Select(i => i.Value);
 
         NetRewardData reward = new();
+        Dictionary<long, DbItemData> updatedSpareBodies = new();
         IEnumerable<CharacterRecord> selectedCharacters = Enumerable.Range(1, req.Count)
             .Select(_ => SelectRandomCharacter(probList));
 
@@ -51,12 +52,11 @@ public class UsePiece : LobbyMessage
                 // If the character already exists, we can increase its piece count
                 int maxLimitBroken = GetValueByRarity(character.OriginalRare, 0, 2, 11);
                 bool canIncreaseItem = character.OriginalRare != OriginalRareType.R && ownedCharacter.Grade + (spareItem?.Count ?? 0) < maxLimitBroken;
-                (int newSpareItemCount, int dissoluteCharacterCount) = canIncreaseItem ? (1, 0) : (0, 1);
                 if (canIncreaseItem)
                 {
                     if (spareItem != null)
                     {
-                        spareItem.Count = newSpareItemCount;
+                        spareItem.Count++;
                     }
                     else
                     {
@@ -64,7 +64,7 @@ public class UsePiece : LobbyMessage
                         {
                             ItemType = character.PieceId,
                             Csn = 0,
-                            Count = newSpareItemCount,
+                            Count = 1,
                             Level = 0,
                             Exp = 0,
                             Position = 0,
@@ -74,14 +74,14 @@ public class UsePiece : LobbyMessage
                         user.Items.Add(spareItem);
                     }
 
-                    reward.UserItems.Add(NetUtils.UserItemDataToNet(spareItem));
+                    updatedSpareBodies[spareItem.Isn] = spareItem;
                     reward.Character.Add(GetNetCharacterData(ownedCharacter));
                 }
                 else
                 {
                     // If we cannot increase the item, we give body label instead
                     int bodyLabel = GetValueByRarity(character.OriginalRare, 150, 200, 6000);
-                    totalBodyLabels += bodyLabel * dissoluteCharacterCount;
+                    totalBodyLabels += bodyLabel;
                     reward.Character.Add(GetNetCharacterData(ownedCharacter, bodyLabel));
                 }
             }
@@ -141,8 +141,11 @@ public class UsePiece : LobbyMessage
 
         }
 
-        reward.Currency.Add(new NetCurrencyData() { Type = (int)CurrencyType.DissolutionPoint, Value = totalBodyLabels });
-        user.AddCurrency(CurrencyType.DissolutionPoint, totalBodyLabels);
+        if (totalBodyLabels > 0)
+            RewardUtils.AddSingleCurrencyObject(user, ref reward, CurrencyType.DissolutionPoint, totalBodyLabels);
+
+        // Send the final inventory count once per stack, including for batch pulls.
+        reward.UserItems.AddRange(updatedSpareBodies.Values.Select(NetUtils.UserItemDataToNet));
         reward.UserItems.Add(NetUtils.UserItemDataToNet(piece));
 
         response.Reward = reward;

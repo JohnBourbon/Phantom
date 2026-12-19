@@ -16,7 +16,7 @@ public class SetAzxCutSceneConfirmed : LobbyMessage
         ResSetMiniGameAzxCutSceneConfirmed response = new();
 
         if (req.AzxId > 0 && req.ConfirmedCutSceneIdList.Count > 0)
-            AzxHelper.SetCutSceneConfirmed(user, req.AzxId, [.. req.ConfirmedCutSceneIdList]);
+            lock (user) { AzxHelper.SetCutSceneConfirmed(user, req.AzxId, [.. req.ConfirmedCutSceneIdList]); }
 
         JsonDb.Save();
         await WriteDataAsync(response);

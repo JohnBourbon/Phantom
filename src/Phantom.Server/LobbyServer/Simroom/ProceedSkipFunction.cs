@@ -1,4 +1,5 @@
-using Phantom.Server.Utils;
+using Phantom.Server.Data;
+using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Simroom;
 
@@ -7,33 +8,26 @@ public class ProceedSkipFunction : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        //  { "location": { "chapter": 3, "stage": 6, "order": 2 }, "event": 21060, "selectionNumber": 2, "selectionGroupElementId": 210602 }
-        var req = await ReadData<ReqProceedSimRoomSkipFunction>();
-        // ReqProceedSimRoomSkipFunction Fields
-        //  NetSimRoomEventLocationInfo location,
-        //  int event,
-        //  int selectionNumber, 
-        //  int selectionGroupElementId,
-        User user = GetUser();
-        // ResProceedSimRoomSkipFunction Fields
-        //  SimRoomResult Result,
-        ResProceedSimRoomSkipFunction response = new()
+        var request = await ReadData<ReqProceedSimRoomSkipFunction>();
+        var user = GetUser();
+        var response = new ResProceedSimRoomSkipFunction { Result = SimRoomResult.Reset };
+        lock (user)
         {
-            Result = SimRoomResult.Success
-        };
-
-        // Update 
-        var location = req.Location;
-        // Check
-        var events = user.ResetableData.SimRoomData.Events;
-        var simRoomEventIndex = events.FindIndex(x => x.Location.Chapter == location.Chapter && x.Location.Stage == location.Stage && x.Location.Order == location.Order);
-        if (simRoomEventIndex < 0)
-        {
-            Logging.Warn("Not Fond UserSimRoomEvent");
-            await WriteDataAsync(response);
+            user.ResetDataIfNeeded();
+            var choice = SimRoomRun.FindChoice(user, request.Location, request.Event, request.SelectionNumber,
+                request.SelectionGroupElementId, out var roomEvent);
+            if (choice is not null && roomEvent is not null &&
+                GameData.Instance.SimulationRoomSelectionGroupTable.TryGetValue(choice.Id, out var config) &&
+                config.EventFunctionType == SimulationRoomEventFunctionType.None)
+            {
+                if (!choice.IsDone)
+                {
+                    SimRoomRun.CompleteChoice(user, roomEvent, choice);
+                    JsonDb.Save();
+                }
+                response.Result = SimRoomResult.Success;
+            }
         }
-        SimRoomHelper.UpdateUserSimRoomEvent(user, index: simRoomEventIndex, events: events, selectionNumber: req.SelectionNumber, isDone: true);
-
         await WriteDataAsync(response);
     }
 }

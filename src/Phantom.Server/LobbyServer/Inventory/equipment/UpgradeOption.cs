@@ -34,12 +34,15 @@ public class UpgradeOption : LobbyMessage
 
         (int optionId, bool isLocked, bool isDisposableLocked)[] slotLockInfo = new (int optionId, bool isLocked, bool isDisposableLocked)[3];
 
+        AwakeningOptionLockReserveRequest[] reservations = [req.Slot1, req.Slot2, req.Slot3];
         int lockedOptionCount = 0;
         for (int i = 1; i <= 3; i++)
         {
             int currentOptionId = GetOptionIdForSlot(awakening.Option, i);
-            bool isLocked = IsOptionLocked(awakening.Option, i);
-            bool isDisposableLocked = IsOptionDisposableLocked(awakening.Option, i);
+            bool isLocked = IsOptionLocked(awakening.Option, i) ||
+                (currentOptionId != 0 && reservations[i - 1] == AwakeningOptionLockReserveRequest.ReservePermanentLock);
+            bool isDisposableLocked = IsOptionDisposableLocked(awakening.Option, i) ||
+                (currentOptionId != 0 && !isLocked && reservations[i - 1] == AwakeningOptionLockReserveRequest.ReserveDisposableLock);
 
             slotLockInfo[i - 1] = (currentOptionId, isLocked, isDisposableLocked);
 
@@ -88,6 +91,7 @@ public class UpgradeOption : LobbyMessage
             IsNewData = true // newAwakening
         };
 
+        user.EquipmentAwakenings.RemoveAll(entry => entry.Isn == awakening.Isn && entry.IsNewData);
         user.EquipmentAwakenings.Add(newAwakening);
 
         response.ResetOption = new NetEquipmentAwakeningOption()
@@ -116,6 +120,7 @@ public class UpgradeOption : LobbyMessage
 
             if (isLocked && !isDisposableLocked)
             {
+                SetOptionForSlot(awakening.Option, i, currentOptionId, true, false);
                 SetOptionForSlot(newOption, i, currentOptionId, isLocked, isDisposableLocked);
                 continue;
             }

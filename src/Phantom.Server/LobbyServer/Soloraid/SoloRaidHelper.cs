@@ -11,6 +11,33 @@ public class SoloRaidHelper
 {
     private static readonly ILog log = LogManager.GetLogger(typeof(SoloRaidHelper));
 
+    private const int DailyLimit = 3;
+    private const int MaxTeams = 5;
+
+    private static SoloRaidPresetRecord? GetPreset(int raidId, int level) =>
+        GameData.Instance.SoloRaidManagerTable.TryGetValue(raidId, out var manager)
+            ? GameData.Instance.SoloRaidPresetTable.Values.FirstOrDefault(row =>
+                row.PresetGroupId == manager.MonsterPreset && row.WaveOrder == level)
+            : null;
+
+    public static bool EnterBattle(User user, int raidId, int level, int team, SoloRaidType type)
+    {
+        lock (user)
+        {
+            int activeRaidId = GetRaidId();
+            if (raidId != 0 && raidId != activeRaidId)
+                return false;
+
+            var attempt = GetSoloRaidLevelData(GetSoloRaidData(user, activeRaidId), level, type, true);
+            if (attempt == null || attempt.RaidJoinCount >= MaxTeams || attempt.UsedTeams.Contains(team))
+                return false;
+
+            attempt.PendingTeam = team;
+            JsonDb.Save();
+            return true;
+        }
+    }
+
     /// <summary>
     /// Open a solo raid
     /// </summary>
@@ -18,18 +45,23 @@ public class SoloRaidHelper
     {
         if (raidId == 0) raidId = GetRaidId();
 
-        // Check if the raid manager exists, if not, exit
-        if (!GameData.Instance.SoloRaidManagerTable.TryGetValue(raidId, out var manager)) return 0;
-        log.Debug($"Fond SoloRaidManager: RaidId: {raidId}, SoloRaidManager: {JsonConvert.SerializeObject(manager)}");
+        var preset = GetPreset(raidId, raidLevel);
+        if (raidId != GetRaidId() || preset == null)
+            return -1;
 
-        // Get the preset for the raid level
-        var preset = GameData.Instance.SoloRaidPresetTable.Values.FirstOrDefault(r =>
-            r.PresetGroupId == manager.MonsterPreset && r.WaveOrder == raidLevel);
-        if (preset is null) return 0; // If the preset is null, exit
-        log.Debug($"Fond SoloRaidPreset: PresetGroupId: {manager.MonsterPreset}, WaveOrder: {raidLevel}, SoloRaidPreset: {JsonConvert.SerializeObject(preset)}");
+        var raid = GetSoloRaidData(user, raidId, isAdd: true)!;
+        int count = type == SoloRaidType.Trial ? raid.TrialCount : raid.RaidOpenCount;
+        if (GetSoloRaidLevelData(raid, raidLevel, type, true) != null)
+            return count;
+
+        if ((type == SoloRaidType.Normal && (count >= DailyLimit ||
+                raidLevel > GetLastClearLevelId(user, raidId) + 1)) ||
+            (type == SoloRaidType.Trial && (count >= DailyLimit ||
+                GetLastClearLevelId(user, raidId) < raidLevel - 1)))
+            return -1;
 
         var statEnhanceId = GetStatEnhanceIdByWave(preset.Wave); // Get the stat enhance id for the wave
-        if (statEnhanceId == 0) return 0; // If the stat enhance id is 0, exit
+        if (statEnhanceId == 0) return -1; // If the stat enhance id is 0, exit
 
         // Get the stat enhance data for the raid level
         var statEnhance = GameData.Instance.MonsterStatEnhanceTable.Values.Where(m => m.Lv == preset.MonsterStageLv && m.GroupId == statEnhanceId);
@@ -37,7 +69,8 @@ public class SoloRaidHelper
 
         var levelHp = statEnhance.Sum(m => m.LevelHp); // Monster level hp = statEnhance.Sum(m => m.LevelHp)
 
-        var raid = GetSoloRaidData(user, raidId, isAdd: true);
+        if (levelHp <= 0) return -1;
+
         switch (type)
         {
             case SoloRaidType.Normal:
@@ -62,6 +95,7 @@ public class SoloRaidHelper
         level = new SoloRaidLevelData
         {
             RaidLevel = raidLevel,
+            OpenedOnDay = raid.LastDateDay,
             Hp = levelHp,
             Type = type,
             Status = SoloRaidStatus.Alive,
@@ -80,15 +114,17 @@ public class SoloRaidHelper
         if (raidId == 0) raidId = GetRaidId();
 
         var raid = GetSoloRaidData(user, raidId, isAdd: false);
-        // Reset the raid data
-        if (type == SoloRaidType.Normal) raid.RaidOpenCount--; // If the raid is a normal raid, decrement the raid open count
-        if (raid.RaidOpenCount < 0) raid.RaidOpenCount = 0; // If the raid open count is less than 0, set it to 0
-        if (type == SoloRaidType.Trial) raid.TrialCount--;
-        if (raid.TrialCount < 0) raid.TrialCount = 0;
-
         var level = GetSoloRaidLevelData(raid, raidLevel, type, isOpen: true);
-        if (level is not null) raid.SoloRaidLevels.Remove(level); // If the level is not null, remove it from the raid data
-        if (type == SoloRaidType.Trial && level is not null)
+        if (raid == null || level == null)
+            return;
+
+        if (level.RaidJoinCount == 0 && level.OpenedOnDay == raid.LastDateDay)
+        {
+            if (type == SoloRaidType.Normal) raid.RaidOpenCount = Math.Max(0, raid.RaidOpenCount - 1);
+            if (type == SoloRaidType.Trial) raid.TrialCount = Math.Max(0, raid.TrialCount - 1);
+        }
+        raid.SoloRaidLevels.Remove(level);
+        if (type == SoloRaidType.Trial && level.TotalDamage > 0)
         {
             // If the raid is a trial raid and the level is not null, check if the level is the highest damage level
             // If the current level's damage is higher than the previous level, update the status and remove the old level
@@ -146,7 +182,14 @@ public class SoloRaidHelper
     public static void SetDamage(User user, ref ResSetSoloRaidDamage response, ReqSetSoloRaidDamage req)
     {
         (int rewardId, int FirstRewardId, var levelData) =
-            SetDamage(user, req.RaidLevel, req.Damage, req.AntiCheatBattleData.WaveId, req.AntiCheatBattleData.Characters);
+            SetDamage(user, req.RaidLevel, req.Team, req.Damage, req.AntiCheatBattleData?.WaveId ?? 0,
+                req.AntiCheatBattleData?.Characters ?? [], SoloRaidType.Normal, req.BattleResult);
+
+        if (levelData == null)
+        {
+            response.PeriodResult = SoloRaidPeriodResult.Failure;
+            return;
+        }
 
         if (rewardId > 0) response.Reward = RewardUtils.RegisterRewardsForUser(user, rewardId);
         if (FirstRewardId > 0) response.FirstClearReward = RewardUtils.RegisterRewardsForUser(user, FirstRewardId);
@@ -166,7 +209,13 @@ public class SoloRaidHelper
     public static void SetDamagePractice(User user, ref ResSetSoloRaidPracticeDamage response, ReqSetSoloRaidPracticeDamage req)
     {
         (_, _, var levelData) =
-            SetDamage(user, req.RaidLevel, req.Damage, req.AntiCheatBattleData.WaveId, req.AntiCheatBattleData.Characters, SoloRaidType.Practice);
+            SetDamage(user, req.RaidLevel, req.Team, req.Damage, req.AntiCheatBattleData?.WaveId ?? 0,
+                req.AntiCheatBattleData?.Characters ?? [], SoloRaidType.Practice, 0);
+
+        response.PeriodResult = levelData == null ? SoloRaidPeriodResult.Failure : SoloRaidPeriodResult.Success;
+        levelData ??= GetSoloRaidLevelData(GetSoloRaidData(user, GetRaidId()), req.RaidLevel, SoloRaidType.Practice, isOpen: true);
+        if (levelData == null)
+            return;
 
         response.Info = new NetPracticeSoloRaid
         {
@@ -176,14 +225,20 @@ public class SoloRaidHelper
 
         response.RaidJoinCount = levelData.RaidJoinCount;
         response.Status = levelData.Status;
-        response.PeriodResult = SoloRaidPeriodResult.Success;
         response.JoinData = GetJoinData(levelData);
     }
 
     public static void SetDamageTrial(User user, ref ResSetSoloRaidTrialDamage response, ReqSetSoloRaidTrialDamage req)
     {
         (_, _, var levelData) =
-            SetDamage(user, req.RaidLevel, req.Damage, req.AntiCheatBattleData.WaveId, req.AntiCheatBattleData.Characters, SoloRaidType.Trial);
+            SetDamage(user, req.RaidLevel, req.Team, req.Damage, req.AntiCheatBattleData?.WaveId ?? 0,
+                req.AntiCheatBattleData?.Characters ?? [], SoloRaidType.Trial, 0);
+
+        if (levelData == null)
+        {
+            response.PeriodResult = SoloRaidPeriodResult.Failure;
+            return;
+        }
 
         response.Info = new NetTrialSoloRaid
         {
@@ -295,141 +350,130 @@ public class SoloRaidHelper
         }
     }
 
-    public static void GetSoloRaidRanking(User user, ref ResGetSoloRaidRanking response)
+    public static void GetSoloRaidRanking(User user, ref ResGetSoloRaidRanking response, bool includeLeaderboard = true)
     {
-        // ResGetSoloRaidRanking Fields:
-        //  RepeatedField<NetSoloRaidRankingData> Rankings
-        //  NetSoloRaidRankingData User
-        //  long TotalUserCount
-        //  SoloRaidBanResult BanResult
-        // NetSoloRaidRankingData Fields:
-        //  long Ranking
-        //  long Damage
-        //  NetWholeUserData User
-        //  long ReportBattleId
-        //  Google.Protobuf.WellKnownTypes.Timestamp ReportBattleDate
-        //  
-    }
-    public static void FastBattle(User user, ref ResFastBattleSoloRaid response, int raidId, int raidLevel, int clearCount)
-    {
-        var raidData = GetSoloRaidData(user, raidId, isAdd: true);
-        raidData.RaidOpenCount += clearCount;
-        user.SoloRaidData[raidId] = raidData;
-        response.PeriodResult = SoloRaidPeriodResult.Success;
-        if (GameData.Instance.SoloRaidManagerTable.TryGetValue(raidId, out var manager))
+        int raidId = GetRaidId();
+        using var context = GameContext.CreateNew();
+        var accounts = context.Users.Select(account => account.ID).ToHashSet();
+        var scores = new List<(User Player, long Damage)>();
+        foreach (var player in JsonDb.Instance.Users.ToArray())
         {
-            var presetData = GameData.Instance.SoloRaidPresetTable.Values.FirstOrDefault(r =>
-                r.PresetGroupId == manager.MonsterPreset && r.WaveOrder == raidLevel);
-            if (presetData is not null)
+            if (!accounts.Contains(player.ID))
+                continue;
+
+            lock (player)
             {
-                NetRewardData reward = new();
-                for (int i = 0; i < clearCount; i++)
-                {
-                    var newReward = RewardUtils.RegisterRewardsForUser(user, presetData.RewardId);
-                    reward.MergeFrom(newReward);
-                }
-                response.Reward = reward;
+                if (!player.SoloRaidData.TryGetValue(raidId, out var raid))
+                    continue;
+
+                long best = raid.SoloRaidLevels
+                    .Where(level => level.Type == SoloRaidType.Trial && level.IsClear && !level.IsOpen)
+                    .Select(level => level.TotalDamage).DefaultIfEmpty().Max();
+                if (best > 0)
+                    scores.Add((player, best));
             }
         }
-        response.RaidOpenCount = raidData.RaidOpenCount;
 
+        var ordered = scores.OrderByDescending(score => score.Damage).ThenBy(score => score.Player.ID).ToList();
+        response.TotalUserCount = ordered.Count;
+        if (includeLeaderboard)
+            response.Rankings.AddRange(ordered.Take(100).Select((score, index) => CreateEntry(score.Player, score.Damage, index + 1)));
+        int ownIndex = ordered.FindIndex(score => score.Player.ID == user.ID);
+        response.User = CreateEntry(user, ownIndex < 0 ? 0 : ordered[ownIndex].Damage, ownIndex + 1);
+
+        static NetSoloRaidRankingData CreateEntry(User player, long damage, int rank) => new()
+        {
+            Ranking = rank,
+            Damage = damage,
+            User = LobbyHandler.CreateWholeUserDataFromDbUser(player)
+        };
+    }
+
+    public static void FastBattle(User user, ref ResFastBattleSoloRaid response, int raidId, int raidLevel, int clearCount)
+    {
+        if (raidId == 0) raidId = GetRaidId();
+        response.PeriodResult = SoloRaidPeriodResult.Failure;
+        if (raidId != GetRaidId() || clearCount <= 0)
+            return;
+
+        var raid = GetSoloRaidData(user, raidId);
+        var preset = GetPreset(raidId, raidLevel);
+        if (raid == null || clearCount > DailyLimit - raid.RaidOpenCount ||
+            preset == null || preset.QuickBattleType == QuickBattleType.None ||
+            GetSoloRaidLevelData(raid, raidLevel, SoloRaidType.Normal)?.IsClear != true ||
+            GameData.Instance.GetRewardTableEntry(preset.RewardId) is not { } rewardRecord)
+            return;
+
+        NetRewardData reward = new();
+        for (int i = 0; i < clearCount; i++)
+            reward.MergeFrom(RewardUtils.RegisterRewardsForUser(user, rewardRecord));
+
+        raid.RaidOpenCount += clearCount;
+        response.Reward = reward;
+        response.RaidOpenCount = raid.RaidOpenCount;
+        response.PeriodResult = SoloRaidPeriodResult.Success;
         JsonDb.Save();
     }
 
-
-    public static (int rewardId, int FirstRewardId, SoloRaidLevelData levelData)
-        SetDamage(User user, int raidLevel, long damage, int waveId,
-            RepeatedField<NetAntiCheatCharacter> characters, SoloRaidType type = SoloRaidType.Normal)
+    private static (int RewardId, int FirstRewardId, SoloRaidLevelData? Level)
+        SetDamage(User user, int raidLevel, int team, long damage, int waveId,
+            RepeatedField<NetAntiCheatCharacter> characters, SoloRaidType type, int battleResult)
     {
-        int rewardId = 0;
-        int FirstRewardId = 0;
         int raidId = GetRaidId();
+        var raid = GetSoloRaidData(user, raidId);
+        var level = GetSoloRaidLevelData(raid, raidLevel, type, isOpen: true);
+        var preset = GetPreset(raidId, raidLevel);
+        if (raid == null || level == null || level.RaidJoinCount >= MaxTeams || preset == null ||
+            preset.Wave != waveId || damage < 0 ||
+            (type != SoloRaidType.Practice && (level.PendingTeam != team || level.UsedTeams.Contains(team))) ||
+            characters.Any(character => character.CharacterSpec == null))
+            return (0, 0, null);
 
-        var raidData = GetSoloRaidData(user, raidId, isAdd: true);
-        var levelData = GetSoloRaidLevelData(raidData, raidLevel, type, isOpen: true);
-        var oldLevel = GetSoloRaidLevelData(raidData, raidLevel, type, isOpen: false);
+        level.PendingTeam = null;
+        if (battleResult is 4 or 6)
+            return (0, 0, level);
 
-        // Remove existing level data 
-        if (levelData is not null)
-            raidData.SoloRaidLevels.Remove(levelData);
-        else
-            levelData = new SoloRaidLevelData() { RaidLevel = raidLevel, Type = type, IsOpen = true };
+        var oldLevel = GetSoloRaidLevelData(raid, raidLevel, type);
+        bool damageScoreMode = type == SoloRaidType.Trial || (type == SoloRaidType.Practice && raidLevel == 8);
+        long remaining = (damageScoreMode ? long.MaxValue : level.Hp) - level.TotalDamage;
+        long acceptedDamage = Math.Min(damage, Math.Max(0, remaining));
+        level.TotalDamage += acceptedDamage;
+        level.RaidJoinCount++;
+        if (type != SoloRaidType.Practice)
+            level.UsedTeams.Add(team);
 
-        levelData.TotalDamage += damage;
-        levelData.RaidJoinCount++;
+        bool killed = !damageScoreMode && level.TotalDamage >= level.Hp;
+        bool finished = killed || level.RaidJoinCount >= MaxTeams;
+        level.Status = killed || (finished && damageScoreMode) ? SoloRaidStatus.Kill : SoloRaidStatus.Alive;
 
-        if (type == SoloRaidType.Trial || raidLevel == 8)
+        var logData = new SoloRaidLogData { Damage = acceptedDamage, Kill = killed };
+        foreach (var character in characters)
         {
-            if (levelData.RaidJoinCount == 5)
-            {
-                levelData.Status = SoloRaidStatus.Kill;
-                levelData.IsClear = true;
-                levelData.IsOpen = false;
-            }
-            else
-            {
-                levelData.Status = SoloRaidStatus.Alive;
-            }
-        }
-        else if (levelData.TotalDamage >= levelData.Hp)
-        {
-            levelData.TotalDamage = levelData.Hp;
-            levelData.Status = SoloRaidStatus.Kill;
-            if (type == SoloRaidType.Normal)
-            {
-                var presetData = GameData.Instance.SoloRaidPresetTable.Values.FirstOrDefault(r =>
-                    r.Wave == waveId && r.WaveOrder == raidLevel);
-                if (presetData is not null)
-                {
-                    bool isFirstClear = oldLevel is null;
-                    rewardId = presetData.RewardId;
-                    FirstRewardId = !isFirstClear ? 0 : presetData.FirstClearRewardId;
-                }
-            }
-
-            levelData.IsClear = true;
-            levelData.IsOpen = false;
-        }
-        else
-        {
-            levelData.Status = SoloRaidStatus.Alive;
-        }
-
-        SoloRaidLogData logData = new()
-        {
-            Damage = damage,
-            Kill = levelData.Status == SoloRaidStatus.Kill,
-        };
-
-        foreach (var item in characters)
-        {
-            int costumeId = user.Characters.FirstOrDefault(c => c.Tid == item.Tid)?.CostumeId ?? 0;
             logData.Team.Add(new TeamCharacterData
             {
-                Slot = item.Slot,
-                Tid = item.Tid,
-                Csn = item.Csn,
-                Lv = item.CharacterSpec.Level,
-                Combat = (int)item.CharacterSpec.Combat,
-                CostumeId = costumeId,
+                Slot = character.Slot,
+                Tid = character.Tid,
+                Csn = character.Csn,
+                Lv = character.CharacterSpec.Level,
+                Combat = (int)character.CharacterSpec.Combat,
+                CostumeId = user.Characters.FirstOrDefault(owned => owned.Csn == character.Csn)?.CostumeId ?? 0
             });
         }
+        level.Logs.Add(logData);
 
-        levelData.Logs.Add(logData);
-
-        // If the level is not open, remove the old level data
-        if (!levelData.IsOpen && oldLevel is not null)
+        if (finished)
         {
-            raidData.SoloRaidLevels.Remove(oldLevel);
+            level.IsOpen = false;
+            level.IsClear = killed || damageScoreMode;
+            if (!level.IsClear || (type == SoloRaidType.Trial && oldLevel != null && oldLevel.TotalDamage >= level.TotalDamage))
+                raid.SoloRaidLevels.Remove(level);
+            else if (oldLevel != null)
+                raid.SoloRaidLevels.Remove(oldLevel);
         }
-        // If the level is not open and join count is 5, do not add to levels
-        if (!(levelData.RaidJoinCount == 5 && levelData.IsOpen))
-        {
-            raidData.SoloRaidLevels.Add(levelData);
-        }
-        user.SoloRaidData[raidId] = raidData;
 
-        return (rewardId, FirstRewardId, levelData);
+        return killed && type == SoloRaidType.Normal
+            ? (preset.RewardId, oldLevel?.IsClear == true ? 0 : preset.FirstClearRewardId, level)
+            : (0, 0, level);
     }
 
     public static NetSoloRaidJoinData GetJoinData(SoloRaidLevelData? levelData)
@@ -471,9 +515,9 @@ public class SoloRaidHelper
         return raidData.SoloRaidLevels.Where(r => r.IsClear && r.Type == SoloRaidType.Normal).Max(r => r.RaidLevel);
     }
 
-    public static SoloRaidLevelData? GetSoloRaidLevelData(SoloRaidInfo raidData, int raidLevel, SoloRaidType type, bool isOpen = false)
+    public static SoloRaidLevelData? GetSoloRaidLevelData(SoloRaidInfo? raidData, int raidLevel, SoloRaidType type, bool isOpen = false)
     {
-        return raidData.SoloRaidLevels.FirstOrDefault(r => r.RaidLevel == raidLevel && r.Type == type && r.IsOpen == isOpen);
+        return raidData?.SoloRaidLevels.FirstOrDefault(r => r.RaidLevel == raidLevel && r.Type == type && r.IsOpen == isOpen);
     }
 
     public static void ResetOpenCount(User user, ref SoloRaidInfo? raidData)

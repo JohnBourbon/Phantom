@@ -11,8 +11,8 @@ public class GetCharacterCostume : LobbyMessage
 
         ResGetCharacterCostumeData response = new();
 
-        // return all
-        response.CostumeIds.AddRange(GameData.Instance.GetAllCostumes());
+        // Return costumes acquired by this account.
+        response.CostumeIds.AddRange(GetUser().CostumeList.Distinct());
 
         await WriteDataAsync(response);
     }

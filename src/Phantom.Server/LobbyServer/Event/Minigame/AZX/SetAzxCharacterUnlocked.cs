@@ -16,7 +16,7 @@ public class SetAzxCharacterUnlocked : LobbyMessage
         ResSetMiniGameAzxCharacterUnlocked response = new();
 
         if (req.CharacterId > 0 && req.AzxId > 0)
-            AzxHelper.SetCharacterUnlocked(user, req.AzxId, req.CharacterId);
+            lock (user) { AzxHelper.SetCharacterUnlocked(user, req.AzxId, req.CharacterId); }
 
         JsonDb.Save();
         await WriteDataAsync(response);

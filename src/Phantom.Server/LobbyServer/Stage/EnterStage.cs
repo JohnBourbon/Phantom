@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Team;
 
 namespace Phantom.Server.LobbyServer.Stage;
 
@@ -15,25 +16,30 @@ public class EnterStage : LobbyMessage
 
         CampaignStageRecord clearedStage = GameData.Instance.GetStageData(req.StageId) ?? throw new Exception("cleared stage cannot be null");
         string map = GameData.Instance.GetMapIdFromChapter(clearedStage.ChapterId, clearedStage.ChapterMod);
-
-        if (clearedStage.StageCategory == StageCategory.Boss)
+        lock (user)
         {
-            // When entering a boss stage, unlock boss information in campaign
-            if (!user.FieldInfoNew.ContainsKey(map))
-                user.FieldInfoNew.Add(map, new FieldInfoNew());
+            if (!SupportCharacterUsage.TryConsume(user, TeamType.Default, req.StageId, req.TeamNumber,
+                req.AntiCheatAdditionalInfo?.ClientLocalTime ?? 0, out _))
+            {
+                ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+            if (clearedStage.StageCategory == StageCategory.Boss)
+            {
+                // When entering a boss stage, unlock boss information in campaign.
+                if (!user.FieldInfoNew.ContainsKey(map))
+                    user.FieldInfoNew.Add(map, new FieldInfoNew());
 
-            if (user.FieldInfoNew.TryGetValue(map, out FieldInfoNew? info))
-                info.BossEntered = true;
+                if (user.FieldInfoNew.TryGetValue(map, out FieldInfoNew? info))
+                    info.BossEntered = true;
+            }
+
+            user.AddTrigger(Trigger.CampaignStart, 1, req.StageId);
+            if (req.TeamNumber >= 1)
+                user.SetLastContentsTeamNumber((int)TeamType.Default, req.TeamNumber);
+
+            JsonDb.Save();
         }
-
-        user.AddTrigger(Trigger.CampaignStart, 1, req.StageId);
-
-        // The client reports the team it actually used when entering a stage; the lobby does not
-        // tell the server when the player switches teams, so this is where we remember it.
-        if (req.TeamNumber >= 1)
-            user.SetLastContentsTeamNumber(1, req.TeamNumber);
-
-        JsonDb.Save();
 
         await WriteDataAsync(response);
     }

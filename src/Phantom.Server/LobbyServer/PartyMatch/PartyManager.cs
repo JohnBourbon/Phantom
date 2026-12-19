@@ -13,6 +13,7 @@ public class CoopParty
     public ulong Leader;
     public List<ulong> Members = [];
     public bool Started;
+    public bool IsPublic = true;
     public DateTime CreatedAt = DateTime.UtcNow;
 }
 
@@ -24,7 +25,8 @@ public static class PartyManager
     public const int MaxMembers = 5;
     private static readonly ILog log = LogManager.GetLogger(typeof(PartyManager));
     private static readonly ConcurrentDictionary<string, CoopParty> Parties = new();
-    private static readonly ConcurrentDictionary<ulong, List<CoopInvitation>> Invitations = new();
+    private static readonly Dictionary<ulong, List<CoopInvitation>> Invitations = new();
+    private static readonly TimeSpan InvitationLifetime = TimeSpan.FromMinutes(10);
     private static readonly object Gate = new();
 
     public static CoopParty Create(ulong leader, int eventId)
@@ -42,18 +44,66 @@ public static class PartyManager
         }
     }
 
-    public static CoopParty? Get(string id) => Parties.GetValueOrDefault(id);
-    public static CoopParty? GetByCode(string code) => Parties.Values.FirstOrDefault(p => p.Code == code.Trim());
-
-    public static JoinPartyError Join(CoopParty party, ulong user)
+    internal static (string Id, string Code, ulong Leader)[] Discover(ulong userId, HashSet<ulong> contacts)
     {
         lock (Gate)
         {
+            return Parties.Values
+                .Where(p => contacts.Contains(p.Leader) && p.IsPublic && !p.Started && p.Members.Count < MaxMembers &&
+                    !p.Members.Contains(userId))
+                .OrderByDescending(p => p.CreatedAt)
+                .Select(p => (p.Id, p.Code, p.Leader))
+                .ToArray();
+        }
+    }
+
+    public static CoopParty? Get(string id) => Parties.GetValueOrDefault(id);
+    public static CoopParty? GetByCode(string code) => Parties.Values.FirstOrDefault(p => p.Code == code.Trim());
+
+    internal static bool SetPublic(string partyId, ulong user, bool isPublic)
+    {
+        lock (Gate)
+        {
+            if (Get(partyId) is not { } party || party.Leader != user || party.Started)
+                return false;
+
+            party.IsPublic = isPublic;
+            return true;
+        }
+    }
+
+    internal static bool SetLeader(string partyId, ulong user, ulong leader)
+    {
+        lock (Gate)
+        {
+            if (Get(partyId) is not { } party || party.Leader != user || !party.Members.Contains(leader))
+                return false;
+
+            party.Leader = leader;
+            return true;
+        }
+    }
+
+    internal static int GetMemberSlot(string partyId, ulong user)
+    {
+        lock (Gate)
+            return Get(partyId)?.Members.IndexOf(user) ?? -1;
+    }
+
+    public static JoinPartyError Join(CoopParty party, ulong user, bool byCode = false)
+    {
+        lock (Gate)
+        {
+            if (Get(party.Id) != party) return JoinPartyError.NotFound;
             if (party.Members.Contains(user)) return JoinPartyError.Success;
+            if (!party.IsPublic && !byCode && !InvitationsFor(user).Any(inv => inv.PartyId == party.Id))
+                return JoinPartyError.PartyPrivate;
             if (party.Started) return JoinPartyError.AlreadyStarted;
             if (party.Members.Count >= MaxMembers) return JoinPartyError.FullParty;
             LeaveAll(user);
             party.Members.Add(user);
+            if (Invitations.TryGetValue(user, out var pending))
+                pending.RemoveAll(inv => inv.PartyId == party.Id);
             log.Info($"[Coop] user {user} joined party {party.Id}");
             return JoinPartyError.Success;
         }
@@ -71,22 +121,33 @@ public static class PartyManager
 
     public static InvitePartyError Invite(ulong from, ulong to, CoopParty party)
     {
-        var list = Invitations.GetOrAdd(to, _ => []);
-        lock (list)
+        lock (Gate)
         {
+            if (Get(party.Id) != party || !party.Members.Contains(from) || party.Started ||
+                party.Members.Count >= MaxMembers)
+                return InvitePartyError.NotInvitable;
+
             if (party.Members.Contains(to)) return InvitePartyError.AlreadyInParty;
-            if (list.Any(i => i.PartyId == party.Id)) return InvitePartyError.AlreadyInvited;
+            if (InvitationsFor(to).Any(inv => inv.PartyId == party.Id)) return InvitePartyError.AlreadyInvited;
+
+            if (!Invitations.TryGetValue(to, out var list))
+                Invitations[to] = list = [];
             list.Add(new CoopInvitation(from, to, party.Id, party.EventId, DateTime.UtcNow));
+            return InvitePartyError.Success;
         }
-        return InvitePartyError.Success;
     }
 
     public static List<CoopInvitation> InvitationsFor(ulong user)
     {
-        if (!Invitations.TryGetValue(user, out var list)) return [];
-        lock (list)
+        lock (Gate)
         {
-            list.RemoveAll(i => !Parties.ContainsKey(i.PartyId) || DateTime.UtcNow - i.At > TimeSpan.FromMinutes(10));
+            if (!Invitations.TryGetValue(user, out var list)) return [];
+
+            var now = DateTime.UtcNow;
+            list.RemoveAll(inv => Get(inv.PartyId) is not { } party || party.Started ||
+                !party.Members.Contains(inv.From) || now - inv.At > InvitationLifetime);
+
+            if (list.Count == 0) Invitations.Remove(user);
             return [.. list];
         }
     }

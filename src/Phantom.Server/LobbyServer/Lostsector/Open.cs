@@ -19,17 +19,7 @@ public class Open : LobbyMessage
             });
 
         LostSectorData val = user.LostSectorData[req.SectorId];
-        response.Lostsector = new NetUserLostSectorData()
-        {
-            IsOpen = val.IsOpen,
-            SectorId = req.SectorId,
-            IsPlaying = val.IsPlaying,
-            CurrentClearStageCount = val.ClearedStages.Count,
-            RewardCount = val.ObtainedRewards,
-            IsFinalReward = val.ReceivedFinalReward,
-            IsPerfectReward = val.CompletedPerfectly,
-            MaxClearStageCount = 0, // TODO
-        };
+        response.Lostsector = GetLostSectorData.CreateSectorState(req.SectorId, val);
 
         JsonDb.Save();
         await WriteDataAsync(response);

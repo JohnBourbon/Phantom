@@ -95,8 +95,9 @@ pub fn ensure_forward(settings: &ActivatorSettings) -> Result<(), String> {
     add_forward(&settings.server_ip, settings.server_port)
 }
 
-/// Removes GM Tools' 127.0.0.1:443 forward, if any.
-fn remove_forward() {
+/// Removes GM Tools' 127.0.0.1:443 forward, if any. Run when GM Tools starts and closes, so the
+/// port is free for other local servers; Play and Create account add it back when needed.
+pub fn remove_forward() {
     let _ = netsh(&["interface", "portproxy", "delete", "v4tov4", "listenaddress=127.0.0.1", "listenport=443"]);
 }
 
@@ -572,6 +573,7 @@ pub fn apply_switch(
         })?;
 
         crate::certs::install_ca_in_windows()?;
+        crate::certs::install_remote_ca_in_windows(&settings.remote_ca_pem)?;
 
         if !paths.sodium_path.exists() {
             return Err(format!(

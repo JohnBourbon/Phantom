@@ -15,13 +15,17 @@ public class ClosePractice : LobbyMessage
             PeriodResult = SoloRaidPeriodResult.Success
         };
 
-        try
+        lock (user)
         {
-            SoloRaidHelper.CloseSoloRaid(user, req.RaidId, req.RaidLevel, SoloRaidType.Practice);
-        }
-        catch (Exception ex)
-        {
-            Logging.WriteLine($"CloseSoloRaidPractice Error: {ex.Message}", LogType.Error);
+            try
+            {
+                SoloRaidHelper.CloseSoloRaid(user, req.RaidId, req.RaidLevel, SoloRaidType.Practice);
+            }
+            catch (Exception ex)
+            {
+                response.PeriodResult = SoloRaidPeriodResult.Failure;
+                Logging.WriteLine($"CloseSoloRaidPractice Error: {ex.Message}", LogType.Error);
+            }
         }
 
         await WriteDataAsync(response);

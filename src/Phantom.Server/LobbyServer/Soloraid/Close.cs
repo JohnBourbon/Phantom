@@ -15,13 +15,17 @@ public class Close : LobbyMessage
             PeriodResult = SoloRaidPeriodResult.Success
         };
 
-        try
+        lock (user)
         {
-            SoloRaidHelper.CloseSoloRaid(user, req.RaidId, req.RaidLevel, SoloRaidType.Normal);
-        }
-        catch (Exception ex)
-        {
-            Logging.WriteLine($"CloseSoloRaid Error: {ex.Message}", LogType.Error);
+            try
+            {
+                SoloRaidHelper.CloseSoloRaid(user, req.RaidId, req.RaidLevel, SoloRaidType.Normal);
+            }
+            catch (Exception ex)
+            {
+                response.PeriodResult = SoloRaidPeriodResult.Failure;
+                Logging.WriteLine($"CloseSoloRaid Error: {ex.Message}", LogType.Error);
+            }
         }
 
         await WriteDataAsync(response);

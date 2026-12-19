@@ -1,6 +1,5 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Liberate;
 
@@ -9,49 +8,56 @@ public class ChooseCharacter : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        Random random = new Random();
-        ReqChooseLiberateCharacter req = await ReadData<ReqChooseLiberateCharacter>();
-        User user = GetUser();
-        ResChooseLiberateCharacter response = new();
-        Logging.WriteLine($"{req.CharacterId}", LogType.Info);
-        LiberateCharacterRecord? liberatechar = GameData.Instance.LiberateCharacterTable.Values
-            .Where(x=>x.Id== req.CharacterId).FirstOrDefault();
+        var req = await ReadData<ReqChooseLiberateCharacter>();
+        var user = GetUser();
+        ResChooseLiberateCharacter response;
+        lock (user)
+            response = Choose(user, req.CharacterId);
 
-        NetLiberateData libd = new()
-        {
-            CharacterId = liberatechar.Id,
-            IsCompleted = false,
-            ProgressPoint = 0,
-            RewardedCount = 0,
-            Step = 1
-        };
-
-        LiberateMissionGroupRecord? missgroup = GameData.Instance.LiberateMissionGroupTable.Values
-            .Where(x => x.MissionStepGroup == liberatechar.MissionStepGroup && x.MissionStep == libd.Step).FirstOrDefault();
-
-        List<int>? subGroupIds = GameData.Instance.LiberateMissionTable.Values
-            .Where(x => x.GroupId == missgroup.DefaultMissionGroupId)
-            .Select(g => g.SubGroupId)
-            .Distinct()  // 去重
-            .ToList();
-
-        if (subGroupIds != null && subGroupIds.Count > 0)
-        {
-            int randomSubGroupId = subGroupIds[random.Next(subGroupIds.Count)];
-            List<NetLiberateMissionData>? list = LiberateHelper.GetMissions(req.CharacterId, missgroup.DefaultMissionGroupId, randomSubGroupId);
-            libd.MissionData.AddRange(list);
-        }
-
-        user.LiberateDatas.TryAdd(req.CharacterId, libd);
-        user.OpenLiberateTypeIdList.AddUnique(liberatechar.TypeGroupId);
-        user.CurCharacterIdId = req.CharacterId;
-
-        response.Data = libd;
-
-        //response.Error = LiberateDataExpiredError.Success;
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 
-    
+    private static ResChooseLiberateCharacter Choose(User user, int id)
+    {
+        var data = GameData.Instance;
+        ResChooseLiberateCharacter response = new() { Error = LiberateDataExpiredError.Expired };
+        if (!data.LiberateCharacterTable.TryGetValue(id, out var character) ||
+            !data.LiberateTypeTable.TryGetValue(character.TypeGroupId, out var type) ||
+            !LiberateHelper.IsTypeOpen(user, type))
+            return response;
+
+        var steps = LiberateHelper.Steps(character);
+        if (steps.Length == 0)
+            return response;
+
+        var now = DateTime.UtcNow;
+        var progress = user.LiberateDatas.GetValueOrDefault(id) ??
+            new NetLiberateData { CharacterId = id, Step = steps[0].MissionStep };
+        if (!progress.IsCompleted)
+        {
+            LiberateHelper.Refresh(progress, now);
+            if (progress.MissionData.Count == 0)
+                return response;
+        }
+
+        if (user.CurCharacterIdId != id &&
+            user.LiberateDatas.TryGetValue(user.CurCharacterIdId, out var previous) && !previous.IsCompleted)
+        {
+            var previousCharacter = data.LiberateCharacterTable.GetValueOrDefault(previous.CharacterId);
+            var previousStep = previousCharacter is null ? null :
+                LiberateHelper.Steps(previousCharacter).FirstOrDefault(x => x.MissionStep == previous.Step);
+            // A reward already earned at a checkpoint remains claimable after switching.
+            if (previousStep is not null && previous.ProgressPoint < previousStep.StepUpExp)
+                previous.ProgressPoint = 0;
+        }
+
+        user.LiberateDatas[id] = progress;
+        user.CurCharacterIdId = id;
+        LiberateHelper.CompleteSocialPointMissions(progress);
+        JsonDb.Save();
+
+        response.Data = progress.Clone();
+        response.Error = LiberateDataExpiredError.Success;
+        return response;
+    }
 }

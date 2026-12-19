@@ -10,13 +10,48 @@ public class FastClearInterceptData : LobbyMessage
         ReqFastClearIntercept req = await ReadData<ReqFastClearIntercept>();
         var user = GetUser();
 
-        ResFastClearIntercept response = new()
-        {
-            TicketCount = user.ResetableData.InterceptionTickets,
-            MaxTicketCount = JsonDb.Instance.MaxInterceptionCount,
-            Damage = 0
-        };
+        ResFastClearIntercept response;
+        lock (user)
+            response = ClearBatch(user, req);
 
         await WriteDataAsync(response);
+    }
+
+    private static ResFastClearIntercept ClearBatch(User user, ReqFastClearIntercept req)
+    {
+        user.ResetDataIfNeeded();
+        var daily = user.ResetableData;
+        var state = daily.InterceptionAttempts;
+        string boss = InterceptionMissionProgress.NormalBossKey(req.Intercept, req.InterceptId);
+        string batch = $"normal:{boss}:{req.Count}";
+        var response = new ResFastClearIntercept
+        {
+            TicketCount = daily.InterceptionTickets,
+            MaxTicketCount = JsonDb.Instance.MaxInterceptionCount,
+            Result = FastClearResult.NoRecordToday
+        };
+
+        if (req.Intercept is < 0 or > 2)
+            return response;
+        if (!state.QuickClears.TryGetValue(batch, out long damage))
+        {
+            if (req.Count <= 0 || req.Count > daily.InterceptionTickets ||
+                !state.NormalDamage.TryGetValue(boss, out damage))
+                return response;
+
+            var batches = new Dictionary<string, long>(state.QuickClears) { [batch] = damage };
+            response.RewardList.AddRange(InterceptionMissionProgress.SaveAcceptedClear(
+                user, state with { QuickClears = batches }, daily.InterceptionTickets - req.Count, req.Count,
+                batch, inventory => InterceptionRewards.Regular(inventory, req.Intercept, req.InterceptId, damage),
+                req.Intercept));
+        }
+        else
+        {
+            response.RewardList.AddRange(InterceptionMissionProgress.ReadRewards(state, batch));
+        }
+        response.Result = FastClearResult.Success;
+        response.Damage = damage;
+        response.TicketCount = daily.InterceptionTickets;
+        return response;
     }
 }

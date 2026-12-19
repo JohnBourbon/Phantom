@@ -295,13 +295,7 @@ public class RewardUtils
                     });
 
                     // Tell the client the new amount of this item
-                    ret.UserItems.Add(new NetUserItemData()
-                    {
-                        Isn = newItem.Isn,
-                        Tid = newItem.ItemType,
-                        Count = newItem.Count,
-                        Corporation = newItem.Corp
-                    });
+                    ret.UserItems.Add(NetUtils.ToNet(newItem));
                 }
 
             }
@@ -327,13 +321,7 @@ public class RewardUtils
                 });
 
                 // Tell the client the new amount of this item
-                ret.UserItems.Add(new NetUserItemData()
-                {
-                    Isn = newItem.Isn,
-                    Tid = newItem.ItemType,
-                    Count = newItem.Count,
-                    Corporation = newItem.Corp
-                });
+                ret.UserItems.Add(NetUtils.ToNet(newItem));
             }
         }
         else if (rewardType == RewardType.Memorial)
@@ -591,7 +579,11 @@ public class RewardUtils
                 };
 
                 ret.ProfileFrame.Add(frameData);
-                user.AddUnique(user.FrameList, record.Id);
+                if (!user.FrameList.Contains(record.Id))
+                {
+                    user.ProfileFrameAcquiredAt[record.Id] = frameData.AcquiredAt.ToDateTimeOffset();
+                    user.FrameList.Add(record.Id);
+                }
 
             }
         }

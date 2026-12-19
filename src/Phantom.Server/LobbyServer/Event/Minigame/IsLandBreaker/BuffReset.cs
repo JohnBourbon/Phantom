@@ -1,7 +1,5 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
-using Org.BouncyCastle.Asn1.Pkcs;
 
 namespace Phantom.Server.LobbyServer.Event.Minigame.IsLandBreaker;
 
@@ -10,30 +8,23 @@ public class BuffReset : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqResetMiniGameIslandBreakerBuff req = await ReadData<ReqResetMiniGameIslandBreakerBuff>();
-        User user = GetUser();
-        ResResetMiniGameIslandBreakerBuff response = new();
-
-        if (user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var isLandData))
+        var req = await ReadData<ReqResetMiniGameIslandBreakerBuff>();
+        var user = GetUser();
+        var response = new ResResetMiniGameIslandBreakerBuff();
+        lock (user)
         {
-            var bufflist = GameData.Instance.EventIslandBreakerBuffTable.Values
-               .Where(x => isLandData.Buffs.Contains(x.Id))
-               .ToList();
-            int totalCost = bufflist.Sum(x => x.BuffCurrencyCount);
-
-            isLandData.Buffs.Clear();
-            isLandData.Buffs.AddRange(bufflist.Where(x => x.BuffLevel == 0).Select(x => x.Id).ToList());
-            
-            isLandData.Currencies[2].CurrentAmount = Math.Min(
-                isLandData.Currencies[2].CurrentAmount + totalCost,
-                isLandData.Currencies[2].MaxLimit
-            );
-
-            response.NewBuffCurrencyAmount = isLandData.Currencies[2].CurrentAmount;
+            if (user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var state) &&
+                state.Currencies.TryGetValue(2, out var balance))
+            {
+                var buffs = GameData.Instance.EventIslandBreakerBuffTable.Values
+                    .Where(x => state.Buffs.Contains(x.Id)).ToList();
+                int refund = buffs.Where(x => x.BuffLevel > 0).Sum(x => x.BuffCurrencyCount);
+                state.Buffs = buffs.Where(x => x.BuffLevel == 0).Select(x => x.Id).ToList();
+                balance.CurrentAmount = Math.Min(checked(balance.CurrentAmount + refund), balance.MaxLimit);
+                response.NewBuffCurrencyAmount = balance.CurrentAmount;
+                JsonDb.Save();
+            }
         }
-
-        // TODO
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }
