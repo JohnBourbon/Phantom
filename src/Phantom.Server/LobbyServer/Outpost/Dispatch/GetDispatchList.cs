@@ -1,6 +1,5 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Outpost.Dispatch;
 
@@ -17,21 +16,42 @@ public class GetDispatchList : LobbyMessage
         {
             RefreshBoard(user);
 
-            response.DispatchList.AddRange(user.UserDispatchData.dispatchDatas
-                .Where(entry => GameData.Instance.DispatchTable.ContainsKey(entry.Tid))
-                .OrderByDescending(entry => entry.IsRun)
-                .DistinctBy(entry => entry.Tid));
+            PopulateBoardResponse(user, response.DispatchList, response.SelectableDispatchList);
             response.DispatchResetCount = user.DispatchResetCount;
             JsonDb.Save();
         }
 
-        // Temporary diagnostic for the Favorite Item dispatch.
-        if (GameData.Instance.DispatchTable.TryGetValue(40011, out var mission))
-            Logging.WriteLine($"[dispatch-diag] Tid=40011 SelectType={mission.SelectType} SelectOrder={mission.SelectOrder}", LogType.Info);
-        else
-            Logging.WriteLine("[dispatch-diag] Tid=40011 missing from DispatchTable", LogType.Info);
-
         await WriteDataAsync(response);
+    }
+
+    internal static void PopulateBoardResponse(User user, ICollection<NetUserDispatchData> regular,
+        ICollection<NetSelectableDispatchData> selectable)
+    {
+        var table = GameData.Instance.DispatchTable;
+        foreach (var entry in (user.UserDispatchData.dispatchDatas ?? [])
+                     .OrderByDescending(entry => entry.IsRun).DistinctBy(entry => entry.Tid))
+        {
+            if (!table.TryGetValue(entry.Tid, out var mission))
+                continue;
+
+            if (mission.SelectType != SelectType.Select)
+            {
+                regular.Add(entry);
+                continue;
+            }
+
+            var savedSelection = user.SelectableDispatchData.LastOrDefault(selection =>
+                entry.IsRun != 0 && selection.SelectTid == entry.Tid && selection.SelectSlotId > 0);
+            selectable.Add(new NetSelectableDispatchData
+            {
+                DispatchGroupId = savedSelection?.DispatchGroupId ?? mission.DispatchGradeId,
+                SelectTid = entry.Tid,
+                SelectSlotId = savedSelection?.SelectSlotId ?? mission.SelectOrder,
+                IsRun = entry.IsRun != 0,
+                StartAt = entry.StartAt,
+                EndAt = entry.EndAt
+            });
+        }
     }
 
     internal static void RefreshBoard(User user, bool rerollOpenSlots = false)

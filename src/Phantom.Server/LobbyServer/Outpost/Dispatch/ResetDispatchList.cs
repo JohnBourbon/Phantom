@@ -33,10 +33,7 @@ public class ResetDispatchList : LobbyMessage
                     Value = user.Currency.GetValueOrDefault(type)
                 });
 
-            response.DispatchList.AddRange((user.UserDispatchData.dispatchDatas ?? [])
-                .Where(entry => data.DispatchTable.ContainsKey(entry.Tid))
-                .OrderByDescending(entry => entry.IsRun)
-                .DistinctBy(entry => entry.Tid));
+            GetDispatchList.PopulateBoardResponse(user, response.DispatchList, response.SelectableDispatchList);
             response.DispatchResetCount = user.DispatchResetCount;
         }
 
