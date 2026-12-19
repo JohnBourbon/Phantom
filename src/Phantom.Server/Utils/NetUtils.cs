@@ -222,7 +222,7 @@ public class NetUtils
 
     public static double CalculateBoostValueForOutpost(User user, CurrencyType type)
     {
-        return user.OutpostBuffs.GetTotalPercentages(type) / 100.0;
+        return user.GetOutpostAcademyBuffs().GetTotalPercentages(type) / 100.0;
     }
 
     public static long GetOutpostRewardAmount(User user, CurrencyType type, double mins, bool includeBoost)
@@ -382,13 +382,15 @@ public class NetUtils
         // FunctionType: 1: value increase, 2: percentage increase
         // Tid: Outpost building ID
 
+        var academyBuffs = user.GetOutpostAcademyBuffs();
+
         NetTimeReward goldBuff = new()
         {
             UseId = 1,
             ValuePerMinAfterBuff = GetOutpostRewardAmount(user, CurrencyType.Gold, 1, true) * 10000,
             ValuePerMinBeforeBuff = GetOutpostRewardAmount(user, CurrencyType.Gold, 1, false) * 10000
         };
-        foreach (int item in user.OutpostBuffs.CreditPercentages)
+        foreach (int item in academyBuffs.CreditPercentages)
         {
             goldBuff.Buffs.Add(new NetTimeRewardBuff() { Tid = 22401, FunctionType = 2, SourceType = OutpostBuffSourceType.TacticAcademy, Value = item });
         }
@@ -400,7 +402,7 @@ public class NetUtils
             ValuePerMinAfterBuff = GetOutpostRewardAmount(user, CurrencyType.CharacterExp, 1, true) * 10000,
             ValuePerMinBeforeBuff = GetOutpostRewardAmount(user, CurrencyType.CharacterExp, 1, false) * 10000
         };
-        foreach (int item in user.OutpostBuffs.BattleDataPercentages)
+        foreach (int item in academyBuffs.BattleDataPercentages)
         {
             battleDataBuff.Buffs.Add(new NetTimeRewardBuff() { Tid = 22401, FunctionType = 2, SourceType = OutpostBuffSourceType.TacticAcademy, Value = item });
         }
@@ -411,7 +413,7 @@ public class NetUtils
             ValuePerMinAfterBuff = GetOutpostRewardAmount(user, CurrencyType.UserExp, 1, true) * 10000,
             ValuePerMinBeforeBuff = GetOutpostRewardAmount(user, CurrencyType.UserExp, 1, false) * 10000
         };
-        foreach (int item in user.OutpostBuffs.UserExpPercentages)
+        foreach (int item in academyBuffs.UserExpPercentages)
         {
             xpBuff.Buffs.Add(new NetTimeRewardBuff() { Tid = 22401, FunctionType = 2, SourceType = OutpostBuffSourceType.TacticAcademy, Value = item });
         }
@@ -422,7 +424,7 @@ public class NetUtils
             ValuePerMinAfterBuff = GetOutpostRewardAmount(user, CurrencyType.CharacterExp2, 60, true) * 100,
             ValuePerMinBeforeBuff = GetOutpostRewardAmount(user, CurrencyType.CharacterExp2, 60, false) * 100
         };
-        foreach (int item in user.OutpostBuffs.CoreDustPercentages)
+        foreach (int item in academyBuffs.CoreDustPercentages)
         {
             coredustBuff.Buffs.Add(new NetTimeRewardBuff() { Tid = 22401, FunctionType = 2, SourceType = OutpostBuffSourceType.TacticAcademy, Value = item });
         }

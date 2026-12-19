@@ -28,7 +28,6 @@ public class ClearTacticAcademyLesson : LobbyMessage
                      user.SubtractCurrency((CurrencyType)lesson.CurrencyId, lesson.CurrencyValue)))
                 {
                     completed.Add(lesson.Id);
-                    ApplyOutpostBuffs(user, lesson);
                     JsonDb.Save();
                     response.ClearLessonTid = lesson.Id;
                 }
@@ -67,19 +66,5 @@ public class ClearTacticAcademyLesson : LobbyMessage
                     building.BuildingId == condition.ConditionValue && building.IsDone) == true,
                 _ => false
             });
-    }
-
-    private static void ApplyOutpostBuffs(User user, TacticAcademyFunctionRecord lesson)
-    {
-        if (lesson.LessonType != LessonType.OutpostBattle || lesson.LessonReward == null)
-            return;
-
-        foreach (var reward in lesson.LessonReward)
-        {
-            var currency = (CurrencyType)reward.LessonRewardId;
-            if (reward.LessonRewardValue != 0 && currency is
-                (CurrencyType.Gold or CurrencyType.UserExp or CurrencyType.CharacterExp or CurrencyType.CharacterExp2))
-                user.OutpostBuffs.GetPercentages(currency).Add(reward.LessonRewardValue);
-        }
     }
 }

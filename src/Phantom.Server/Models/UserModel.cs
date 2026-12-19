@@ -158,7 +158,30 @@ public class User
 
     public JukeBoxSetting LobbyMusic { get; set; } = new() { Location = NetJukeboxLocation.Lobby, TableId = 2, Type = NetJukeboxBgmType.JukeboxTableId };
     public JukeBoxSetting CommanderMusic { get; set; } = new() { Location = NetJukeboxLocation.CommanderRoom, TableId = 5, Type = NetJukeboxBgmType.JukeboxTableId };
-    public OutpostBuffs OutpostBuffs { get; set; } = new();
+    public OutpostBuffs GetOutpostAcademyBuffs()
+    {
+        lock (this)
+        {
+            OutpostBuffs buffs = new();
+            var lessons = GameData.Instance.TacticAcademyLessons;
+            foreach (int lessonId in CompletedTacticAcademyLessons.Distinct())
+            {
+                if (!lessons.TryGetValue(lessonId, out var lesson) ||
+                    lesson.LessonType != LessonType.OutpostBattle || lesson.LessonReward == null)
+                    continue;
+
+                foreach (var reward in lesson.LessonReward)
+                {
+                    var currency = (CurrencyType)reward.LessonRewardId;
+                    if (reward.LessonRewardValue != 0 && currency is
+                        (CurrencyType.Gold or CurrencyType.UserExp or CurrencyType.CharacterExp or CurrencyType.CharacterExp2))
+                        buffs.GetPercentages(currency).Add(reward.LessonRewardValue);
+                }
+            }
+
+            return buffs;
+        }
+    }
     public Dictionary<int, UnlockData> ContentsOpenUnlocked { get; set; } = [];
 
     public List<NetStageClearInfo> StageClearHistorys { get; set; } = [];
