@@ -13,23 +13,20 @@ public class ObtainOutpostReward : LobbyMessage
         User user = GetUser();
 
         ResObtainOutpostBattleReward response = new();
+        lock (user)
+        {
+            var now = DateTime.UtcNow;
+            var accumulated = NetUtils.GetOutpostBattleTime(now - user.BattleTime);
+            response.OutpostBattleTime = NetUtils.GetOutpostBattleTime(TimeSpan.Zero);
+            response.MaxBattleTime = response.OutpostBattleTime.MaxBattleTime;
+            response.Reward = NetUtils.GetAccumulatedOutpostReward(user, accumulated, addToUser: true);
 
+            user.BattleTime = now;
+            if (response.Reward.Currency.Any(currency => currency.Value > 0))
+                user.AddTrigger(Trigger.OutpostBattleReward, 1);
 
-        TimeSpan battleTime = DateTime.UtcNow - user.BattleTime;
-        long battleTimeMs = (long)(battleTime.TotalNanoseconds / 100);
-        long overBattleTime = battleTimeMs > 864000000000 ? battleTimeMs - 864000000000 : 0;
-
-        response.OutpostBattleTime = new NetOutpostBattleTime() { MaxBattleTime = 864000000000, MaxOverBattleTime = 12096000000000, BattleTime = 0, OverBattleTime = 0 };
-        response.BattleTime = 0;
-        response.MaxBattleTime = 864000000000;
-
-        response.Reward = NetUtils.GetOutpostReward(user, battleTime, true);
-
-        user.BattleTime = DateTime.UtcNow;
-
-        user.AddTrigger(Trigger.OutpostBattleReward, 1);
-
-        JsonDb.Save();
+            JsonDb.Save();
+        }
 
         await WriteDataAsync(response);
     }

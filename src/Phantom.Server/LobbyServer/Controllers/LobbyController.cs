@@ -27,8 +27,7 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
 
         var userDB = db.Users.Find(user.ID);
 
-        TimeSpan battleTime = DateTime.UtcNow - user.BattleTime;
-        long battleTimeMs = (long)(battleTime.TotalNanoseconds / 100);
+        var battleTime = NetUtils.GetOutpostBattleTime(DateTime.UtcNow - user.BattleTime);
 
         // NOTE: Keep this in sync with GetUser code
         if (userDB.Nickname == null)
@@ -43,7 +42,7 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
             Nickname = userDB.Nickname,
             SynchroLv = 1,
             OutpostBattleLevel = user.OutpostBattleLevel,
-            OutpostBattleTime = new NetOutpostBattleTime() { MaxBattleTime = 864000000000, MaxOverBattleTime = 12096000000000, BattleTime = battleTimeMs },
+            OutpostBattleTime = battleTime,
 
             Jukeboxv2 = new NetUserJukeboxDataV2() { CommandBgm = new NetJukeboxBgm() { JukeboxTableId = user.CommanderMusic.TableId, Type = NetJukeboxBgmType.JukeboxTableId, Location = NetJukeboxLocation.CommanderRoom } }
         };

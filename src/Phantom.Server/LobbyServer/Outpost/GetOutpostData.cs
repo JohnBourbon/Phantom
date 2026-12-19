@@ -20,11 +20,7 @@ public class GetOutpostData : LobbyMessage
             user.Currency[CurrencyType.ContentStamina] = staminaVal;
         }
 
-        TimeSpan battleTime = DateTime.UtcNow - user.BattleTime;
-        long battleTimeMs = (long)(battleTime.TotalNanoseconds / 100);
-
-        long overBattleTime = battleTimeMs > 12096000000000 ? battleTimeMs - 12096000000000 : 0;
-
+        var battleTime = NetUtils.GetOutpostBattleTime(DateTime.UtcNow - user.BattleTime);
 
         ResGetOutpostData response = new()
         {
@@ -41,7 +37,7 @@ public class GetOutpostData : LobbyMessage
         response.Jukeboxv2.JukeboxTableIds.AddRange(JukeboxUtils.GetUnlockedSongs(user));
 
         response.OutpostBattleLevel = user.OutpostBattleLevel;
-        response.OutpostBattleTime = new NetOutpostBattleTime() { MaxBattleTime = 864000000000, MaxOverBattleTime = 12096000000000, BattleTime = battleTimeMs, OverBattleTime = overBattleTime };
+        response.OutpostBattleTime = battleTime;
 
         //  defult building
         if (user.OutpostBuildings == null || user.OutpostBuildings.Count == 0)

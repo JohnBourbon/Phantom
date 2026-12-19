@@ -299,6 +299,29 @@ public class NetUtils
         });
     }
 
+    private static readonly long OutpostNormalLimit = TimeSpan.FromHours(24).Ticks;
+    private static readonly long OutpostOverflowLimit = TimeSpan.FromDays(14).Ticks;
+
+    internal static NetOutpostBattleTime GetOutpostBattleTime(TimeSpan elapsed)
+    {
+        long ticks = Math.Max(0, elapsed.Ticks);
+        return new()
+        {
+            MaxBattleTime = OutpostNormalLimit,
+            MaxOverBattleTime = OutpostOverflowLimit,
+            BattleTime = Math.Min(ticks, OutpostNormalLimit),
+            OverBattleTime = Math.Clamp(ticks - OutpostNormalLimit, 0, OutpostOverflowLimit)
+        };
+    }
+
+    internal static NetRewardData GetAccumulatedOutpostReward(User user, NetOutpostBattleTime time,
+        bool addToUser = false)
+    {
+        const decimal overflowRate = 0.15m;
+        var effectiveTime = TimeSpan.FromTicks(time.BattleTime + (long)(time.OverBattleTime * overflowRate));
+        return GetOutpostReward(user, effectiveTime, addToUser);
+    }
+
     public static NetRewardData GetOutpostReward(User user, TimeSpan duration, bool addToUser = false)
     {
         NetRewardData result = new();
