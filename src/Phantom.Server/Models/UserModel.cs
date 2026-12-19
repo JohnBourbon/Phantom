@@ -66,13 +66,28 @@ public class User
         };
     public List<SynchroSlot> SynchroSlots { get; set; } = [];
     public int AdditionalSynchroSlots { get; set; }
+    public bool SynchroSlotCountMigrated { get; set; }
 
     internal bool EnsureSynchroSlots()
     {
-        int slotCount = GetSynchroSlotCount();
-        var existingSlots = SynchroSlots.Select(slot => slot.Slot).ToHashSet();
+        int academySlots = GetAcademyRewards(LessonType.SynchroDevice)
+            .Sum(reward => Math.Max(0, reward.LessonRewardValue));
+        var existingSlots = SynchroSlots.Where(slot => slot.Slot > 0).Select(slot => slot.Slot).ToHashSet();
         bool changed = false;
-        for (int slot = 1; slot <= slotCount; slot++)
+        if (!SynchroSlotCountMigrated)
+        {
+            int currentAllowance = 25 + academySlots + AdditionalSynchroSlots;
+            bool alreadyExpanded = Enumerable.Range(1, currentAllowance).All(existingSlots.Contains);
+            // Saves already expanded to the new base cannot distinguish those slots from older purchases.
+            int baseAllowance = (alreadyExpanded ? 25 : 5) + academySlots;
+            int existingExtras = existingSlots.Count(slot => slot > baseAllowance);
+            AdditionalSynchroSlots = Math.Max(AdditionalSynchroSlots, existingExtras);
+            SynchroSlotCountMigrated = true;
+            changed = true;
+        }
+
+        int slotCount = 25 + academySlots + AdditionalSynchroSlots;
+        for (int slot = 1; existingSlots.Count < slotCount; slot++)
         {
             if (existingSlots.Add(slot))
             {
@@ -84,12 +99,9 @@ public class User
         return changed;
     }
 
-    private int GetSynchroSlotCount() => 25 + AdditionalSynchroSlots +
-        GetAcademyRewards(LessonType.SynchroDevice).Sum(reward => Math.Max(0, reward.LessonRewardValue));
-
     internal int GetNextSynchroSlot()
     {
-        int next = GetSynchroSlotCount() + 1;
+        int next = 1;
         var existing = SynchroSlots.Select(slot => slot.Slot).ToHashSet();
         while (existing.Contains(next))
             next++;
@@ -98,7 +110,7 @@ public class User
 
     internal SynchroSlot UnlockAdditionalSynchroSlot(int slotNumber)
     {
-        AdditionalSynchroSlots += slotNumber - GetSynchroSlotCount();
+        AdditionalSynchroSlots++;
         var slot = new SynchroSlot { Slot = slotNumber };
         SynchroSlots.Add(slot);
         return slot;

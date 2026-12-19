@@ -27,6 +27,8 @@ public class ClearTacticAcademyLesson : LobbyMessage
                     (lesson.CurrencyValue == 0 ||
                      user.SubtractCurrency((CurrencyType)lesson.CurrencyId, lesson.CurrencyValue)))
                 {
+                    if (lesson.LessonType == LessonType.SynchroDevice && !user.SynchroSlotCountMigrated)
+                        user.EnsureSynchroSlots();
                     completed.Add(lesson.Id);
                     if (lesson.LessonType == LessonType.SynchroDevice)
                         user.EnsureSynchroSlots();
