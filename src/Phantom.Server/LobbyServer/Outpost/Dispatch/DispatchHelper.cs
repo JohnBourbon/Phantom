@@ -36,9 +36,9 @@ public class DispatchHelper
     {
         var completed = user.CompletedTacticAcademyLessons;
         int count = 0;
-        foreach (var lid in completed)
+        foreach (var lid in completed.Distinct())
         {
-            var lesson = GameData.Instance.GetTacticAcademyLesson(lid);
+            GameData.Instance.TacticAcademyLessons.TryGetValue(lid, out var lesson);
             if (lesson != null && lesson.LessonType == LessonType.Dispatch)
                 count++;
         }
