@@ -170,6 +170,7 @@ public partial class AdminApiController
                 isBanned = ju?.IsBanned ?? false,
                 sickpulls = ju?.sickpulls ?? false,
                 unlimitedAdvise = ju?.UnlimitedAdvise ?? false,
+                fixedSocialPointsOnBatchReceive = ju?.FixedSocialPointsOnBatchReceive ?? false,
                 completeOutpostConstructionOnLoad = ju?.CompleteOutpostConstructionOnLoad ?? false,
                 completeLoginStampAttendance = ju?.CompleteLoginStampAttendance ?? false,
                 registerTime = sdk.RegisterTime,
@@ -201,6 +202,7 @@ public partial class AdminApiController
             isBanned = ju.IsBanned,
             sickpulls = ju.sickpulls,
             unlimitedAdvise = ju.UnlimitedAdvise,
+            fixedSocialPointsOnBatchReceive = ju.FixedSocialPointsOnBatchReceive,
             completeOutpostConstructionOnLoad = ju.CompleteOutpostConstructionOnLoad,
             completeLoginStampAttendance = ju.CompleteLoginStampAttendance,
             characterCount = ju.Characters.Count,
@@ -226,6 +228,11 @@ public partial class AdminApiController
         if (req.Sickpulls.HasValue) ju.sickpulls = req.Sickpulls.Value;
         if (req.UnlimitedAdvise is bool unlimitedAdvise)
             ju.SetUnlimitedAdvise(unlimitedAdvise);
+        if (req.FixedSocialPointsOnBatchReceive is bool fixedSocialPointsOnBatchReceive)
+        {
+            lock (ju)
+                ju.FixedSocialPointsOnBatchReceive = fixedSocialPointsOnBatchReceive;
+        }
         if (req.CompleteOutpostConstructionOnLoad is bool completeOutpostConstructionOnLoad)
         {
             lock (ju)
@@ -597,6 +604,7 @@ public class GmUserUpdateRequest
     public bool? IsBanned { get; set; }
     public bool? Sickpulls { get; set; }
     public bool? UnlimitedAdvise { get; set; }
+    public bool? FixedSocialPointsOnBatchReceive { get; set; }
     public bool? CompleteOutpostConstructionOnLoad { get; set; }
     public bool? CompleteLoginStampAttendance { get; set; }
 }

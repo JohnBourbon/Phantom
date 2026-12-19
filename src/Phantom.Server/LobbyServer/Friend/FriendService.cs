@@ -13,6 +13,7 @@ internal sealed class FriendService(User user, GameContext context, IReadOnlyDic
     private const int MaxBlocked = 30;
     private const int MaxClaims = 15;
     private const int PointsPerGift = 2;
+    private const int FixedBatchReceivePoints = 100;
 
     // In the client, state 1 appears in the friend list and state 2 appears
     // under Sent regardless of the Type value.
@@ -332,18 +333,23 @@ internal sealed class FriendService(User user, GameContext context, IReadOnlyDic
         }
         response.ReceiveCount = gifts.Length;
         if (response.SendCount > 0 || response.ReceiveCount > 0)
-            Save(response.SendCount, response.ReceiveCount);
+        {
+            int? fixedPoints = response.ReceiveCount > 0 && user.FixedSocialPointsOnBatchReceive
+                ? FixedBatchReceivePoints
+                : null;
+            Save(response.SendCount, response.ReceiveCount, fixedPoints);
+        }
         else
             response.Result = FriendshipPointResult.FriendException;
         return response;
     }
 
-    private void Save(int sends = 0, int claims = 0)
+    private void Save(int sends = 0, int claims = 0, int? pointsOverride = null)
     {
         state.Gifts.RemoveAll(x => x.SentDay < PreviousDay);
         AddTrigger(Trigger.SendFriendShipPoint, sends);
         AddTrigger(Trigger.GetFriendShipPoint, claims);
-        JsonDb.SaveFriends(context, state, user, claims * PointsPerGift);
+        JsonDb.SaveFriends(context, state, user, pointsOverride ?? claims * PointsPerGift);
     }
 
     private void AddTrigger(Trigger type, int count)
