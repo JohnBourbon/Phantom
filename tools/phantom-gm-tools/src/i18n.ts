@@ -96,6 +96,7 @@ const T: Record<string, [string, string, string]> = {
   'Sick Pulls (SSR)': ['Sick Pulls (SSR)', '神引き (SSR)', '欧皇抽卡 (SSR)'],
   'Consultas ilimitadas': ['Unlimited Advise', '相談無制限', '无限咨询'],
   'Completar construcciones al cargar Outpost o Lobby': ['Complete construction when loading Outpost or Lobby', 'Outpostまたはロビーの読み込み時に建設を完了', '加载前哨基地或大厅时完成建造'],
+  'Puntos sociales fijos al recibir en lote': ['Fixed Social Points on batch receive', '一括受取時のソーシャルポイントを固定', '批量领取时使用固定社交点数'],
   'Completar asistencia de Login Stamp': ['Complete Login Stamp attendance', 'ログインスタンプの出席を完了', '完成登录签到'],
   'Opciones de juego': ['Gameplay options', 'ゲームオプション', '游戏选项'],
   'Guardar opciones': ['Save options', 'オプションを保存', '保存选项'],

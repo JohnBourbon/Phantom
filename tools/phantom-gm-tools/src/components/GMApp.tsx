@@ -39,6 +39,7 @@ type UserSummary = {
   unlimitedAdvise?: boolean;
   completeOutpostConstructionOnLoad?: boolean;
   completeLoginStampAttendance?: boolean;
+  fixedSocialPointsOnBatchReceive?: boolean;
   characterCount: number;
   lastNormalStageCleared: number;
 };
@@ -195,6 +196,7 @@ export default function GMApp() {
   const [editUnlimitedAdvise, setEditUnlimitedAdvise] = createSignal(false);
   const [editOutpostConstruction, setEditOutpostConstruction] = createSignal(false);
   const [editLoginStamp, setEditLoginStamp] = createSignal(false);
+  const [editFixedSocialPoints, setEditFixedSocialPoints] = createSignal(false);
   const [accountPane, setAccountPane] = createSignal<'profile' | 'mods'>('profile');
 
   // Characters & Overload Gear
@@ -444,6 +446,7 @@ export default function GMApp() {
     setEditUnlimitedAdvise(!!u.unlimitedAdvise);
     setEditOutpostConstruction(!!u.completeOutpostConstructionOnLoad);
     setEditLoginStamp(!!u.completeLoginStampAttendance);
+    setEditFixedSocialPoints(!!u.fixedSocialPointsOnBatchReceive);
     setCharDetail(null);
     try {
       const cur = await api<{ currencies: CurrencyRow[]; availableTypes: CurrencyTypeOption[] }>(
@@ -468,6 +471,7 @@ export default function GMApp() {
         unlimitedAdvise: editUnlimitedAdvise(),
         completeOutpostConstructionOnLoad: editOutpostConstruction(),
         completeLoginStampAttendance: editLoginStamp(),
+        fixedSocialPointsOnBatchReceive: editFixedSocialPoints(),
       });
       notify(`Cuenta #${id} actualizada.`);
       await refreshUsers();
@@ -1043,6 +1047,9 @@ export default function GMApp() {
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
                           <input type="checkbox" class="accent-[#e5b94c]" checked={editLoginStamp()} onChange={(e) => setEditLoginStamp(e.currentTarget.checked)} /> {tr('Completar asistencia de Login Stamp')}
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" class="accent-[#e5b94c]" checked={editFixedSocialPoints()} onChange={(e) => setEditFixedSocialPoints(e.currentTarget.checked)} /> {tr('Puntos sociales fijos al recibir en lote')}
                         </label>
                       </div>
                       <div class="pt-2 border-t border-white/[0.06]">
