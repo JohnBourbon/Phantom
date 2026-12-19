@@ -193,8 +193,8 @@ const T: Record<string, [string, string, string]> = {
   'Restaurar': ['Restore', '復元', '恢复'],
 
   // Activator panel
-  'Inicio Rápido: Activar Juego y Servidor': ['Quick Start: Activate Game & Server', 'クイックスタート: ゲームとサーバーを有効化', '快速开始：激活游戏与服务器'],
-  'Paso 1: Activa NIKKE PC · Paso 2: Enciende Phantom.Server (si juegas local) · Paso 3: Inicia sesión y juega': ['Step 1: Activate NIKKE PC · Step 2: Start Phantom.Server (if playing locally) · Step 3: Sign in and play', 'ステップ1: NIKKE PC を有効化 · ステップ2: Phantom.Server を起動 (ローカルの場合) · ステップ3: ログインしてプレイ', '第 1 步：激活 NIKKE PC · 第 2 步：启动 Phantom.Server（本地游玩时）· 第 3 步：登录并开始游戏'],
+  'Inicio Rápido: Activar Juego': ['Quick Start: Activate Game', 'クイックスタート: ゲームを有効化', '快速开始：激活游戏'],
+  'Paso 1: Activa NIKKE PC · Paso 2: Inicia sesión y juega': ['Step 1: Activate NIKKE PC · Step 2: Sign in and play', 'ステップ1: NIKKE PC を有効化 · ステップ2: ログインしてプレイ', '第 1 步：激活 NIKKE PC · 第 2 步：登录并开始游戏'],
   'Actualizar estado': ['Refresh status', '状態を更新', '刷新状态'],
   'Paso 1 · Activador NIKKE PC': ['Step 1 · NIKKE PC Activator', 'ステップ1 · NIKKE PC アクティベーター', '第 1 步 · NIKKE PC 激活器'],
   'Conecta el juego al servidor (hosts, SSL y sodium.dll)': ['Connects the game to the server (hosts, SSL and sodium.dll)', 'ゲームをサーバーに接続します (hosts、SSL、sodium.dll)', '将游戏连接到服务器（hosts、SSL 与 sodium.dll）'],
@@ -213,7 +213,7 @@ const T: Record<string, [string, string, string]> = {
   'Iniciar': ['Start', '起動', '启动'],
   'Detener': ['Stop', '停止', '停止'],
   'Refrescar logs': ['Refresh logs', 'ログを更新', '刷新日志'],
-  'Paso 3 · Jugar': ['Step 3 · Play', 'ステップ3 · プレイ', '第 3 步 · 开始游戏'],
+  'Paso 2 · Jugar': ['Step 2 · Play', 'ステップ2 · プレイ', '第 2 步 · 开始游戏'],
   'Launcher integrado: inicia sesión en Phantom y abre NIKKE sin el launcher oficial': ['Built-in launcher: signs in to Phantom and opens NIKKE without the official launcher', '内蔵ランチャー: Phantom にログインし、公式ランチャーなしで NIKKE を起動します', '内置启动器：登录 Phantom 并在不使用官方启动器的情况下打开 NIKKE'],
   'Correo de la cuenta': ['Account email', 'アカウントのメール', '账号邮箱'],
   'Guardada (deja vacío para usarla)': ['Saved (leave empty to use it)', '保存済み (空欄のままで使用)', '已保存（留空即可使用）'],

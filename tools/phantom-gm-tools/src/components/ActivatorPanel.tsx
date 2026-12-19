@@ -1,7 +1,7 @@
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createSignal, onCleanup, onMount, Show } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
 import { tr } from '../i18n';
-import { Download, FolderOpen, Gamepad2, Play, RefreshCw, ShieldCheck, Square, Terminal, UserPlus, Zap } from 'lucide-solid';
+import { FolderOpen, Gamepad2, Play, RefreshCw, ShieldCheck, UserPlus, Zap } from 'lucide-solid';
 
 type ActivatorSettings = {
   gameRoot: string;
@@ -26,8 +26,6 @@ type ActivatorStatus = {
 
 export default function ActivatorPanel(props: {
   onNotify: (msg: string, isError?: boolean) => void;
-  onSyncApiUrl: (url: string) => void;
-  onAccountReady?: () => void;
 }) {
   const [status, setStatus] = createSignal<ActivatorStatus | null>(null);
   const [gameRoot, setGameRoot] = createSignal('C:\\NIKKE');
@@ -45,76 +43,6 @@ export default function ActivatorPanel(props: {
   const [offlineMode, setOfflineMode] = createSignal(false);
   const [serverExe, setServerExe] = createSignal('');
   const [busy, setBusy] = createSignal(false);
-  const [logs, setLogs] = createSignal<string[]>([]);
-
-  type VersionInfo = { commit: string; message: string; date: string };
-  type UpdateStatus = {
-    repo: string;
-    installed: VersionInfo | null;
-    latest: VersionInfo | null;
-    updateAvailable: boolean;
-    repoEmpty: boolean;
-    checkError: string | null;
-    serverDir: string;
-    serverInstalled: boolean;
-    hasGameKey: boolean;
-    busy: boolean;
-  };
-  const [upd, setUpd] = createSignal<UpdateStatus | null>(null);
-  const [updLog, setUpdLog] = createSignal<string[]>([]);
-  const [updating, setUpdating] = createSignal(false);
-  const [checking, setChecking] = createSignal(false);
-  const [autoUpdate, setAutoUpdateSignal] = createSignal(localStorage.getItem('phantom-gm.autoUpdate') !== '0');
-  const setAutoUpdate = (v: boolean) => {
-    setAutoUpdateSignal(v);
-    localStorage.setItem('phantom-gm.autoUpdate', v ? '1' : '0');
-  };
-  const short = (v?: VersionInfo | null) => (v ? v.commit.slice(0, 7) : '—');
-
-  async function checkUpdates(allowAuto = false, manual = false) {
-    setChecking(true);
-    try {
-      const st = await invoke<UpdateStatus>('updater_status');
-      setUpd(st);
-      if (manual) {
-        if (st.checkError) props.onNotify(st.checkError, true);
-        else if (st.repoEmpty || !st.latest) props.onNotify(tr('Todavía no hay versiones publicadas.'));
-        else if (!st.serverInstalled) props.onNotify(tr('Hay una versión disponible: instala el servidor.'));
-        else if (st.updateAvailable) props.onNotify(tr('Hay una actualización del servidor disponible.'));
-        else props.onNotify(tr('El servidor está al día.'));
-      }
-      if (allowAuto && autoUpdate() && st.updateAvailable && !st.busy && !updating()) {
-        await runUpdate();
-      }
-    } catch (err) {
-      props.onNotify(String(err), true);
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  async function runUpdate() {
-    setUpdating(true);
-    const poll = setInterval(async () => {
-      try {
-        setUpdLog(await invoke<string[]>('updater_log'));
-      } catch {}
-    }, 800);
-    try {
-      const msg = await invoke<string>('updater_update');
-      props.onNotify(msg);
-      await refreshStatus();
-    } catch (err) {
-      props.onNotify(String(err), true);
-    } finally {
-      clearInterval(poll);
-      try {
-        setUpdLog(await invoke<string[]>('updater_log'));
-      } catch {}
-      setUpdating(false);
-      await checkUpdates();
-    }
-  }
 
   const [email, setEmail] = createSignal('');
   const [password, setPassword] = createSignal('');
@@ -141,16 +69,8 @@ export default function ActivatorPanel(props: {
     }
   }
 
-  async function refreshLogs() {
-    try {
-      const lines = await invoke<string[]>('get_server_logs');
-      setLogs(lines);
-    } catch {}
-  }
-
   onMount(() => {
     refreshStatus();
-    refreshLogs();
     invoke<{ email: string; hasPassword: boolean }>('launcher_get_account')
       .then((acc) => {
         if (acc.email) setEmail(acc.email);
@@ -159,14 +79,9 @@ export default function ActivatorPanel(props: {
       .catch(() => {});
     const timer = setInterval(() => {
       refreshStatus();
-      refreshLogs();
     }, 1500);
-    // Look for new commits now and every 15 minutes.
-    checkUpdates(true);
-    const updTimer = setInterval(() => checkUpdates(true), 15 * 60 * 1000);
     onCleanup(() => {
       clearInterval(timer);
-      clearInterval(updTimer);
     });
   });
 
@@ -175,14 +90,6 @@ export default function ActivatorPanel(props: {
     if (picked) {
       setGameRoot(picked);
       await saveSettingsOnly(picked, serverIp(), offlineMode(), serverExe());
-    }
-  }
-
-  async function pickServerExe() {
-    const picked = await invoke<string | null>('pick_server_exe', { title: 'Selecciona Phantom.Server.exe' });
-    if (picked) {
-      setServerExe(picked);
-      await saveSettingsOnly(gameRoot(), serverIp(), offlineMode(), picked);
     }
   }
 
@@ -215,9 +122,6 @@ export default function ActivatorPanel(props: {
         offlineMode: offlineMode(),
         serverPort: portNum(),
       });
-      if (!useOfficial && serverIp().trim()) {
-        props.onSyncApiUrl(apiUrlFor(serverIp(), portNum()));
-      }
       props.onNotify(msg);
       await refreshStatus();
     } catch (err) {
@@ -259,7 +163,6 @@ export default function ActivatorPanel(props: {
       setHasSavedPassword(remember());
       setPassword('');
       props.onNotify(msg);
-      props.onAccountReady?.();
     } catch (err) {
       props.onNotify(String(err), true);
     } finally {
@@ -281,7 +184,6 @@ export default function ActivatorPanel(props: {
       setHasSavedPassword(remember());
       setPassword('');
       props.onNotify(msg);
-      props.onAccountReady?.();
     } catch (err) {
       props.onNotify(String(err), true);
     } finally {
@@ -300,133 +202,19 @@ export default function ActivatorPanel(props: {
     }
   }
 
-  async function startServer() {
-    setBusy(true);
-    try {
-      await saveSettingsOnly(gameRoot(), serverIp(), offlineMode(), serverExe());
-      await invoke('start_local_server', { exePath: serverExe() });
-      props.onNotify('Phantom.Server iniciado en segundo plano.');
-      await refreshStatus();
-      await refreshLogs();
-    } catch (err) {
-      props.onNotify(String(err), true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function stopServer() {
-    setBusy(true);
-    try {
-      await invoke('stop_local_server');
-      props.onNotify('Phantom.Server detenido.');
-      await refreshStatus();
-      await refreshLogs();
-    } catch (err) {
-      props.onNotify(String(err), true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div>
       <div class="mb-5 flex items-end justify-between">
         <div>
-          <h2 class="section-title">{tr('Inicio Rápido: Activar Juego y Servidor')}</h2>
-          <p class="section-subtitle">{tr('Paso 1: Activa NIKKE PC · Paso 2: Enciende Phantom.Server (si juegas local) · Paso 3: Inicia sesión y juega')}</p>
+          <h2 class="section-title">{tr('Inicio Rápido: Activar Juego')}</h2>
+          <p class="section-subtitle">{tr('Paso 1: Activa NIKKE PC · Paso 2: Inicia sesión y juega')}</p>
         </div>
         <button class="quiet-button" onClick={() => refreshStatus(true)}>
           <RefreshCw size={13} /> {tr('Actualizar estado')}
         </button>
       </div>
 
-      <section class="surface-card operation-card space-y-4 mb-4">
-        <div class="operation-heading">
-          <div class="stat-icon gold"><Download size={17} /></div>
-          <div>
-            <h3 class="card-title">{tr('Servidor · Actualizaciones')}</h3>
-            <p class="card-caption">
-              {tr('GM Tools descarga, compila e instala Phantom.Server desde GitHub. No necesitas instalar .NET ni nada más.')}
-            </p>
-          </div>
-          <span class={`tiny-chip ml-auto ${upd()?.updateAvailable ? '' : 'muted-chip'}`}>
-            {upd()?.updateAvailable ? tr('Actualización disponible') : upd()?.serverInstalled ? tr('Al día') : tr('No instalado')}
-          </span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div class="metric-tile">
-            <span>{tr('INSTALADA')}</span>
-            <b class="!text-ice-100 truncate" title={upd()?.installed?.message}>{short(upd()?.installed)}</b>
-          </div>
-          <div class="metric-tile">
-            <span>{tr('ÚLTIMA EN GITHUB')}</span>
-            <b class="!text-ice-100 truncate" title={upd()?.latest?.message}>
-              {upd()?.repoEmpty ? tr('Sin versiones aún') : short(upd()?.latest)}
-            </b>
-          </div>
-          <div class="metric-tile">
-            <span>{tr('REPOSITORIO')}</span>
-            <b class="!text-ice-100 truncate">{upd()?.repo ?? '—'}</b>
-          </div>
-        </div>
-
-        <Show when={upd()?.latest && upd()?.updateAvailable}>
-          <p class="text-xs text-ice-300">
-            {tr('Novedad')}: <span class="text-ice-100">{upd()!.latest!.message}</span>
-          </p>
-        </Show>
-        <Show when={upd()?.checkError}>
-          <p class="text-xs text-red-300">{upd()!.checkError}</p>
-        </Show>
-        <Show when={upd()?.serverInstalled && !upd()?.hasGameKey}>
-          <p class="text-xs text-gold-300">
-            {tr('No se encontró gamecommon.json (la clave de datos del juego) en este PC. Sin él el servidor no arranca.')}
-          </p>
-        </Show>
-
-        <label class="flex items-center gap-2 text-xs text-ice-300 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={autoUpdate()}
-            onChange={(e) => setAutoUpdate(e.currentTarget.checked)}
-            class="accent-[#e5b94c] w-4 h-4"
-          />
-          {tr('Actualizar automáticamente cuando haya un commit nuevo')}
-        </label>
-
-        <div class="flex flex-wrap gap-2 pt-2 border-t border-white/[0.06]">
-          <button
-            class="primary-button"
-            disabled={updating() || !upd()?.latest || (upd()?.serverInstalled && !upd()?.updateAvailable)}
-            onClick={runUpdate}
-          >
-            <Download size={14} />{' '}
-            {updating()
-              ? tr('Actualizando...')
-              : !upd()?.serverInstalled
-                ? tr('Instalar servidor')
-                : upd()?.updateAvailable
-                  ? tr('Actualizar servidor')
-                  : tr('Servidor al día')}
-          </button>
-          <button class="secondary-button" disabled={checking() || updating()} onClick={() => checkUpdates(false, true)}>
-            <RefreshCw size={14} /> {checking() ? tr('Buscando...') : tr('Buscar actualizaciones')}
-          </button>
-          <button class="quiet-button ml-auto" onClick={() => invoke('updater_open_folder')}>
-            <FolderOpen size={13} /> {tr('Abrir carpeta')}
-          </button>
-        </div>
-
-        <Show when={updLog().length > 0}>
-          <pre class="command-output max-h-56 overflow-auto">
-            <For each={updLog()}>{(line) => `${line}\n`}</For>
-          </pre>
-        </Show>
-      </section>
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div>
         {/* Game Activator Card */}
         <section class="surface-card operation-card space-y-4">
           <div class="operation-heading">
@@ -532,73 +320,18 @@ export default function ActivatorPanel(props: {
           </div>
         </section>
 
-        {/* Local Server Runner Card */}
-        <section class="surface-card operation-card flex flex-col gap-4">
-          <div class="operation-heading !mb-0">
-            <div class="stat-icon steel"><Terminal size={17} /></div>
-            <div>
-              <h3 class="card-title">{tr('Paso 2 · Encender Servidor (PC Local)')}</h3>
-              <p class="card-caption">{tr('Déjalo apagado si ya tienes Phantom corriendo en un VPS')}</p>
-            </div>
-            <span class={`tiny-chip ml-auto ${status()?.serverRunning ? '' : 'muted-chip'}`}>
-              <i class={`status-dot ${status()?.serverRunning ? 'online' : ''}`} />
-              {status()?.serverRunning ? 'ONLINE' : 'STOPPED'}
-            </span>
-          </div>
-
-          <label class="field-label">
-            {tr('Ejecutable Phantom.Server.exe')}
-            <div class="flex gap-2">
-              <input
-                class="input-field flex-1"
-                value={serverExe()}
-                onInput={(e) => setServerExe(e.currentTarget.value)}
-                placeholder="...\Phantom.Server.exe"
-              />
-              <button class="secondary-button" onClick={pickServerExe}>
-                <FolderOpen size={14} /> {tr('Elegir')}
-              </button>
-            </div>
-          </label>
-
-          <div class="flex gap-2">
-            <button
-              class="primary-button"
-              disabled={busy() || status()?.serverRunning || !serverExe()}
-              onClick={startServer}
-            >
-              <Play size={14} /> {tr('Iniciar')}
-            </button>
-            <button
-              class="danger-button"
-              disabled={busy() || !status()?.serverRunning}
-              onClick={stopServer}
-            >
-              <Square size={13} /> {tr('Detener')}
-            </button>
-            <button class="quiet-button ml-auto" onClick={refreshLogs}>
-              {tr('Refrescar logs')}
-            </button>
-          </div>
-
-          <pre class="command-output flex-1">
-            <Show when={logs().length > 0} fallback="Sin salida del servidor local aún.">
-              <For each={logs()}>{(line) => `${line}\n`}</For>
-            </Show>
-          </pre>
-        </section>
       </div>
 
       <section class="surface-card operation-card space-y-4 mt-4">
         <div class="operation-heading">
           <div class="stat-icon gold"><Gamepad2 size={17} /></div>
           <div>
-            <h3 class="card-title">{tr('Paso 3 · Jugar')}</h3>
+            <h3 class="card-title">{tr('Paso 2 · Jugar')}</h3>
             <p class="card-caption">
               {tr('Launcher integrado: inicia sesión en Phantom y abre NIKKE sin el launcher oficial')}
             </p>
           </div>
-          <span class="operation-number">03</span>
+          <span class="operation-number">02</span>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
