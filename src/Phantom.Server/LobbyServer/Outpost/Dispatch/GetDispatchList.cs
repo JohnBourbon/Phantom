@@ -36,12 +36,16 @@ public class GetDispatchList : LobbyMessage
                 user.SelectableDispatchData.RemoveAll(entry => !activeIds.Contains(entry.SelectTid));
             }
 
-            var existingMissions = board.dispatchDatas.Select(entry => entry.Tid).Concat(user.DispatchClearList)
-                .Distinct()
+            var usedMissionIds = board.dispatchDatas.Select(entry => entry.Tid)
+                .Concat(user.DispatchClearList).ToHashSet();
+            var existingMissions = usedMissionIds
                 .Select(id => data.DispatchTable.GetValueOrDefault(id))
                 .OfType<DispatchRecord>()
                 .ToArray();
-            var usedGroups = existingMissions.Select(mission => mission.DispatchGroup).ToHashSet();
+            var missionsByGroup = data.DispatchTable.Values
+                .Where(mission => !usedMissionIds.Contains(mission.Id))
+                .GroupBy(mission => (mission.DispatchType, mission.DispatchGroup))
+                .ToDictionary(group => group.Key, group => group.ToList());
             DateTime now = DateTime.UtcNow;
 
             AddMissions(DispatchType.Dispatch, user.DispatchLv);
@@ -60,22 +64,24 @@ public class GetDispatchList : LobbyMessage
 
                 int bonus = type == DispatchType.Dispatch ? user.GetInfraCoreDispatchBonus() : 0;
                 int remaining = settings.DispatchMax + bonus - existingMissions.Count(mission => mission.DispatchType == type);
-                while (remaining > 0)
+                var candidates = settings.DispatchList
+                    .Where(group => group.DispatchProb > 0 &&
+                        missionsByGroup.ContainsKey((type, group.DispatchGroup)))
+                    .ToList();
+                while (remaining > 0 && candidates.Count > 0)
                 {
-                    var candidates = settings.DispatchList
-                        .Where(group => !usedGroups.Contains(group.DispatchGroup) && group.DispatchProb > 0)
-                        .ToList();
                     var selectedGroup = DispatchHelper.SelectItemByProbability(candidates, group => group.DispatchProb);
                     if (selectedGroup == null)
                         break;
 
-                    usedGroups.Add(selectedGroup.DispatchGroup);
-                    var missions = data.DispatchTable.Values.Where(mission =>
-                        mission.DispatchType == type && mission.DispatchGroup == selectedGroup.DispatchGroup).ToArray();
-                    if (missions.Length == 0)
-                        continue;
+                    // A group controls the draw weight and can supply multiple distinct missions.
+                    var missions = missionsByGroup[(type, selectedGroup.DispatchGroup)];
+                    int index = Random.Shared.Next(missions.Count);
+                    var selected = missions[index];
+                    missions.RemoveAt(index);
+                    if (missions.Count == 0)
+                        candidates.RemoveAll(group => group.DispatchGroup == selectedGroup.DispatchGroup);
 
-                    var selected = missions[Random.Shared.Next(missions.Length)];
                     board.dispatchDatas.Add(new NetUserDispatchData
                     {
                         Tid = selected.Id,
@@ -90,7 +96,7 @@ public class GetDispatchList : LobbyMessage
             response.DispatchList.AddRange(board.dispatchDatas
                 .Where(entry => data.DispatchTable.ContainsKey(entry.Tid))
                 .OrderByDescending(entry => entry.IsRun)
-                .DistinctBy(entry => data.DispatchTable[entry.Tid].DispatchGroup));
+                .DistinctBy(entry => entry.Tid));
             response.DispatchResetCount = user.DispatchResetCount;
             JsonDb.Save();
         }
@@ -101,8 +107,8 @@ public class GetDispatchList : LobbyMessage
     private static bool StoredListIsUsable(List<NetUserDispatchData> entries)
     {
         var table = GameData.Instance.DispatchTable;
-        HashSet<int> groups = [];
+        HashSet<int> missionIds = [];
         return entries.All(entry =>
-            table.TryGetValue(entry.Tid, out var record) && groups.Add(record.DispatchGroup));
+            table.ContainsKey(entry.Tid) && missionIds.Add(entry.Tid));
     }
 }
