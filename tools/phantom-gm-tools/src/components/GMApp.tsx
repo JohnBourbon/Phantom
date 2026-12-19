@@ -11,8 +11,9 @@ import { lang, languages, setLang, tr, trMsg, type Language } from '../i18n';
 // The game has no Spanish text, so Spanish shows English names.
 const gameLang = () => ({ es: 'en', en: 'en', ja: 'ja', zh: 'zh-CN' } as const)[lang()];
 import ActivatorPanel from './ActivatorPanel';
+import StandardBannerPanel from './StandardBannerPanel';
 
-type Tab = 'activator' | 'overview' | 'accounts' | 'characters' | 'operations' | 'events' | 'messenger';
+type Tab = 'activator' | 'overview' | 'accounts' | 'characters' | 'operations' | 'events' | 'standard-banner' | 'messenger';
 
 type ServerStatus = {
   serverVersion: string;
@@ -737,6 +738,7 @@ export default function GMApp() {
     { id: 'characters', label: () => t('navCharacters'), icon: Swords },
     { id: 'operations', label: () => t('navOperations'), icon: Boxes },
     { id: 'events', label: () => t('navEvents'), icon: CalendarDays },
+    { id: 'standard-banner', label: () => 'Standard Recruit', icon: Sparkles },
     { id: 'messenger', label: () => t('navMessenger'), icon: MessageSquare },
   ];
 
@@ -1381,6 +1383,10 @@ export default function GMApp() {
                 </For>
               </div>
             </section>
+          </Show>
+
+          <Show when={tab() === 'standard-banner' && connected()}>
+            <StandardBannerPanel api={api} />
           </Show>
 
           {/* Events & Solo Raid Museum */}
