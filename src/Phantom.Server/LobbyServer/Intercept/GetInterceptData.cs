@@ -13,13 +13,18 @@ public class GetInterceptData : LobbyMessage
 
         int specialId = GetCurrentInterceptionIds();
 
-        ResGetInterceptData response = new()
+        ResGetInterceptData response;
+        lock (user)
         {
-            NormalInterceptGroup = 1,
-            SpecialInterceptId = specialId,
-            TicketCount = user.ResetableData.InterceptionTickets,
-            MaxTicketCount = JsonDb.Instance.MaxInterceptionCount
-        };
+            user.ResetDataIfNeeded();
+            response = new()
+            {
+                NormalInterceptGroup = 1,
+                SpecialInterceptId = specialId,
+                TicketCount = user.ResetableData.InterceptionTickets,
+                MaxTicketCount = JsonDb.Instance.MaxInterceptionCount
+            };
+        }
 
         await WriteDataAsync(response);
     }

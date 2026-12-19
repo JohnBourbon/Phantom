@@ -1,4 +1,4 @@
-using Phantom.Server.Models;
+using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Intercept;
 
@@ -29,7 +29,7 @@ public class FinishAnomalousIntercept : LobbyMessage
         {
             reward = InterceptionMissionProgress.ReadRewards(state, receiptKey).FirstOrDefault();
         }
-        else if (state.AnomalousTickets > 0 && req.DamageDealt > 0 &&
+        else if (daily.InterceptionTickets > 0 && req.DamageDealt > 0 &&
             req.InterceptAnomalousId > 0 && state.PendingAnomalousBoss == req.InterceptAnomalousId &&
             (finishedAt == 0 || finishedAt >= state.PendingAnomalousEnteredAt))
         {
@@ -37,7 +37,6 @@ public class FinishAnomalousIntercept : LobbyMessage
             damage[req.InterceptAnomalousId] = Math.Max(damage.GetValueOrDefault(req.InterceptAnomalousId), req.DamageDealt);
             state = state with
             {
-                AnomalousTickets = state.AnomalousTickets - 1,
                 AnomalousDamage = damage,
                 AnomalousFinishes = [.. state.AnomalousFinishes, finish],
                 LastFinishedAnomalousEnteredAt = Math.Max(state.LastFinishedAnomalousEnteredAt, state.PendingAnomalousEnteredAt),
@@ -45,14 +44,14 @@ public class FinishAnomalousIntercept : LobbyMessage
                 PendingAnomalousEnteredAt = 0
             };
             reward = InterceptionMissionProgress.SaveAcceptedClear(
-                user, state, daily.InterceptionTickets, 1, receiptKey,
+                user, state, daily.InterceptionTickets - 1, 1, receiptKey,
                 inventory => InterceptionRewards.Anomalous(inventory, req.InterceptAnomalousId, req.DamageDealt))[0];
         }
 
         return new()
         {
-            TodayRemainingTickets = state.AnomalousTickets,
-            MaxTicketCount = InterceptionAttemptState.MaxAnomalousTickets,
+            TodayRemainingTickets = daily.InterceptionTickets,
+            MaxTicketCount = JsonDb.Instance.MaxInterceptionCount,
             Reward = reward
         };
     }
