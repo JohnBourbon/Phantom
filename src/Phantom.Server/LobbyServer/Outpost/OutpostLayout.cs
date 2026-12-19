@@ -32,7 +32,7 @@ internal static class OutpostLayout
             long now = DateTime.UtcNow.Ticks;
             bool changed = false;
             foreach (var building in user.OutpostBuildings)
-                changed |= TryComplete(building, now);
+                changed |= TryComplete(building, now, user.CompleteOutpostConstructionOnLoad);
 
             if (changed)
                 JsonDb.Save();
@@ -42,11 +42,13 @@ internal static class OutpostLayout
     }
 
     // Call with the user lock held.
-    internal static bool TryComplete(NetUserOutpostData building, long now)
+    internal static bool TryComplete(NetUserOutpostData building, long now, bool completeEarly = false)
     {
-        if (building.IsDone || building.CompleteAt <= 0 || building.CompleteAt > now)
+        if (building.IsDone || building.CompleteAt <= 0 || building.StartAt > now ||
+            (building.CompleteAt > now && !completeEarly))
             return false;
 
+        building.CompleteAt = Math.Min(building.CompleteAt, now);
         building.IsDone = true;
         return true;
     }

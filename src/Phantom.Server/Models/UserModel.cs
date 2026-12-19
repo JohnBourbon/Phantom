@@ -42,6 +42,7 @@ public class User
     public bool IsAdmin { get; set; } = false;
     public bool sickpulls { get; set; } = false;
     public bool UnlimitedAdvise { get; set; }
+    public bool CompleteOutpostConstructionOnLoad { get; set; }
     public bool CompleteLoginStampAttendance { get; set; }
     public bool IsBanned { get; set; } = false;
     public int TitleId { get; set; } = 1;
