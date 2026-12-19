@@ -69,6 +69,11 @@ public static class NormalShopHelper
         }
 
         bool automaticRenewal = state.NextRenewAt > 0 && state.NextRenewAt <= now.Ticks;
+        // Infrastructure Core stage 20 grants one extra free reset for the Common Shop.
+        bool isCommonShop = shop.ShopCategory == ShopCategoryType.ShopNormal;
+        int freeRenewLimit = isCommonShop && user.InfraCoreLvl >= 20 ? 2 : 1;
+        if (automaticRenewal && isCommonShop)
+            state.RenewCount = 0;
         if (reroll || automaticRenewal || state.ProductIdsByOrder.Count == 0)
         {
             RollProducts(shop, state, reroll && state.ProductIdsByOrder.Count > 0);
@@ -76,7 +81,7 @@ public static class NormalShopHelper
             if (automaticRenewal) state.PinnedBuyCounts.Clear();
             state.RenewAt = GetRenewAt(shop, now);
             state.NextRenewAt = GetNextRenewAt(shop, now);
-            if (manualReroll && !automaticRenewal)
+            if (manualReroll && (!automaticRenewal || isCommonShop))
                 state.RenewCount++;
         }
 
@@ -87,7 +92,7 @@ public static class NormalShopHelper
             RenewCount = state.RenewCount,
             RenewAt = state.RenewAt,
             NextRenewAt = state.NextRenewAt,
-            FreeRenewCount = Math.Max(0, 1 - state.RenewCount),
+            FreeRenewCount = Math.Max(0, freeRenewLimit - state.RenewCount),
         };
 
         foreach (var selection in state.ProductIdsByOrder.OrderBy(x => x.Key))

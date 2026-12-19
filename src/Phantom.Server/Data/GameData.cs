@@ -129,6 +129,9 @@ public class GameData
     [LoadRecord("TacticAcademyFunctionTable.json", "Id")]
     public readonly Dictionary<int, TacticAcademyFunctionRecord> TacticAcademyLessons = [];
 
+    [LoadRecord("OutpostBuildingSlotTable.json", "Id")]
+    public readonly Dictionary<int, OutpostBuildingSlotRecord> OutpostBuildingSlots = [];
+
     [LoadRecord("SIdeStoryStageTable.json", "Id")]
     public readonly Dictionary<int, SideStoryStageRecord> SidestoryRewardTable = [];
 
@@ -140,6 +143,9 @@ public class GameData
     public readonly Dictionary<int, DispatchResetRecord> DispatchResetTable = [];
     [LoadRecord("DispatchBoardTable.json", "Id")]
     public readonly Dictionary<int, DispatchBoardRecord> DispatchBoardTable = [];
+    [LoadRecord("OutpostFastBattleTable.json", "FastbattleCondition")]
+    public readonly Dictionary<int, OutpostFastBattleRecord> OutpostFastBattles = [];
+
     [LoadRecord("OutpostBattleTable.json", "Id")]
     public readonly Dictionary<int, OutpostBattleRecord> OutpostBattle = [];
 

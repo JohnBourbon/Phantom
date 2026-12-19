@@ -12,17 +12,8 @@ public class CheckInfracore : LobbyMessage
 
         User user = GetUser();
 
-        bool isReceived = false;
-
-        int currentLevel = user.InfraCoreLvl;
-
-        InfraCoreGradeRecord? gradeData = GameData.Instance.GetInfracoreGrade(currentLevel);
-        if (gradeData != null && gradeData.RewardId > 0)
-        {
-            isReceived = user.InfraCoreRewardReceived.ContainsKey(currentLevel) && user.InfraCoreRewardReceived[currentLevel];
-        }
-
-        response.IsReceived = isReceived;
+        lock (user)
+            response.IsReceived = !user.GetPendingInfraCoreRewards().Any();
 
         await WriteDataAsync(response);
     }

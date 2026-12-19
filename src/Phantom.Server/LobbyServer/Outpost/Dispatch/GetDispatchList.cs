@@ -1,214 +1,146 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Outpost.Dispatch;
 
 [GameRequest("/outpost/dispatch/get")]
 public class GetDispatchList : LobbyMessage
 {
-    // The board panel renders 11 slots. Anything above that makes the whole list render blank,
-    // so the response must never exceed this.
-    private const int MaxBoardSlots = 11;
-
     protected override async Task HandleAsync()
     {
-        ReqGetDispatchList req = await ReadData<ReqGetDispatchList>();
-        Random random = new Random();
+        await ReadData<ReqGetDispatchList>();
+        User user = GetUser();
         ResGetDispatchList response = new();
 
-        User user = GetUser();
-        DispatchHelper.SyncDispatchLevel(user);
-
-        // Normal dispatches (Type 1): keep the whole board record, because the number of entries to
-        // generate comes from DispatchMax and not from the daily quota in ResetableData.DispatchCount.
-        DispatchBoardRecord? dispatchNormal = GameData.Instance.DispatchBoardTable.Values
-            .Where(x => x.DispatchType == DispatchType.Dispatch && x.DispatchBoardLv == user.DispatchLv)
-            .FirstOrDefault();
-        List<DispatchBoardData> dispatch = dispatchNormal?.DispatchList ?? new List<DispatchBoardData>();
-        DispatchBoardRecord? dispatchcol = GameData.Instance.DispatchBoardTable.Values
-            .Where(x => x.DispatchType == DispatchType.DispatchCollection &&
-                        x.DispatchBoardLv == user.DispatchCollectionLv).FirstOrDefault();
-        DispatchBoardRecord? dispatchfav = GameData.Instance.DispatchBoardTable.Values
-            .Where(x => x.DispatchType == DispatchType.DispatchFavorite && x.DispatchBoardLv == user.DispatchFavoriteLv)
-            .FirstOrDefault();
-
-        DateTime startTime = DateTime.UtcNow;
-        int dateDay = user.GetDateDay();
-
-        // Saves created by an older build can already hold more entries than the panel can render
-        // (the daily quota of 12 was used as the number of entries to generate, plus the collection
-        // and favourite boards). Those lists are replayed as-is on every later request that day, so
-        // the board stays blank until the next daily reset. Rebuild them instead of serving them.
-        if (user.UserDispatchData.Today != dateDay || !StoredListIsUsable(user))
+        lock (user)
         {
-            user.UserDispatchData.Today = dateDay;
-            user.UserDispatchData.dispatchDatas = new();
-            user.DispatchClearList = new();
-            user.SelectableDispatchData = new();
-            user.DispatchResetCount = 0;
+            RefreshBoard(user);
 
-            List<DispatchRecord> availableDispatchTable = new List<DispatchRecord>();
-            // The client keys its dispatch list by DispatchGroupId, so a group may only appear once.
-            // Duplicate keys made NKUserDispatchData.UpdateListModelData index out of range.
-            HashSet<int> usedGroupIds = new HashSet<int>();
-
-            // Normal dispatches: DispatchMax (always 3) entries, not ResetableData.DispatchCount.
-            // DispatchCount is the daily reset quota (12) and using it produced a large number of
-            // duplicate groups.
-            int normalMax = dispatchNormal?.DispatchMax ?? 0;
-            for (int i = 0; i < normalMax; i++)
-            {
-                DispatchBoardData groudid = DispatchHelper.SelectItemByProbability(dispatch, x => x.DispatchProb);
-
-
-                List<DispatchRecord> dispatchtable = GameData.Instance.DispatchTable.Values
-                    .Where(x => x.DispatchGroup == groudid.DispatchGroup).ToList();
-
-                // Drop already picked Tids and groups that are already in use: group ids must stay unique.
-                dispatchtable = dispatchtable
-                    .Where(x => !availableDispatchTable.Any(d => d.Id == x.Id))
-                    .Where(x => !usedGroupIds.Contains(x.DispatchGroup))
-                    .ToList();
-
-                // No candidate left for this group, skip it instead of indexing an empty list.
-                if (dispatchtable.Count == 0)
-                    continue;
-
-                int randomNumber = random.Next(0, dispatchtable.Count);
-
-                DispatchRecord chosen = dispatchtable[randomNumber];
-                availableDispatchTable.Add(chosen);
-                usedGroupIds.Add(chosen.DispatchGroup);
-                NetUserDispatchData netUserDispatch = new NetUserDispatchData
-                {
-                    Tid = chosen.Id,
-                    IsRun = 0,
-                    StartAt = startTime.Ticks,
-                    EndAt = startTime.AddMinutes(chosen.TimeMin).Ticks
-                };
-
-                user.UserDispatchData.dispatchDatas.Add(netUserDispatch);
-                response.DispatchList.Add(netUserDispatch);
-            }
-
-            if (dispatchcol != null)
-            {
-                for (int i = 0; i < dispatchcol.DispatchMax; i++)
-                {
-                    var list = dispatchcol.DispatchList;
-
-                    DispatchBoardData groudid = DispatchHelper.SelectItemByProbability(list, x => x.DispatchProb);
-                    List<DispatchRecord> dispatchtable = GameData.Instance.DispatchTable.Values
-                        .Where(x => x.DispatchGroup == groudid.DispatchGroup).ToList();
-
-                    // Drop already picked Tids and groups that are already in use: group ids must stay unique.
-                    dispatchtable = dispatchtable
-                        .Where(x => !availableDispatchTable.Any(d => d.Id == x.Id))
-                        .Where(x => !usedGroupIds.Contains(x.DispatchGroup))
-                        .ToList();
-
-                    if (dispatchtable.Count == 0)
-                        continue;
-
-                    int randomNumber = random.Next(0, dispatchtable.Count);
-                    DispatchRecord chosen = dispatchtable[randomNumber];
-                    availableDispatchTable.Add(chosen);
-                    usedGroupIds.Add(chosen.DispatchGroup);
-                    NetUserDispatchData netUserDispatch = new NetUserDispatchData
-                    {
-                        Tid = chosen.Id,
-                        IsRun = 0,
-                        StartAt = startTime.Ticks,
-                        EndAt = startTime.AddMinutes(chosen.TimeMin).Ticks
-                    };
-                    user.UserDispatchData.dispatchDatas.Add(netUserDispatch);
-                    response.DispatchList.Add(netUserDispatch);
-                }
-            }
-
-            if (dispatchfav != null)
-            {
-                for (int i = 0; i < dispatchfav.DispatchMax; i++)
-                {
-                    var list = dispatchfav.DispatchList;
-
-                    DispatchBoardData groudid = DispatchHelper.SelectItemByProbability(list, x => x.DispatchProb);
-                    List<DispatchRecord> dispatchtable = GameData.Instance.DispatchTable.Values
-                        .Where(x => x.DispatchGroup == groudid.DispatchGroup).ToList();
-
-                    // Drop already picked Tids and groups that are already in use: group ids must stay unique.
-                    dispatchtable = dispatchtable
-                        .Where(x => !availableDispatchTable.Any(d => d.Id == x.Id))
-                        .Where(x => !usedGroupIds.Contains(x.DispatchGroup))
-                        .ToList();
-
-                    if (dispatchtable.Count == 0)
-                        continue;
-
-                    int randomNumber = random.Next(0, dispatchtable.Count);
-                    DispatchRecord chosen = dispatchtable[randomNumber];
-                    availableDispatchTable.Add(chosen);
-                    usedGroupIds.Add(chosen.DispatchGroup);
-                    NetUserDispatchData netUserDispatch = new NetUserDispatchData
-                    {
-                        Tid = chosen.Id,
-                        IsRun = 0,
-                        StartAt = startTime.Ticks,
-                        EndAt = startTime.AddMinutes(chosen.TimeMin).Ticks
-                    };
-                    user.UserDispatchData.dispatchDatas.Add(netUserDispatch);
-                    response.DispatchList.Add(netUserDispatch);
-                }
-            }
-        }
-        else
-        {
-            response.DispatchList.AddRange(user.UserDispatchData.dispatchDatas);
+            PopulateBoardResponse(user, response.DispatchList, response.SelectableDispatchList);
+            response.DispatchResetCount = user.DispatchResetCount;
+            JsonDb.Save();
         }
 
-        // Hard cap. Board levels can raise DispatchMax, and the panel still only has 11 slots.
-        while (response.DispatchList.Count > MaxBoardSlots)
-        {
-            NetUserDispatchData extra = response.DispatchList[response.DispatchList.Count - 1];
-            response.DispatchList.RemoveAt(response.DispatchList.Count - 1);
-            user.UserDispatchData.dispatchDatas.Remove(extra);
-        }
-
-        // SelectableDispatchList is deliberately not sent to the client.
-        // The panel header ("dispatch board X/11") shows DispatchList.Count + SelectableDispatchList.Count.
-        // With nothing running the count is 6/11, but as soon as dispatches are in progress the extra
-        // slot entries push it to 12/11, which is past the 11 slots the panel can render and the whole
-        // list renders blank (all cards disappear, only the title and the countdowns remain).
-        // The entries in DispatchList already carry IsRun / StartAt / EndAt, which is everything the
-        // client needs to show a running dispatch with its countdown, so the slots are only kept in the
-        // save (RunDispatch / ObtainDispatchReward still work off the Tid).
-        response.DispatchResetCount = user.DispatchResetCount;
-        Console.WriteLine($"[dispatch] sent {response.DispatchList.Count} dispatch entries (selectable slots withheld)");
-        JsonDb.Save();
-        // TODO
         await WriteDataAsync(response);
     }
 
-    /// <summary>
-    /// Whether the entries stored for today can be served to the client as they are.
-    /// The panel has 11 slots, the client keys the list by DispatchGroupId (so a group may only
-    /// appear once) and every Tid must still exist in the dispatch table.
-    /// </summary>
-    private static bool StoredListIsUsable(User user)
+    internal static void PopulateBoardResponse(User user, ICollection<NetUserDispatchData> regular,
+        ICollection<NetSelectableDispatchData> selectable)
     {
-        List<NetUserDispatchData> stored = user.UserDispatchData.dispatchDatas;
-        if (stored == null || stored.Count == 0) return false;
-        if (stored.Count > MaxBoardSlots) return false;
-
-        HashSet<int> groups = new();
-        foreach (NetUserDispatchData entry in stored)
+        var table = GameData.Instance.DispatchTable;
+        foreach (var entry in (user.UserDispatchData.dispatchDatas ?? [])
+                     .OrderByDescending(entry => entry.IsRun).DistinctBy(entry => entry.Tid))
         {
-            DispatchRecord? record = GameData.Instance.DispatchTable.GetValueOrDefault(entry.Tid);
-            if (record == null) return false;
-            if (!groups.Add(record.DispatchGroup)) return false;
+            if (!table.TryGetValue(entry.Tid, out var mission))
+                continue;
+
+            if (mission.SelectType != SelectType.Select)
+            {
+                regular.Add(entry);
+                continue;
+            }
+
+            var savedSelection = user.SelectableDispatchData.LastOrDefault(selection =>
+                entry.IsRun != 0 && selection.SelectTid == entry.Tid && selection.SelectSlotId > 0);
+            selectable.Add(new NetSelectableDispatchData
+            {
+                DispatchGroupId = savedSelection?.DispatchGroupId ?? mission.DispatchGradeId,
+                SelectTid = entry.Tid,
+                SelectSlotId = savedSelection?.SelectSlotId ?? mission.SelectOrder,
+                IsRun = entry.IsRun != 0,
+                StartAt = entry.StartAt,
+                EndAt = entry.EndAt
+            });
+        }
+    }
+
+    internal static void RefreshBoard(User user, bool rerollOpenSlots = false)
+    {
+        DispatchHelper.SyncDispatchLevel(user);
+        var board = user.UserDispatchData;
+        var data = GameData.Instance;
+        int today = user.GetDateDay();
+        bool newDay = board.Today != today;
+        board.dispatchDatas ??= [];
+
+        if (rerollOpenSlots || newDay || board.RefreshForAcademy || !StoredListIsUsable(board.dispatchDatas))
+        {
+            if (newDay)
+            {
+                user.DispatchClearList.Clear();
+                user.DispatchResetCount = 0;
+            }
+
+            board.Today = today;
+            board.RefreshForAcademy = false;
+            board.dispatchDatas.RemoveAll(entry => entry.IsRun == 0);
+            var activeIds = board.dispatchDatas.Select(entry => entry.Tid).ToHashSet();
+            user.SelectableDispatchData.RemoveAll(entry => !activeIds.Contains(entry.SelectTid));
         }
 
-        return true;
+        var usedMissionIds = board.dispatchDatas.Select(entry => entry.Tid)
+            .Concat(user.DispatchClearList).ToHashSet();
+        var existingMissions = usedMissionIds
+            .Select(id => data.DispatchTable.GetValueOrDefault(id))
+            .OfType<DispatchRecord>()
+            .ToArray();
+        var missionsByGroup = data.DispatchTable.Values
+            .Where(mission => !usedMissionIds.Contains(mission.Id))
+            .GroupBy(mission => (mission.DispatchType, mission.DispatchGroup))
+            .ToDictionary(group => group.Key, group => group.ToList());
+        DateTime now = DateTime.UtcNow;
+
+        AddMissions(DispatchType.Dispatch, user.DispatchLv);
+        AddMissions(DispatchType.DispatchCollection, user.DispatchCollectionLv);
+        AddMissions(DispatchType.DispatchFavorite, user.DispatchFavoriteLv);
+
+        void AddMissions(DispatchType type, int level)
+        {
+            if (level <= 0)
+                return;
+
+            var settings = data.DispatchBoardTable.Values.FirstOrDefault(
+                row => row.DispatchType == type && row.DispatchBoardLv == level);
+            if (settings?.DispatchList == null)
+                return;
+
+            int bonus = type == DispatchType.Dispatch ? user.GetInfraCoreDispatchBonus() : 0;
+            int remaining = settings.DispatchMax + bonus - existingMissions.Count(mission => mission.DispatchType == type);
+            var candidates = settings.DispatchList
+                .Where(group => group.DispatchProb > 0 &&
+                    missionsByGroup.ContainsKey((type, group.DispatchGroup)))
+                .ToList();
+            while (remaining > 0 && candidates.Count > 0)
+            {
+                var selectedGroup = DispatchHelper.SelectItemByProbability(candidates, group => group.DispatchProb);
+                if (selectedGroup == null)
+                    break;
+
+                // A group controls the draw weight and can supply multiple distinct missions.
+                var missions = missionsByGroup[(type, selectedGroup.DispatchGroup)];
+                int index = Random.Shared.Next(missions.Count);
+                var selected = missions[index];
+                missions.RemoveAt(index);
+                if (missions.Count == 0)
+                    candidates.RemoveAll(group => group.DispatchGroup == selectedGroup.DispatchGroup);
+
+                board.dispatchDatas.Add(new NetUserDispatchData
+                {
+                    Tid = selected.Id,
+                    IsRun = 0,
+                    StartAt = now.Ticks,
+                    EndAt = now.AddMinutes(selected.TimeMin).Ticks
+                });
+                remaining--;
+            }
+        }
+    }
+
+    private static bool StoredListIsUsable(List<NetUserDispatchData> entries)
+    {
+        var table = GameData.Instance.DispatchTable;
+        HashSet<int> missionIds = [];
+        return entries.All(entry =>
+            table.ContainsKey(entry.Tid) && missionIds.Add(entry.Tid));
     }
 }

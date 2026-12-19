@@ -11,11 +11,13 @@ internal static class InterceptionRewards
         if (type is 0 or 1)
         {
             var boss = data.InterceptNormal[id];
-            return Grant(inventory, damage, boss.ConditionRewardGroup, [boss.PercentConditionRewardGroup]);
+            return Grant(inventory, damage, boss.ConditionRewardGroup, [boss.PercentConditionRewardGroup],
+                academyType: type);
         }
 
         var special = data.InterceptSpecial[id];
-        return Grant(inventory, damage, special.ConditionRewardGroup, [special.PercentConditionRewardGroup]);
+        return Grant(inventory, damage, special.ConditionRewardGroup, [special.PercentConditionRewardGroup],
+            academyType: type);
     }
 
     public static NetInterceptSingleBattleReward Anomalous(User inventory, int id, long damage)
@@ -28,13 +30,22 @@ internal static class InterceptionRewards
     }
 
     private static NetInterceptSingleBattleReward Grant(User inventory, long damage, int baseGroup,
-        IEnumerable<int> bonusGroups, int? priority = null)
+        IEnumerable<int> bonusGroups, int? priority = null, int? academyType = null)
     {
         var reward = new NetRewardData { PassPoint = new() };
         var bonus = new NetRewardData { PassPoint = new() };
         GrantGroup(inventory, ref reward, baseGroup, damage, priority);
         foreach (int group in bonusGroups)
             GrantGroup(inventory, ref bonus, group, damage, priority);
+        if (academyType is int type && damage > 0)
+        {
+            var academyRewardIds = inventory.GetAcademyRewards(LessonType.Intercept)
+                .Where(reward => reward.LessonRewardId == type && reward.LessonRewardValue > 0)
+                .Select(reward => reward.LessonRewardValue)
+                .Distinct();
+            foreach (int rewardId in academyRewardIds)
+                GrantReward(inventory, ref bonus, rewardId);
+        }
         return new() { Reward = reward, BonusReward = bonus };
     }
 
@@ -47,10 +58,14 @@ internal static class InterceptionRewards
         int rewardId = priority is int grade
             ? data.ConditionRewards.Values.FirstOrDefault(row => row.Group == group && row.Priority == grade)?.RewardId ?? 0
             : data.GetConditionReward(group, damage);
-        if (rewardId == 0)
-            return;
+        if (rewardId > 0)
+            GrantReward(inventory, ref result, rewardId);
+    }
 
-        var reward = data.GetRewardTableEntry(rewardId) ?? throw new InvalidDataException($"Missing interception reward {rewardId}");
+    private static void GrantReward(User inventory, ref NetRewardData result, int rewardId)
+    {
+        var reward = GameData.Instance.GetRewardTableEntry(rewardId) ??
+            throw new InvalidDataException($"Missing interception reward {rewardId}");
         if (reward.UserExp != 0 || reward.CharacterExp != 0)
             throw new InvalidDataException($"Unsupported experience reward in interception reward {rewardId}");
 

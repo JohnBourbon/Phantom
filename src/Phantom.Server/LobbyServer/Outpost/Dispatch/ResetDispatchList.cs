@@ -1,5 +1,5 @@
 using Phantom.Server.Data;
-using Phantom.Server.Utils;
+using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Outpost.Dispatch;
 
@@ -8,64 +8,54 @@ public class ResetDispatchList : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqResetDispatchList req = await ReadData<ReqResetDispatchList>();
-
-        ResResetDispatchList response = new();
+        await ReadData<ReqResetDispatchList>();
         User user = GetUser();
-        DispatchHelper.SyncDispatchLevel(user);
-        DateTime startTime = DateTime.UtcNow;
-        Random random = new();
-        user.DispatchResetCount++;
+        ResResetDispatchList response = new();
 
-        var reset = GameData.Instance.DispatchResetTable.Values.Where(x=>x.Id == user.DispatchResetCount).FirstOrDefault();
-        if (reset!= null)
+        lock (user)
         {
-            response.Currencies.Add(new NetUserCurrencyData() { Type =(int) reset.CurrencyType,Value = reset.CurrencyValue});
-        }
-        else
-        {
-            response.Currencies.Add(new NetUserCurrencyData() { Type = (int)CurrencyType.FreeCash, Value = 50 });
-        }
-
-        List<NetUserDispatchData> list = user.UserDispatchData.dispatchDatas.Where(x => x.IsRun == 0).ToList();
-        List<NetUserDispatchData> olist = user.UserDispatchData.dispatchDatas.Where(x => x.IsRun == 1).ToList();
-
-        List<int> runlist = user.UserDispatchData.dispatchDatas.Select(x => x.Tid).ToList();
-
-
-        if (list.Count > 0)
-        {
-            foreach (NetUserDispatchData data in list)
+            var data = GameData.Instance;
+            int nextReset = user.UserDispatchData.Today == user.GetDateDay() ? user.DispatchResetCount + 1 : 1;
+            var reset = data.DispatchResetTable.Values.FirstOrDefault(row => row.Id == nextReset);
+            var currency = reset?.CurrencyType ?? CurrencyType.FreeCash;
+            int cost = reset?.CurrencyValue ?? 50;
+            if (TryPay(user, currency, cost))
             {
-                DispatchRecord? dispatch = GameData.Instance.DispatchTable.Values.Where(c => c.Id == data.Tid).FirstOrDefault();
-                List<DispatchRecord> dispatchtable = GameData.Instance.DispatchTable.Values
-                    .Where(x => x.DispatchGroup == dispatch.DispatchGroup).ToList();
-                dispatchtable = dispatchtable.Where(x => !runlist.Contains(x.Id)).ToList();
-
-                int randomNumber = random.Next(0, dispatchtable.Count);
-
-                runlist.Add(dispatchtable[randomNumber].Id);
-                NetUserDispatchData netUserDispatch = new NetUserDispatchData
-                {
-                    Tid = dispatchtable[randomNumber].Id,
-                    IsRun = 0,
-                    StartAt = startTime.Ticks,
-                    EndAt = startTime.AddMinutes(dispatchtable[randomNumber].TimeMin).Ticks
-                };
-
-                user.UserDispatchData.dispatchDatas.Add(netUserDispatch);
-                user.UserDispatchData.dispatchDatas.RemoveAll(x => x.Tid == data.Tid);
-                runlist.Remove(data.Tid);
-                response.DispatchList.Add(netUserDispatch);
-
+                GetDispatchList.RefreshBoard(user, rerollOpenSlots: true);
+                user.DispatchResetCount++;
+                JsonDb.Save();
             }
+
+            foreach (var type in new[] { currency, CurrencyType.FreeCash, CurrencyType.ChargeCash }.Distinct())
+                response.Currencies.Add(new NetUserCurrencyData
+                {
+                    Type = (int)type,
+                    Value = user.Currency.GetValueOrDefault(type)
+                });
+
+            GetDispatchList.PopulateBoardResponse(user, response.DispatchList, response.SelectableDispatchList);
+            response.DispatchResetCount = user.DispatchResetCount;
         }
 
-        List<NetSelectableDispatchData> dontdispatcht = user.SelectableDispatchData.Where(x => user.DispatchClearList.Contains(x.SelectTid)).ToList();
-
-        response.DispatchList.AddRange(olist);
-        response.DispatchResetCount = user.DispatchResetCount;
-        //response.SelectableDispatchList.AddRange(dontdispatcht);
         await WriteDataAsync(response);
+    }
+
+    private static bool TryPay(User user, CurrencyType currency, int cost)
+    {
+        if (cost <= 0)
+            return cost == 0;
+        if (currency != CurrencyType.FreeCash)
+            return user.SubtractCurrency(currency, cost);
+
+        long free = Math.Clamp(user.Currency.GetValueOrDefault(CurrencyType.FreeCash), 0, cost);
+        long paid = cost - free;
+        if (!user.CanSubtractCurrency(CurrencyType.ChargeCash, paid))
+            return false;
+
+        if (free > 0)
+            user.SubtractCurrency(CurrencyType.FreeCash, free);
+        if (paid > 0)
+            user.SubtractCurrency(CurrencyType.ChargeCash, paid);
+        return true;
     }
 }

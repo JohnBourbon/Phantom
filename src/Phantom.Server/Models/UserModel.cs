@@ -42,6 +42,8 @@ public class User
     public bool IsAdmin { get; set; } = false;
     public bool sickpulls { get; set; } = false;
     public bool UnlimitedAdvise { get; set; }
+    public bool FixedSocialPointsOnBatchReceive { get; set; }
+    public bool CompleteOutpostConstructionOnLoad { get; set; }
     public bool CompleteLoginStampAttendance { get; set; }
     public bool IsBanned { get; set; } = false;
     public int TitleId { get; set; } = 1;
@@ -64,8 +66,59 @@ public class User
             { CurrencyType.ContentStamina, 2 }
         };
     public List<SynchroSlot> SynchroSlots { get; set; } = [];
+    public int AdditionalSynchroSlots { get; set; }
+    public bool SynchroSlotCountMigrated { get; set; }
+
+    internal bool EnsureSynchroSlots()
+    {
+        int academySlots = GetAcademyRewards(LessonType.SynchroDevice)
+            .Sum(reward => Math.Max(0, reward.LessonRewardValue));
+        var existingSlots = SynchroSlots.Where(slot => slot.Slot > 0).Select(slot => slot.Slot).ToHashSet();
+        bool changed = false;
+        if (!SynchroSlotCountMigrated)
+        {
+            int currentAllowance = 25 + academySlots + AdditionalSynchroSlots;
+            bool alreadyExpanded = Enumerable.Range(1, currentAllowance).All(existingSlots.Contains);
+            // Saves already expanded to the new base cannot distinguish those slots from older purchases.
+            int baseAllowance = (alreadyExpanded ? 25 : 5) + academySlots;
+            int existingExtras = existingSlots.Count(slot => slot > baseAllowance);
+            AdditionalSynchroSlots = Math.Max(AdditionalSynchroSlots, existingExtras);
+            SynchroSlotCountMigrated = true;
+            changed = true;
+        }
+
+        int slotCount = 25 + academySlots + AdditionalSynchroSlots;
+        for (int slot = 1; existingSlots.Count < slotCount; slot++)
+        {
+            if (existingSlots.Add(slot))
+            {
+                SynchroSlots.Add(new SynchroSlot { Slot = slot });
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    internal int GetNextSynchroSlot()
+    {
+        int next = 1;
+        var existing = SynchroSlots.Select(slot => slot.Slot).ToHashSet();
+        while (existing.Contains(next))
+            next++;
+        return next;
+    }
+
+    internal SynchroSlot UnlockAdditionalSynchroSlot(int slotNumber)
+    {
+        AdditionalSynchroSlots++;
+        var slot = new SynchroSlot { Slot = slotNumber };
+        SynchroSlots.Add(slot);
+        return slot;
+    }
     public bool SynchroDeviceUpgraded { get; set; } = false;
     public int SynchroDeviceLevel { get; set; } = 200;
+    public List<int> SynchroFoundationCharacters { get; set; } = [];
     public Dictionary<int, RecycleRoomResearchProgress> ResearchProgress { get; set; } = [];
 
     public ResetableData ResetableData { get; set; } = new();
@@ -130,6 +183,12 @@ public class User
     public int InfraCoreExp { get; set; } = 0;
     public int InfraCoreLvl { get; set; } = 1;
     public Dictionary<int, bool> InfraCoreRewardReceived { get; set; } = [];
+
+    internal IEnumerable<InfraCoreGradeRecord> GetPendingInfraCoreRewards() =>
+        GameData.Instance.InfracoreTable.Values
+            .Where(grade => grade.Grade > 0 && grade.Grade <= InfraCoreLvl &&
+                            grade.RewardId > 0 && !InfraCoreRewardReceived.GetValueOrDefault(grade.Grade))
+            .OrderBy(grade => grade.Grade);
     public UserPointData userPointData { get; set; } = new();
     public DateTime LastLogin { get; set; } = DateTime.UtcNow;
     public DateTime BattleTime { get; set; } = DateTime.UtcNow;
@@ -142,6 +201,19 @@ public class User
     public Dictionary<int,int> GachaPityBannerExecuteCount { get; set; } = new();
 
     public List<int> CompletedTacticAcademyLessons { get; set; } = [];
+
+    internal LessonRewardData[] GetAcademyRewards(LessonType type)
+    {
+        lock (this)
+        {
+            var lessons = GameData.Instance.TacticAcademyLessons;
+            return CompletedTacticAcademyLessons.Distinct()
+                .Select(id => lessons.GetValueOrDefault(id))
+                .Where(lesson => lesson?.LessonType == type)
+                .SelectMany(lesson => lesson!.LessonReward ?? [])
+                .ToArray();
+        }
+    }
     public List<int> CompletedSideStoryStages { get; set; } = [];
     public HashSet<int> ClaimedSideStoryRecommendations { get; set; } = [];
     public List<int> ViewedSideStoryStages { get; set; } = [];
@@ -157,7 +229,30 @@ public class User
 
     public JukeBoxSetting LobbyMusic { get; set; } = new() { Location = NetJukeboxLocation.Lobby, TableId = 2, Type = NetJukeboxBgmType.JukeboxTableId };
     public JukeBoxSetting CommanderMusic { get; set; } = new() { Location = NetJukeboxLocation.CommanderRoom, TableId = 5, Type = NetJukeboxBgmType.JukeboxTableId };
-    public OutpostBuffs OutpostBuffs { get; set; } = new();
+    public OutpostBuffs GetOutpostAcademyBuffs()
+    {
+        lock (this)
+        {
+            OutpostBuffs buffs = new();
+            var lessons = GameData.Instance.TacticAcademyLessons;
+            foreach (int lessonId in CompletedTacticAcademyLessons.Distinct())
+            {
+                if (!lessons.TryGetValue(lessonId, out var lesson) ||
+                    lesson.LessonType != LessonType.OutpostBattle || lesson.LessonReward == null)
+                    continue;
+
+                foreach (var reward in lesson.LessonReward)
+                {
+                    var currency = (CurrencyType)reward.LessonRewardId;
+                    if (reward.LessonRewardValue != 0 && currency is
+                        (CurrencyType.Gold or CurrencyType.UserExp or CurrencyType.CharacterExp or CurrencyType.CharacterExp2))
+                        buffs.GetPercentages(currency).Add(reward.LessonRewardValue);
+                }
+            }
+
+            return buffs;
+        }
+    }
     public Dictionary<int, UnlockData> ContentsOpenUnlocked { get; set; } = [];
 
     public List<NetStageClearInfo> StageClearHistorys { get; set; } = [];
@@ -505,7 +600,24 @@ public class User
 
     internal bool GetSynchro(long csn)
     {
-        return SynchroSlots.Where(x => x.CharacterSerialNumber == csn).Any();
+        return SynchroSlots.Any(slot => slot.CharacterSerialNumber == csn) ||
+            (SynchroDeviceUpgraded && SynchroFoundationCharacters.Any(id => id == csn));
+    }
+
+    internal bool TryRegisterSynchro(SynchroSlot slot, long csn)
+    {
+        if (slot.CharacterSerialNumber != 0 || GetCharacterBySerialNumber(csn) == null || GetSynchro(csn))
+            return false;
+
+        slot.CharacterSerialNumber = csn;
+        return true;
+    }
+
+    internal int GetSynchroMaxLevel()
+    {
+        int highestLevel = Characters.Count > 0 ? Characters.Max(character => character.Level) : 0;
+        int totalLimitBreaks = Characters.Sum(character => Math.Min(character.Grade, 3));
+        return (int)(highestLevel + Characters.Count + totalLimitBreaks * 1.334);
     }
     internal int GetCharacterLevel(int csn)
     {
@@ -514,14 +626,7 @@ public class User
     }
     internal int GetCharacterLevel(int csn, int characterLevel)
     {
-        foreach (var item in SynchroSlots)
-        {
-            if (item.CharacterSerialNumber == csn)
-            {
-                return GetSynchroLevel();
-            }
-        }
-        return characterLevel;
+        return GetSynchro(csn) ? GetSynchroLevel() : characterLevel;
     }
     internal int GetSynchroLevel()
     {
@@ -785,7 +890,7 @@ public class User
             };
 
             DispatchResetCount = 0;
-            ResetableData.DispatchCount = GetDispatchCount() + infracore.FunctionList[1].Function;
+            ResetableData.DispatchCount = GetDispatchCount() + GetInfraCoreDispatchBonus();
             ResetableData.DailyCounselCount[1] = GetDailyCounselLimit();
             ResetableData.DailyCounselLimitAtLastUpdate = ResetableData.DailyCounselCount[1];
             GachaDailyFreePulls.Clear();
@@ -850,11 +955,14 @@ public class User
         return dateTime.Year * 10000 + dateTime.Month * 100 + dateTime.Day;
     }
 
+    internal int GetInfraCoreDispatchBonus() => GameData.Instance.GetInfracoreGrade(InfraCoreLvl)
+        ?.FunctionList?.ElementAtOrDefault(1)?.Function ?? 0;
+
     public int GetDispatchCount()
     {
 
         int dis1 = GameData.Instance.DispatchBoardTable.Values
-            .Where(x => x.DispatchType == DispatchType.Dispatch && x.DispatchBoardLv == DispatchLv).FirstOrDefault().DispatchMax;
+            .Where(x => x.DispatchType == DispatchType.Dispatch && x.DispatchBoardLv == DispatchLv).FirstOrDefault()?.DispatchMax ?? 0;
         int dis2 = GameData.Instance.DispatchBoardTable.Values.Where(x => x.DispatchType == DispatchType.DispatchCollection && x.DispatchBoardLv == DispatchCollectionLv).FirstOrDefault()?.DispatchMax ?? 0;
         int dis3 = GameData.Instance.DispatchBoardTable.Values
             .Where(x => x.DispatchType == DispatchType.DispatchFavorite && x.DispatchBoardLv == DispatchFavoriteLv).FirstOrDefault()?.DispatchMax ?? 0;

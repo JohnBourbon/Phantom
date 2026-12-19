@@ -9,6 +9,8 @@ public class RunDispatch : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
+        // Auto-Dispatch is a stage 3 client feature. The lobby reports the Core level.
+        // Both manual and automatic assignments use the same request fields.
         ReqRunDispatch req = await ReadData<ReqRunDispatch>();
 
         ResRunDispatch response = new();

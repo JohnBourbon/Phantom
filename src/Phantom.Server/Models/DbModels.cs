@@ -665,6 +665,7 @@ public class MiniGameScenarios
 public class DispatchData
 {
     public int Today { get; set; }
+    public bool RefreshForAcademy { get; set; }
     public List<NetUserDispatchData> dispatchDatas { get; set; }
 }
 

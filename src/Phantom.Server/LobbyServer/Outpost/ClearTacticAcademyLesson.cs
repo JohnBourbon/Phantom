@@ -10,56 +10,64 @@ public class ClearTacticAcademyLesson : LobbyMessage
     {
         ReqTacticAcademyClearLesson req = await ReadData<ReqTacticAcademyClearLesson>();
         User user = GetUser();
+        ResTacticAcademyClearLesson response = new();
 
-        ResTacticAcademyClearLesson response = new()
+        lock (user)
         {
-            ClearLessonTid = req.LessonTid
-        };
-
-        TacticAcademyFunctionRecord x = GameData.Instance.GetTacticAcademyLesson(req.LessonTid);
-
-        if (user.CanSubtractCurrency((CurrencyType)x.CurrencyId, x.CurrencyValue))
-        {
-            user.SubtractCurrency((CurrencyType)x.CurrencyId, x.CurrencyValue);
-
-            user.CompletedTacticAcademyLessons.Add(req.LessonTid);
-
-            ProcessLessonReward(user, x);
-
-            foreach (KeyValuePair<CurrencyType, long> currency in user.Currency)
+            var lessons = GameData.Instance.TacticAcademyLessons;
+            if (lessons.TryGetValue(req.LessonTid, out var lesson))
             {
-                response.Currencies.Add(new NetUserCurrencyData() { Type = (int)currency.Key, Value = currency.Value });
+                var completed = user.CompletedTacticAcademyLessons;
+                if (completed.Contains(lesson.Id))
+                {
+                    response.ClearLessonTid = lesson.Id;
+                }
+                else if (CanComplete(user, lesson) &&
+                    lesson.CurrencyValue >= 0 &&
+                    (lesson.CurrencyValue == 0 ||
+                     user.SubtractCurrency((CurrencyType)lesson.CurrencyId, lesson.CurrencyValue)))
+                {
+                    if (lesson.LessonType == LessonType.SynchroDevice && !user.SynchroSlotCountMigrated)
+                        user.EnsureSynchroSlots();
+                    completed.Add(lesson.Id);
+                    if (lesson.LessonType == LessonType.SynchroDevice)
+                        user.EnsureSynchroSlots();
+                    JsonDb.Save();
+                    response.ClearLessonTid = lesson.Id;
+                }
             }
-            JsonDb.Save();
+
+            foreach (var currency in user.Currency)
+                response.Currencies.Add(new NetUserCurrencyData { Type = (int)currency.Key, Value = currency.Value });
         }
-        else
-        {
-            Console.WriteLine($"User {user.ID} tried to clear lesson {req.LessonTid} without enough currency");
-        }
+
         await WriteDataAsync(response);
     }
 
-    private static void ProcessLessonReward(User user, TacticAcademyFunctionRecord r)
+    private static bool CanComplete(User user, TacticAcademyFunctionRecord lesson)
     {
-        if (r.LessonReward == null)
-        {
-            Console.WriteLine("Warning: lesson_reward shouldnt be null");
-            return;
-        }
+        var completed = user.CompletedTacticAcademyLessons;
+        var characterTable = GameData.Instance.CharacterTable;
+        int[] requiredNameCodes =
+            [lesson.CharacterConditionValue1, lesson.CharacterConditionValue2, lesson.CharacterConditionValue3];
+        if (requiredNameCodes.Any(nameCode => nameCode > 0 && !user.Characters.Any(character =>
+            characterTable.TryGetValue(character.Tid, out var record) && record.NameCode == nameCode)))
+            return false;
 
-        if (r.LessonType == LessonType.OutpostBattle)
-        {
-            foreach (var item in r.LessonReward)
+        long now = DateTime.UtcNow.Ticks;
+        return lesson.LessonCondition == null || lesson.LessonCondition.All(condition =>
+            condition.ConditionType switch
             {
-                if (item.LessonRewardId != 0 && item.LessonRewardValue != 0)
-                {
-                    user.OutpostBuffs.GetPercentages((CurrencyType)item.LessonRewardId).Add(item.LessonRewardValue);
-                }
-            }
-        }
-        else
-        {
-            Console.WriteLine("Warning: unknown lesson type: " + r.LessonType);
-        }
+                LessonConditionType.None => true,
+                LessonConditionType.StageClear => condition.ConditionValue > 0 &&
+                    user.LastNormalStageCleared >= condition.ConditionValue,
+                LessonConditionType.OpenLesson => completed.Contains(condition.ConditionValue),
+                LessonConditionType.Build => user.OutpostBuildings?.Any(building =>
+                    BuildBuilding.GetConstructionId(building.BuildingId) ==
+                    BuildBuilding.GetConstructionId(condition.ConditionValue) &&
+                    (building.IsDone || (building.CompleteAt > 0 && building.StartAt <= now &&
+                    (building.CompleteAt <= now || user.CompleteOutpostConstructionOnLoad)))) == true,
+                _ => false
+            });
     }
 }
