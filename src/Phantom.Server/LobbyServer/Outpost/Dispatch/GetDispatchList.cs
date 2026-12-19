@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Outpost.Dispatch;
 
@@ -23,6 +24,12 @@ public class GetDispatchList : LobbyMessage
             response.DispatchResetCount = user.DispatchResetCount;
             JsonDb.Save();
         }
+
+        // Temporary diagnostic for the Favorite Item dispatch.
+        if (GameData.Instance.DispatchTable.TryGetValue(40011, out var mission))
+            Logging.WriteLine($"[dispatch-diag] Tid=40011 SelectType={mission.SelectType} SelectOrder={mission.SelectOrder}", LogType.Info);
+        else
+            Logging.WriteLine("[dispatch-diag] Tid=40011 missing from DispatchTable", LogType.Info);
 
         await WriteDataAsync(response);
     }
