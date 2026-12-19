@@ -13,6 +13,12 @@ public class RunDispatchList : LobbyMessage
         ResRunDispatchList response = new();
 
         User user = GetUser();
+        if (user.InfraCoreLvl < 5)
+        {
+            await WriteDataAsync(response);
+            return;
+        }
+
         DateTime startTime = DateTime.UtcNow;
 
         foreach (var item in req.DispatchData)
