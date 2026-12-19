@@ -15,16 +15,13 @@ public class SetBuildingDone : LobbyMessage
         {
             OutpostLayout.EnsureInitialized(user);
             var building = user.OutpostBuildings.FirstOrDefault(entry => entry.SlotId == req.PositionId);
-            if (building != null && (building.IsDone ||
-                (building.CompleteAt > 0 && building.CompleteAt <= DateTime.UtcNow.Ticks)))
+            if (building != null)
             {
-                if (!building.IsDone)
-                {
-                    building.IsDone = true;
+                if (OutpostLayout.TryComplete(building, DateTime.UtcNow.Ticks))
                     JsonDb.Save();
-                }
 
-                response.BuildingId = building.BuildingId;
+                if (building.IsDone)
+                    response.BuildingId = building.BuildingId;
             }
         }
 

@@ -29,8 +29,26 @@ internal static class OutpostLayout
         lock (user)
         {
             EnsureInitialized(user);
+            long now = DateTime.UtcNow.Ticks;
+            bool changed = false;
+            foreach (var building in user.OutpostBuildings)
+                changed |= TryComplete(building, now);
+
+            if (changed)
+                JsonDb.Save();
+
             return user.OutpostBuildings.Select(building => building.Clone()).ToArray();
         }
+    }
+
+    // Call with the user lock held.
+    internal static bool TryComplete(NetUserOutpostData building, long now)
+    {
+        if (building.IsDone || building.CompleteAt <= 0 || building.CompleteAt > now)
+            return false;
+
+        building.IsDone = true;
+        return true;
     }
 
     // Call with the user lock held.
