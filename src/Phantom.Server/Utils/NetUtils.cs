@@ -331,7 +331,47 @@ public class NetUtils
         AddOutpostRewardCurrency(user, result, CurrencyType.Gold, duration, addToUser, 3);
         AddOutpostRewardCurrency(user, result, CurrencyType.UserExp, duration, addToUser, 3);
 
+        AddOutpostItemRewards(user, ref result, duration, addToUser);
         return result;
+    }
+
+    private static void AddOutpostItemRewards(User user, ref NetRewardData result, TimeSpan duration,
+        bool addToUser)
+    {
+        var data = GameData.Instance;
+        var defense = data.OutpostBattle[user.OutpostBattleLevel.Level];
+        foreach (var drop in defense.OutpostRewardList ?? [])
+        {
+            if (drop.ItemType != PrepareRewardType.ItemRandom || drop.TimeSec <= 0 || drop.ItemValue <= 0)
+                continue;
+
+            int rolls = (int)(duration.Ticks / TimeSpan.FromSeconds(drop.TimeSec).Ticks) * drop.ItemValue;
+            if (rolls == 0)
+                continue;
+
+            var outcomes = data.RandomItem.Values
+                .Where(row => row.GroupId == drop.ItemId && row.Ratio > 0).ToArray();
+            if (outcomes.Length == 0)
+                continue;
+
+            if (!addToUser)
+            {
+                if (drop.ViewItemId > 0)
+                    result.Item.Add(new NetItemData { Tid = drop.ViewItemId, Count = rolls });
+                continue;
+            }
+
+            for (int i = 0; i < rolls; i++)
+            {
+                var outcome = Rng.PickWeightedItem(outcomes);
+                int count = (int)Random.Shared.NextInt64(outcome.RewardValueMin, (long)outcome.RewardValueMax + 1);
+                var type = outcome.RewardType;
+                if (type == RewardType.Item && data.ItemEquipTable.ContainsKey(outcome.RewardId))
+                    type = RewardType.EquipmentNone;
+
+                RewardUtils.AddSingleObject(user, ref result, outcome.RewardId, type, count);
+            }
+        }
     }
 
     internal static List<NetTimeReward> GetOutpostTimeReward(User user)
