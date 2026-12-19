@@ -38,9 +38,17 @@ public class ResetDispatchList : LobbyMessage
             foreach (NetUserDispatchData data in list)
             {
                 DispatchRecord? dispatch = GameData.Instance.DispatchTable.Values.Where(c => c.Id == data.Tid).FirstOrDefault();
+                if (dispatch == null)
+                    continue;
+
                 List<DispatchRecord> dispatchtable = GameData.Instance.DispatchTable.Values
                     .Where(x => x.DispatchGroup == dispatch.DispatchGroup).ToList();
                 dispatchtable = dispatchtable.Where(x => !runlist.Contains(x.Id)).ToList();
+                if (dispatchtable.Count == 0)
+                {
+                    response.DispatchList.Add(data);
+                    continue;
+                }
 
                 int randomNumber = random.Next(0, dispatchtable.Count);
 

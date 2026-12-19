@@ -860,7 +860,7 @@ public class User
             };
 
             DispatchResetCount = 0;
-            ResetableData.DispatchCount = GetDispatchCount() + infracore.FunctionList[1].Function;
+            ResetableData.DispatchCount = GetDispatchCount() + GetInfraCoreDispatchBonus();
             ResetableData.DailyCounselCount[1] = GetDailyCounselLimit();
             ResetableData.DailyCounselLimitAtLastUpdate = ResetableData.DailyCounselCount[1];
             GachaDailyFreePulls.Clear();
@@ -925,11 +925,14 @@ public class User
         return dateTime.Year * 10000 + dateTime.Month * 100 + dateTime.Day;
     }
 
+    internal int GetInfraCoreDispatchBonus() => GameData.Instance.GetInfracoreGrade(InfraCoreLvl)
+        ?.FunctionList?.ElementAtOrDefault(1)?.Function ?? 0;
+
     public int GetDispatchCount()
     {
 
         int dis1 = GameData.Instance.DispatchBoardTable.Values
-            .Where(x => x.DispatchType == DispatchType.Dispatch && x.DispatchBoardLv == DispatchLv).FirstOrDefault().DispatchMax;
+            .Where(x => x.DispatchType == DispatchType.Dispatch && x.DispatchBoardLv == DispatchLv).FirstOrDefault()?.DispatchMax ?? 0;
         int dis2 = GameData.Instance.DispatchBoardTable.Values.Where(x => x.DispatchType == DispatchType.DispatchCollection && x.DispatchBoardLv == DispatchCollectionLv).FirstOrDefault()?.DispatchMax ?? 0;
         int dis3 = GameData.Instance.DispatchBoardTable.Values
             .Where(x => x.DispatchType == DispatchType.DispatchFavorite && x.DispatchBoardLv == DispatchFavoriteLv).FirstOrDefault()?.DispatchMax ?? 0;
