@@ -1,5 +1,4 @@
 using Phantom.Server.Data;
-using Phantom.Server.Database;
 using Phantom.Server.Utils;
 namespace Phantom.Server.LobbyServer.Outpost;
 
@@ -39,41 +38,7 @@ public class GetOutpostData : LobbyMessage
         response.OutpostBattleLevel = user.OutpostBattleLevel;
         response.OutpostBattleTime = battleTime;
 
-        //  defult building
-        if (user.OutpostBuildings == null || user.OutpostBuildings.Count == 0)
-        {
-            var defaultBuildings = new List<NetUserOutpostData>
-            {
-                new() { SlotId = 1, BuildingId = 22401, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 4, BuildingId = 22701, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 5, BuildingId = 22801, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 6, BuildingId = 22901, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 7, BuildingId = 23001, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 3, BuildingId = 23101, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 2, BuildingId = 23201, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 9, BuildingId = 23301, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 8, BuildingId = 23401, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 10, BuildingId = 23501, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 },
-                new() { SlotId = 38, BuildingId = 33601, IsDone = true, StartAt = 638549982076760660, CompleteAt = 638549982076760660 }
-            };
-
-            response.Data.AddRange(defaultBuildings);
-            user.OutpostBuildings = defaultBuildings;
-            JsonDb.Save();
-        }
-        else
-        {
-            foreach (var building in user.OutpostBuildings)
-            {
-
-                if (!building.IsDone && DateTime.UtcNow.Ticks >= building.CompleteAt)
-                {
-                    building.IsDone = true;
-                }
-            }
-            response.Data.AddRange(user.OutpostBuildings);
-            JsonDb.Save();
-        }
+        response.Data.AddRange(OutpostLayout.GetSnapshot(user));
 
         response.TimeRewardBuffs.AddRange(NetUtils.GetOutpostTimeReward(user));
         response.ConditionTriggerTidList.AddRange(user.ClearedOutpostScenarioIds);

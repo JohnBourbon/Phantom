@@ -6,25 +6,11 @@ namespace Phantom.Server.LobbyServer.Outpost;
 [GameRequest("/outpost/building")]
 public class BuildBuilding : LobbyMessage
 {
-    private static BuildingCost GetBuildingCost(int buildingId)
+    private static BuildingCost? GetBuildingCost(int buildingId)
     {
-        // TODO: get building cost from  data
-        // test data
+        // Existing server construction catalog.
         return buildingId switch
         {
-            // bulIdding (22xxx)
-            22401 => new BuildingCost { Gold = 1000, BuildTimeMinutes = 5 },
-            22701 => new BuildingCost { Gold = 2000, BuildTimeMinutes = 10 },
-            22801 => new BuildingCost { Gold = 1500, BuildTimeMinutes = 8 },
-            22901 => new BuildingCost { Gold = 3000, BuildTimeMinutes = 15 },
-            23001 => new BuildingCost { Gold = 5000, BuildTimeMinutes = 20 },
-            23100 => new BuildingCost { Gold = 800, BuildTimeMinutes = 6 },
-            23200 => new BuildingCost { Gold = 1200, BuildTimeMinutes = 8 },
-            23300 => new BuildingCost { Gold = 2500, BuildTimeMinutes = 12 },
-            23400 => new BuildingCost { Gold = 2000, BuildTimeMinutes = 10 },
-            23500 => new BuildingCost { Gold = 1800, BuildTimeMinutes = 9 },
-
-            // bulIdding (10xxx-12xxx)
             10100 => new BuildingCost { Gold = 500, BuildTimeMinutes = 3 },
             10200 => new BuildingCost { Gold = 800, BuildTimeMinutes = 5 },
             10300 => new BuildingCost { Gold = 1200, BuildTimeMinutes = 7 },
@@ -48,9 +34,12 @@ public class BuildBuilding : LobbyMessage
             12100 => new BuildingCost { Gold = 3000, BuildTimeMinutes = 15 },
             12200 => new BuildingCost { Gold = 2800, BuildTimeMinutes = 14 },
             12300 => new BuildingCost { Gold = 1600, BuildTimeMinutes = 9 },
-
-            // default building cost
-            _ => new BuildingCost { Gold = 1000, BuildTimeMinutes = 5 }
+            23100 => new BuildingCost { Gold = 800, BuildTimeMinutes = 6 },
+            23200 => new BuildingCost { Gold = 1200, BuildTimeMinutes = 8 },
+            23300 => new BuildingCost { Gold = 2500, BuildTimeMinutes = 12 },
+            23400 => new BuildingCost { Gold = 2000, BuildTimeMinutes = 10 },
+            23500 => new BuildingCost { Gold = 1800, BuildTimeMinutes = 9 },
+            _ => null
         };
     }
 
@@ -58,79 +47,55 @@ public class BuildBuilding : LobbyMessage
     {
         ReqBuilding req = await ReadData<ReqBuilding>();
         User user = GetUser();
+        ResBuilding response = new();
 
-
-        BuildingCost cost = GetBuildingCost(req.BuildingId);
-
-        if (!user.CanSubtractCurrency(CurrencyType.Gold, cost.Gold))
+        lock (user)
         {
-
-            ResBuilding errorResponse = new()
+            BuildingCost? cost = GetBuildingCost(req.BuildingId);
+            if (cost != null && OutpostLayout.IsEditableSlot(req.PositionId))
             {
-                StartAt = 0,
-                CompleteAt = 0
-            };
-            await WriteDataAsync(errorResponse);
-            return;
-        }
+                OutpostLayout.EnsureInitialized(user);
+                var current = user.OutpostBuildings.FirstOrDefault(
+                    building => building.SlotId == req.PositionId || building.BuildingId == req.BuildingId);
 
-        bool goldDeducted = user.SubtractCurrency(CurrencyType.Gold, cost.Gold);
-        if (!goldDeducted)
-        {
-            ResBuilding errorResponse = new()
-            {
-                StartAt = 0,
-                CompleteAt = 0
-            };
-            await WriteDataAsync(errorResponse);
-            return;
-        }
-
-
-        DateTime startTime = DateTime.UtcNow;
-        DateTime completeTime = startTime.AddMinutes(cost.BuildTimeMinutes);
-
-        NetUserOutpostData newBuilding = new()
-        {
-            SlotId = req.PositionId,
-            BuildingId = req.BuildingId,
-            IsDone = false,
-            StartAt = startTime.Ticks,
-            CompleteAt = completeTime.Ticks
-        };
-
-        bool found = false;
-        for (int i = 0; i < user.OutpostBuildings.Count; i++)
-        {
-            if (user.OutpostBuildings[i].SlotId == req.PositionId)
-            {
-                user.OutpostBuildings[i] = newBuilding;
-                found = true;
-                break;
+                if (current != null)
+                {
+                    // A retried request for the same building and slot returns the saved timestamps.
+                    if (current.SlotId == req.PositionId && current.BuildingId == req.BuildingId)
+                    {
+                        response.StartAt = current.StartAt;
+                        response.CompleteAt = current.CompleteAt;
+                    }
+                }
+                else if (user.SubtractCurrency(CurrencyType.Gold, cost.Gold))
+                {
+                    DateTime startTime = DateTime.UtcNow;
+                    response.StartAt = startTime.Ticks;
+                    response.CompleteAt = startTime.AddMinutes(cost.BuildTimeMinutes).Ticks;
+                    user.OutpostBuildings.Add(new NetUserOutpostData
+                    {
+                        SlotId = req.PositionId,
+                        BuildingId = req.BuildingId,
+                        StartAt = response.StartAt,
+                        CompleteAt = response.CompleteAt
+                    });
+                    JsonDb.Save();
+                }
             }
+
+            response.CurrencyList.Add(new NetUserCurrencyData
+            {
+                Type = (int)CurrencyType.Gold,
+                Value = user.GetCurrencyVal(CurrencyType.Gold)
+            });
         }
-
-        if (!found)
-        {
-            user.OutpostBuildings.Add(newBuilding);
-        }
-
-        JsonDb.Save();
-
-        ResBuilding response = new()
-        {
-            StartAt = newBuilding.StartAt,
-            CompleteAt = newBuilding.CompleteAt
-        };
 
         await WriteDataAsync(response);
     }
-}
 
-public class BuildingCost
-{
-    public long Gold { get; set; } = 0;
-    public int BuildTimeMinutes { get; set; } = 5;
-    // public long Materials { get; set; } = 0;
-    // public long SpecialCurrency { get; set; } = 0;
+    private sealed class BuildingCost
+    {
+        public long Gold { get; init; }
+        public int BuildTimeMinutes { get; init; }
+    }
 }

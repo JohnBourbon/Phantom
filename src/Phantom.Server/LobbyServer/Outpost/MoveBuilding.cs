@@ -10,16 +10,29 @@ public class MoveBuilding : LobbyMessage
         ReqMoveBuilding req = await ReadData<ReqMoveBuilding>();
         User user = GetUser();
 
-        NetUserOutpostData? src = user.OutpostBuildings.FirstOrDefault(x => x.SlotId == req.SrcPositionId);
-        NetUserOutpostData? dst = user.OutpostBuildings.FirstOrDefault(x => x.SlotId == req.DstPositionId);
-
-        if (src != null && dst != null)
+        lock (user)
         {
-            (src.SlotId, dst.SlotId) = (dst.SlotId, src.SlotId);
-            JsonDb.Save();
+            if (req.SrcPositionId != req.DstPositionId &&
+                req.SrcPositionId > 0 &&
+                OutpostLayout.IsEditableSlot(req.DstPositionId))
+            {
+                OutpostLayout.EnsureInitialized(user);
+                var source = user.OutpostBuildings.FirstOrDefault(building => building.SlotId == req.SrcPositionId);
+                var destination = user.OutpostBuildings.FirstOrDefault(building => building.SlotId == req.DstPositionId);
+
+                if (CanMove(source) && (destination == null || (OutpostLayout.IsEditableSlot(req.SrcPositionId) && CanMove(destination))))
+                {
+                    source!.SlotId = req.DstPositionId;
+                    if (destination != null)
+                        destination.SlotId = req.SrcPositionId;
+                    JsonDb.Save();
+                }
+            }
         }
 
-        ResMoveBuilding response = new();
-        await WriteDataAsync(response);
+        await WriteDataAsync(new ResMoveBuilding());
     }
+
+    private static bool CanMove(NetUserOutpostData? building) =>
+        building is { IsDone: true } && !OutpostLayout.IsFixedBuilding(building.BuildingId);
 }
