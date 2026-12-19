@@ -11,22 +11,19 @@ public class SynchroRegisterOneClick : LobbyMessage
         User user = GetUser();
         ResSynchroRegisterOneClick response = new();
 
-        foreach (NetOneClickSlot oneClickSlot in req.Slots)
+        lock (user)
         {
-            foreach (SynchroSlot slot in user.SynchroSlots)
+            bool changed = false;
+            foreach (NetOneClickSlot requested in req.Slots)
             {
-                if (slot.Slot == oneClickSlot.Slot)
-                {
-                    if (slot.CharacterSerialNumber == 0)
-                    {
-                        slot.CharacterSerialNumber = oneClickSlot.Csn;
-                    }
-                    break;
-                }
+                var slot = user.SynchroSlots.FirstOrDefault(entry => entry.Slot == requested.Slot);
+                if (slot != null)
+                    changed |= user.TryRegisterSynchro(slot, requested.Csn);
             }
-        }
 
-        JsonDb.Save();
+            if (changed)
+                JsonDb.Save();
+        }
 
         foreach (SynchroSlot slot in user.SynchroSlots)
         {

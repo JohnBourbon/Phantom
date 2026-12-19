@@ -12,36 +12,30 @@ public class PersonalResearchLevelUp : LobbyMessage
         ReqPersonalResearchRecycleLevelUp req = await ReadData<ReqPersonalResearchRecycleLevelUp>();
         ResPersonalResearchRecycleLevelUp response = new();
         User user = GetUser();
+        const int researchId = 1001;
 
-        const int personalResearchTid = 1001;
-        RecycleRoomResearchProgress personalResearchProgress = user.ResearchProgress[personalResearchTid] ?? throw new Exception("PersonalRearch not found.");
-
-        GameData.Instance.RecycleResearchStats.TryGetValue(personalResearchTid, out RecycleResearchStatRecord? statRecord);
-        if (statRecord is null) return;
-
-        for (int i = 0; i < req.LevelUpCount; i++)
+        lock (user)
         {
-            RecycleResearchLevelRecord? levelRecord = GameData.Instance.RecycleResearchLevels.Values
-                .Where(e => e.RecycleType == statRecord.RecycleType && e.RecycleSubType == statRecord.RecycleSubType)
-                .FirstOrDefault(e => e.RecycleLevel == personalResearchProgress.Level);
-            if (levelRecord is null) break;
+            if (user.ResearchProgress.TryGetValue(researchId, out var progress) &&
+                GameData.Instance.RecycleResearchStats.TryGetValue(researchId, out var research))
+            {
+                DbItemData? updatedItem = null;
+                for (int i = 0; i < req.LevelUpCount; i++)
+                {
+                    var item = ResearchProgression.TryLevelUp(user, research, progress, updatedItem);
+                    if (item == null)
+                        break;
+                    updatedItem = item;
+                }
 
-            DbItemData? usedItem = user.Items.FirstOrDefault(e => e.ItemType == levelRecord.ItemId);
-            if (usedItem is null || usedItem.Count < levelRecord.ItemValue) break;
-
-            usedItem.Count -= levelRecord.ItemValue;
-            response.Item = NetUtils.UserItemDataToNet(usedItem);
-            personalResearchProgress.Level += 1;
-            personalResearchProgress.Hp = statRecord.Hp * personalResearchProgress.Level;
+                response.Recycle = new() { Tid = researchId, Lv = progress.Level };
+                if (updatedItem != null)
+                {
+                    response.Item = NetUtils.UserItemDataToNet(updatedItem);
+                    JsonDb.Save();
+                }
+            }
         }
-
-        response.Recycle = new()
-        {
-            Tid = personalResearchTid,
-            Lv = personalResearchProgress.Level
-        };
-
-        JsonDb.Save();
 
         await WriteDataAsync(response);
     }

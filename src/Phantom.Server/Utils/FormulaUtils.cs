@@ -32,6 +32,26 @@ public class FormulaUtils
                 => Math.Floor((baseValue * gradeMultiplier + flatGradeBonus) * (1 + gradeCore.Core * coreRate / 10000d));
         }
 
+        foreach (var (researchId, progress) in user.ResearchProgress)
+        {
+            if (!data.RecycleResearchStats.TryGetValue(researchId, out var research) || progress.Level <= 0)
+                continue;
+
+            bool applies = research.RecycleType switch
+            {
+                RecycleType.Personal => true,
+                RecycleType.Class => research.RecycleSubType.ToString() == charRecord.Class.ToString(),
+                RecycleType.Corporation => research.RecycleSubType.ToString() == charRecord.Corporation.ToString(),
+                _ => false
+            };
+            if (!applies)
+                continue;
+
+            hp += (double)research.Hp * progress.Level;
+            atk += (double)research.Attack * progress.Level;
+            def += (double)research.Defence * progress.Level;
+        }
+
         double overloadPower = 0;
         foreach (var item in user.Items.Where(item => item.Csn == csn && item.Count > 0))
         {

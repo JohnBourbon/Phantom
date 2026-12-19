@@ -9,37 +9,29 @@ public class RegisterSynchroDevice : LobbyMessage
     {
         ReqSynchroRegister req = await ReadData<ReqSynchroRegister>();
         User user = GetUser();
-        CharacterModel? targetCharacter = user.GetCharacterBySerialNumber(req.Csn) ?? throw new Exception("target character does not exist");
+        CharacterModel? targetCharacter = user.GetCharacterBySerialNumber(req.Csn);
         ResSynchroRegister response = new();
-        foreach (SynchroSlot item in user.SynchroSlots)
+        lock (user)
         {
-            if (item.Slot == req.Slot)
+            var slot = user.SynchroSlots.FirstOrDefault(entry => entry.Slot == req.Slot);
+            if (slot != null && targetCharacter != null && user.TryRegisterSynchro(slot, req.Csn))
             {
-                if (item.CharacterSerialNumber != 0)
+                response.IsSynchro = true;
+                response.Character = new NetUserCharacterDefaultData()
                 {
-                    Console.WriteLine("must remove character from synchrodevice first");
-                }
-                else
-                {
-                    item.CharacterSerialNumber = req.Csn;
-                    response.IsSynchro = true;
-                    response.Character = new NetUserCharacterDefaultData()
-                    {
-                        Csn = item.CharacterSerialNumber,
-                        CostumeId = targetCharacter.CostumeId,
-                        Grade = targetCharacter.Grade,
-                        Lv = user.GetSynchroLevel(),
-                        Skill1Lv = targetCharacter.Skill1Lvl,
-                        Skill2Lv = targetCharacter.Skill2Lvl,
-                        Tid = targetCharacter.Tid,
-                        UltiSkillLv = targetCharacter.UltimateLevel
-                    };
-                    response.Slot = new NetSynchroSlot() { AvailableRegisterAt = item.AvailableAt, Csn = item.CharacterSerialNumber, Slot = item.Slot };
-                }
+                    Csn = slot.CharacterSerialNumber,
+                    CostumeId = targetCharacter.CostumeId,
+                    Grade = targetCharacter.Grade,
+                    Lv = user.GetSynchroLevel(),
+                    Skill1Lv = targetCharacter.Skill1Lvl,
+                    Skill2Lv = targetCharacter.Skill2Lvl,
+                    Tid = targetCharacter.Tid,
+                    UltiSkillLv = targetCharacter.UltimateLevel
+                };
+                response.Slot = new NetSynchroSlot() { AvailableRegisterAt = slot.AvailableAt, Csn = slot.CharacterSerialNumber, Slot = slot.Slot };
+                JsonDb.Save();
             }
         }
-
-        JsonDb.Save();
 
         await WriteDataAsync(response);
     }

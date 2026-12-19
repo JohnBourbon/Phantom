@@ -84,7 +84,7 @@ public class User
         return changed;
     }
 
-    private int GetSynchroSlotCount() => 5 + AdditionalSynchroSlots +
+    private int GetSynchroSlotCount() => 25 + AdditionalSynchroSlots +
         GetAcademyRewards(LessonType.SynchroDevice).Sum(reward => Math.Max(0, reward.LessonRewardValue));
 
     internal int GetNextSynchroSlot()
@@ -105,6 +105,7 @@ public class User
     }
     public bool SynchroDeviceUpgraded { get; set; } = false;
     public int SynchroDeviceLevel { get; set; } = 200;
+    public List<int> SynchroFoundationCharacters { get; set; } = [];
     public Dictionary<int, RecycleRoomResearchProgress> ResearchProgress { get; set; } = [];
 
     public ResetableData ResetableData { get; set; } = new();
@@ -580,7 +581,24 @@ public class User
 
     internal bool GetSynchro(long csn)
     {
-        return SynchroSlots.Where(x => x.CharacterSerialNumber == csn).Any();
+        return SynchroSlots.Any(slot => slot.CharacterSerialNumber == csn) ||
+            (SynchroDeviceUpgraded && SynchroFoundationCharacters.Any(id => id == csn));
+    }
+
+    internal bool TryRegisterSynchro(SynchroSlot slot, long csn)
+    {
+        if (slot.CharacterSerialNumber != 0 || GetCharacterBySerialNumber(csn) == null || GetSynchro(csn))
+            return false;
+
+        slot.CharacterSerialNumber = csn;
+        return true;
+    }
+
+    internal int GetSynchroMaxLevel()
+    {
+        int highestLevel = Characters.Count > 0 ? Characters.Max(character => character.Level) : 0;
+        int totalLimitBreaks = Characters.Sum(character => Math.Min(character.Grade, 3));
+        return (int)(highestLevel + Characters.Count + totalLimitBreaks * 1.334);
     }
     internal int GetCharacterLevel(int csn)
     {
@@ -589,14 +607,7 @@ public class User
     }
     internal int GetCharacterLevel(int csn, int characterLevel)
     {
-        foreach (var item in SynchroSlots)
-        {
-            if (item.CharacterSerialNumber == csn)
-            {
-                return GetSynchroLevel();
-            }
-        }
-        return characterLevel;
+        return GetSynchro(csn) ? GetSynchroLevel() : characterLevel;
     }
     internal int GetSynchroLevel()
     {
