@@ -182,6 +182,12 @@ public class User
     public int InfraCoreExp { get; set; } = 0;
     public int InfraCoreLvl { get; set; } = 1;
     public Dictionary<int, bool> InfraCoreRewardReceived { get; set; } = [];
+
+    internal IEnumerable<InfraCoreGradeRecord> GetPendingInfraCoreRewards() =>
+        GameData.Instance.InfracoreTable.Values
+            .Where(grade => grade.Grade > 0 && grade.Grade <= InfraCoreLvl &&
+                            grade.RewardId > 0 && !InfraCoreRewardReceived.GetValueOrDefault(grade.Grade))
+            .OrderBy(grade => grade.Grade);
     public UserPointData userPointData { get; set; } = new();
     public DateTime LastLogin { get; set; } = DateTime.UtcNow;
     public DateTime BattleTime { get; set; } = DateTime.UtcNow;

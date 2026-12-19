@@ -14,19 +14,22 @@ public class ObtainInfracoreReward : LobbyMessage
 
         User user = GetUser();
 
-        int currentLevel = user.InfraCoreLvl;
-
-        InfraCoreGradeRecord? gradeData = GameData.Instance.GetInfracoreGrade(currentLevel);
-        if (gradeData != null && gradeData.RewardId > 0)
+        lock (user)
         {
-            bool isReceived = user.InfraCoreRewardReceived.ContainsKey(currentLevel) && user.InfraCoreRewardReceived[currentLevel];
-
-            if (!isReceived)
+            var rewards = new List<NetRewardData>();
+            foreach (var grade in user.GetPendingInfraCoreRewards().ToArray())
             {
-                user.InfraCoreRewardReceived[currentLevel] = true;
+                if (user.InfraCoreRewardReceived.GetValueOrDefault(grade.Grade) ||
+                    GameData.Instance.GetRewardTableEntry(grade.RewardId) is not { } reward)
+                    continue;
 
-                var reward = RewardUtils.RegisterRewardsForUser(user, gradeData.RewardId);
-                response.Reward = reward;
+                rewards.Add(RewardUtils.RegisterRewardsForUser(user, reward));
+                user.InfraCoreRewardReceived[grade.Grade] = true;
+            }
+
+            if (rewards.Count > 0)
+            {
+                response.Reward = rewards.Count == 1 ? rewards[0] : NetUtils.MergeRewards(rewards, user);
                 JsonDb.Save();
             }
         }
