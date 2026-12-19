@@ -1,5 +1,5 @@
 using Phantom.Server.Data;
-using Phantom.Server.Utils;
+using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Outpost.Dispatch;
 
@@ -8,72 +8,29 @@ public class ResetDispatchList : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqResetDispatchList req = await ReadData<ReqResetDispatchList>();
-
-        ResResetDispatchList response = new();
+        await ReadData<ReqResetDispatchList>();
         User user = GetUser();
-        DispatchHelper.SyncDispatchLevel(user);
-        DateTime startTime = DateTime.UtcNow;
-        Random random = new();
-        user.DispatchResetCount++;
+        ResResetDispatchList response = new();
 
-        var reset = GameData.Instance.DispatchResetTable.Values.Where(x=>x.Id == user.DispatchResetCount).FirstOrDefault();
-        if (reset!= null)
+        lock (user)
         {
-            response.Currencies.Add(new NetUserCurrencyData() { Type =(int) reset.CurrencyType,Value = reset.CurrencyValue});
-        }
-        else
-        {
-            response.Currencies.Add(new NetUserCurrencyData() { Type = (int)CurrencyType.FreeCash, Value = 50 });
-        }
-
-        List<NetUserDispatchData> list = user.UserDispatchData.dispatchDatas.Where(x => x.IsRun == 0).ToList();
-        List<NetUserDispatchData> olist = user.UserDispatchData.dispatchDatas.Where(x => x.IsRun == 1).ToList();
-
-        List<int> runlist = user.UserDispatchData.dispatchDatas.Select(x => x.Tid).ToList();
-
-
-        if (list.Count > 0)
-        {
-            foreach (NetUserDispatchData data in list)
+            GetDispatchList.RefreshBoard(user, rerollOpenSlots: true);
+            user.DispatchResetCount++;
+            var data = GameData.Instance;
+            var reset = data.DispatchResetTable.Values.FirstOrDefault(row => row.Id == user.DispatchResetCount);
+            response.Currencies.Add(new NetUserCurrencyData
             {
-                DispatchRecord? dispatch = GameData.Instance.DispatchTable.Values.Where(c => c.Id == data.Tid).FirstOrDefault();
-                if (dispatch == null)
-                    continue;
-
-                List<DispatchRecord> dispatchtable = GameData.Instance.DispatchTable.Values
-                    .Where(x => x.DispatchGroup == dispatch.DispatchGroup).ToList();
-                dispatchtable = dispatchtable.Where(x => !runlist.Contains(x.Id)).ToList();
-                if (dispatchtable.Count == 0)
-                {
-                    response.DispatchList.Add(data);
-                    continue;
-                }
-
-                int randomNumber = random.Next(0, dispatchtable.Count);
-
-                runlist.Add(dispatchtable[randomNumber].Id);
-                NetUserDispatchData netUserDispatch = new NetUserDispatchData
-                {
-                    Tid = dispatchtable[randomNumber].Id,
-                    IsRun = 0,
-                    StartAt = startTime.Ticks,
-                    EndAt = startTime.AddMinutes(dispatchtable[randomNumber].TimeMin).Ticks
-                };
-
-                user.UserDispatchData.dispatchDatas.Add(netUserDispatch);
-                user.UserDispatchData.dispatchDatas.RemoveAll(x => x.Tid == data.Tid);
-                runlist.Remove(data.Tid);
-                response.DispatchList.Add(netUserDispatch);
-
-            }
+                Type = (int)(reset?.CurrencyType ?? CurrencyType.FreeCash),
+                Value = reset?.CurrencyValue ?? 50
+            });
+            response.DispatchList.AddRange(user.UserDispatchData.dispatchDatas
+                .Where(entry => data.DispatchTable.ContainsKey(entry.Tid))
+                .OrderByDescending(entry => entry.IsRun)
+                .DistinctBy(entry => entry.Tid));
+            response.DispatchResetCount = user.DispatchResetCount;
+            JsonDb.Save();
         }
 
-        List<NetSelectableDispatchData> dontdispatcht = user.SelectableDispatchData.Where(x => user.DispatchClearList.Contains(x.SelectTid)).ToList();
-
-        response.DispatchList.AddRange(olist);
-        response.DispatchResetCount = user.DispatchResetCount;
-        //response.SelectableDispatchList.AddRange(dontdispatcht);
         await WriteDataAsync(response);
     }
 }
