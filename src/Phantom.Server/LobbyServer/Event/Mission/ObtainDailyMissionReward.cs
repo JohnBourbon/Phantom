@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Character;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Event.Mission;
@@ -112,7 +113,8 @@ public class ObtainDailyMissionReward : LobbyMessage
             return user.userPointData.UserLevel >= mission.ConditionValue;
 
         if (mission.Trigger == Trigger.CharacterLevelMax)
-            return user.Characters.Any(character => character.Level >= mission.ConditionValue);
+            return user.Characters.Any(character => character.Level >= mission.ConditionValue) ||
+                LevelUp.GetRecordedHighestLevel(user, GameContext) >= mission.ConditionValue;
 
         if (mission.Trigger == Trigger.GachaCharacter)
             return user.GetGachaTotalCount() >= mission.ConditionValue;

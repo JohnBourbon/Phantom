@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Character;
 using Phantom.Server.LobbyServer.Event.Mission;
 using Phantom.Server.Utils;
 
@@ -19,6 +20,7 @@ public class TriggerSync : LobbyMessage
     {
         ReqSyncTrigger req = await ReadData<ReqSyncTrigger>();
         User user = GetUser();
+        LevelUp.ReportHighestLevel(user, GameContext);
         AliceDiaryProgress.Sync(user, GameContext);
         SyncRookieArenaMissions(user);
 
