@@ -1,4 +1,3 @@
-using Phantom.Server.Data;
 using Phantom.Server.Utils;
 using log4net;
 using Newtonsoft.Json;
@@ -19,7 +18,7 @@ public class GetActivePassData : LobbyMessage
             PassExist = false,
         };
 
-        var passManager = GameData.Instance.PassManagerTable.Values.FirstOrDefault(p => p.SeasonStartDate <= DateTime.UtcNow && p.SeasonEndDate >= DateTime.UtcNow);
+        var passManager = PassHelper.FindActiveMissionPass(DateTime.UtcNow);
         if (passManager != null)
         {
             log.Debug($"Found active pass: {JsonConvert.SerializeObject(passManager)}");

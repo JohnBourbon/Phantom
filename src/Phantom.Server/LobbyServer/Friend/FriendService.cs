@@ -355,6 +355,12 @@ internal sealed class FriendService(User user, GameContext context, IReadOnlyDic
     private void AddTrigger(Trigger type, int count)
     {
         if (count > 0)
-            context.Triggers.Add(new TriggerModelNew { UserId = Me, Type = type, Value = count, CreatedAt = now.Ticks });
+            context.Triggers.Add(new TriggerModelNew
+            {
+                UserId = Me,
+                Type = type,
+                Value = count,
+                CreatedAt = TriggerModelNew.GetStoredTimestamp(now)
+            });
     }
 }
