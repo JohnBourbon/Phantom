@@ -35,6 +35,8 @@ public static class PassHelper
                 };
             }
             log.Debug($"UserPassInfo before completing missions: {JsonConvert.SerializeObject(userPass)}");
+            var now = DateTime.UtcNow;
+            ResetPassMissions(userPass, now);
             passInfo.PassId = userPass.PassId;
             passInfo.PremiumActive = userPass.PremiumActive;
 
@@ -75,7 +77,6 @@ public static class PassHelper
                     {
                         // Use existing mission data
                         var existingMission = userPass.PassMissionList.First(m => m.PassMissionId == pm.Id);
-                        existingMission.IsComplete = userPass.LastCompleteAt == DateTime.Now.ToString("yyyyMMdd") && existingMission.IsComplete;
                         passInfo.PassMissionList.Add(new NetPassMissionData
                         {
                             PassMissionId = existingMission.PassMissionId,
@@ -96,11 +97,11 @@ public static class PassHelper
                 if (!user.UserPassInfo.TryAdd(userPass.PassId, userPass))
                     user.UserPassInfo[userPass.PassId] = userPass;
             }
-            bool hasMpdDailyReward = JsonDb.HasMpdDailyReward(user);
+            bool hasMpdDailyReward = JsonDb.HasMpdDailyReward(user, now);
             var automaticMissions = passMissions
                 .Where(mission => mission.ConditionType == Trigger.SendFriendShipPoint ||
-                    (hasMpdDailyReward && mission.ConditionType == Trigger.EventMPDRewardCheck &&
-                     mission.ConditionValue == 1))
+                    HasMissionTextKey(mission, "pass_mission_4_name") ||
+                    (hasMpdDailyReward && IsMpdDailyMission(mission)))
                 .Select(mission => mission.Id)
                 .ToHashSet();
             var pendingAutomaticMissions = passInfo.PassMissionList
@@ -110,7 +111,7 @@ public static class PassHelper
             if (pendingAutomaticMissions.Count > 0)
             {
                 NetRewardData reward = new();
-                CompletePassMissions(user, ref reward, passId, pendingAutomaticMissions);
+                ApplyPassMissionRewards(user, ref reward, passId, pendingAutomaticMissions, now);
                 passInfo.PassPoint = userPass.PassPoint;
                 foreach (var mission in passInfo.PassMissionList.Where(x => automaticMissions.Contains(x.PassMissionId)))
                     mission.IsComplete = userPass.PassMissionList.First(x => x.PassMissionId == mission.PassMissionId).IsComplete;
@@ -123,6 +124,32 @@ public static class PassHelper
             log.Error($"Error getting pass info for user {user.ID}, PassId: {passId}, PassPointId: {passPointId}, error: {ex.Message}");
         }
         return passInfo;
+    }
+
+    private static bool HasMissionTextKey(PassMissionRecord mission, string key) =>
+        string.Equals(mission.NameLocalkey, key, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(mission.NameLocalkey, $"Trigger:{key}", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(mission.NameLocalkey, $"Locale_Trigger:{key}", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMpdDailyMission(PassMissionRecord mission) =>
+        mission.ConditionType == Trigger.EventMPDRewardCheck ||
+        HasMissionTextKey(mission, "trigger_desc_EventMPDRewardCheck");
+
+    private static void ResetPassMissions(PassData pass, DateTime now)
+    {
+        int day = User.GetDailyMissionDay(now).DayNumber;
+        if (pass.MissionDay == day)
+            return;
+
+        // Preserve claims from saves that only recorded the old local calendar date.
+        bool legacyClaimsToday = pass.MissionDay == null &&
+            pass.LastCompleteAt == now.ToLocalTime().ToString("yyyyMMdd");
+        if (!legacyClaimsToday)
+        {
+            foreach (var mission in pass.PassMissionList)
+                mission.IsComplete = false;
+        }
+        pass.MissionDay = day;
     }
 
     public static void RewardsForUser(User user, ref NetRewardData reward, int rewardId)
@@ -351,16 +378,15 @@ public static class PassHelper
     public static void CompletePassMissions(User user, ref NetRewardData reward, int passId, List<int> missionIds)
     {
         lock (user)
-            ApplyPassMissionRewards(user, ref reward, passId, missionIds);
+            ApplyPassMissionRewards(user, ref reward, passId, missionIds, DateTime.UtcNow);
     }
 
-    private static void ApplyPassMissionRewards(User user, ref NetRewardData reward, int passId, List<int> missionIds)
+    private static void ApplyPassMissionRewards(User user, ref NetRewardData reward, int passId,
+        List<int> missionIds, DateTime now)
     {
         if (!user.UserPassInfo.TryGetValue(passId, out var passData))
-        {
-            passData = new();
-            user.UserPassInfo.Add(passId, passData);
-        }
+            return;
+        ResetPassMissions(passData, now);
         log.Debug($"UserPassInfo before completing missions: {JsonConvert.SerializeObject(passData)}");
         int completedPoints = 0;
         var completedMissions = GameData.Instance.PassMissionTable.Values
@@ -373,11 +399,16 @@ public static class PassHelper
         foreach (var mission in completedMissions)
         {
             var existingMission = passData.PassMissionList.FirstOrDefault(m => m.PassMissionId == mission.Id);
-            if (existingMission != null && existingMission.IsComplete)
+            if (existingMission == null)
+                continue;
+            if (existingMission.IsComplete)
             {
                 log.Warn($"User {user.ID} has already completed pass mission {mission.Id} for pass {passId}");
                 continue;
             }
+            if (IsMpdDailyMission(mission) && !JsonDb.HasMpdDailyReward(user, now))
+                continue;
+
             var rewardEntry = GameData.Instance.GetRewardTableEntry(mission.RewardId);
             if (rewardEntry == null || rewardEntry.Rewards.Length == 0)
             {
@@ -390,7 +421,7 @@ public static class PassHelper
                 {
                     completedPoints += rewardItem.RewardValue;
                     existingMission.IsComplete = true;
-                    passData.LastCompleteAt = DateTime.Now.ToString("yyyyMMdd");
+                    passData.LastCompleteAt = now.ToLocalTime().ToString("yyyyMMdd");
                 }
                 else
                 {
@@ -398,7 +429,8 @@ public static class PassHelper
                 }
             }
         }
-        user.AddTrigger(Trigger.PointRewardEvent, completedPoints, passId);
+        if (completedPoints > 0)
+            user.AddTrigger(Trigger.PointRewardEvent, completedPoints, passId);
         passData.PassPoint += completedPoints;
         log.Debug($"UserPassInfo after completing missions: {JsonConvert.SerializeObject(passData)}");
         reward.PassPoint = new()

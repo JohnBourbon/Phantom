@@ -522,6 +522,7 @@ public class PassData
     public int PassSkipCount { get; set; } = 0;
     public bool PremiumActive { get; set; } = false;
     public string LastCompleteAt { get; set; } = "";
+    public int? MissionDay { get; set; }
     public List<PassRankData> PassRankList { get; set; } = [];
     public List<PassMissionData> PassMissionList { get; set; } = [];
 }

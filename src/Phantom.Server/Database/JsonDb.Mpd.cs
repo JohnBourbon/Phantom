@@ -41,27 +41,10 @@ internal partial class JsonDb
         }
     }
 
-    internal static bool HasMpdDailyReward(User user) => GetMpdDailyRewardState(user) != null;
-
-    private static MpdEventState? GetMpdDailyRewardState(User user)
+    internal static bool HasMpdDailyReward(User user, DateTime now)
     {
-        var day = User.GetDailyMissionDay(DateTime.UtcNow).DayNumber;
-        return user.MpdEvents.Values.FirstOrDefault(state => state.IsDailyRewarded && state.DailyDay == day);
-    }
-
-    internal static void SyncMpdDailyReward(User user)
-    {
-        lock (user)
-        lock (SaveLock)
-        {
-            var state = GetMpdDailyRewardState(user);
-            if (state == null)
-                return;
-
-            using var context = GameContext.CreateNew();
-            RecordMpdDailyRewardTrigger(context, user, state);
-            context.SaveChanges();
-        }
+        var day = User.GetDailyMissionDay(now).DayNumber;
+        return user.MpdEvents.Values.Any(state => state.IsDailyRewarded && state.DailyDay == day);
     }
 
     private static void RecordMpdDailyRewardTrigger(GameContext context, User user, MpdEventState state)
@@ -71,10 +54,10 @@ internal partial class JsonDb
         if (!state.IsDailyRewarded || state.DailyDay != day.DayNumber)
             return;
 
-        var reset = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(Instance.ResetHourUtcTime);
+        var reset = GetDailyMissionStart(now);
         long start = TriggerModelNew.GetStoredTimestamp(reset);
         if (context.Triggers.Any(trigger => trigger.UserId == user.ID &&
-            trigger.Type == Trigger.EventMPDRewardCheck && trigger.CreatedAt >= start))
+            trigger.Type == Trigger.EventMPDRewardCheck && trigger.ConditionId == 0 && trigger.CreatedAt >= start))
             return;
 
         context.Triggers.Add(new TriggerModelNew

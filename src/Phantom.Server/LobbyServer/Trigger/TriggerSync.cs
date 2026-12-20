@@ -9,7 +9,7 @@ namespace Phantom.Server.LobbyServer.TriggerController;
 [GameRequest("/trigger/sync")]
 public class TriggerSync : LobbyMessage
 {
-    private const int CurrentTriggerHistoryVersion = 4;
+    private const int CurrentTriggerHistoryVersion = 5;
     // Store mission workarounds separately from Alice Diary and real Arena activity.
     private const int RookieArenaDailyMissionId = 10018;
     private const int RookieArenaWeeklyMissionId = 20016;
@@ -20,7 +20,7 @@ public class TriggerSync : LobbyMessage
     {
         ReqSyncTrigger req = await ReadData<ReqSyncTrigger>();
         User user = GetUser();
-        JsonDb.SyncMpdDailyReward(user);
+        JsonDb.SyncDailyMissionActivity(user);
         LevelUp.ReportHighestLevel(user, GameContext);
         AliceDiaryProgress.Sync(user, GameContext);
         SyncRookieArenaMissions(user);
