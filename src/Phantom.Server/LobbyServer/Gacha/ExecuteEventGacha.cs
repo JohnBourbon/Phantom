@@ -49,26 +49,10 @@ public class ExecuteEventGacha : LobbyMessage
                 Type = 1
             };
 
-            // Limit break check, matching ExecGacha / UsePiece / EventShop:
-            // Grade stores the limit break counter in its lower two digits (SR maxes out at 3,
-            // SSR at 11). Fully limit broken characters and R characters never receive a spare
-            // body, the pull is converted into dissolution points instead.
-            bool givePiece = false;
-
             if (user.HasCharacter(characterData.Id))
             {
                 CharacterModel owned = user.GetCharacter(characterData.Id)!;
                 DbItemData? existingItem = user.Items.FirstOrDefault(item => item.ItemType == characterData.PieceId);
-
-                // Spare bodies already in the inventory count towards the limit break progress,
-                // otherwise a character at Grade 2 with 5 spare bodies would still receive more.
-                int progress = (owned.Grade % 100) + (existingItem?.Count ?? 0);
-
-                if (characterData.OriginalRare == OriginalRareType.SSR)
-                    givePiece = progress < 11;
-                else if (characterData.OriginalRare == OriginalRareType.SR)
-                    givePiece = progress < 3;
-                // R characters have no spare body item, so givePiece stays false for them.
 
                 gacha.Sn = owned.Csn;
 
@@ -84,7 +68,7 @@ public class ExecuteEventGacha : LobbyMessage
                     UltiSkillLv = owned.UltimateLevel,
                 });
 
-                if (givePiece)
+                if (RewardUtils.CanGrantSpareBody(user, characterData, owned))
                 {
                     gacha.PieceCount = 1;
 

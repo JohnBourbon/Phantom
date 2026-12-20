@@ -361,7 +361,7 @@ public static class EventShopHelper
             userCharacter = new CharacterModel()
             {
                 Csn = user.GenerateUniqueCharacterId(),
-                Grade = 1,
+                Grade = 0,
                 Tid = characterRecord.Id,
             };
             user.Characters.Add(userCharacter);
@@ -373,38 +373,24 @@ public static class EventShopHelper
         int characterMaterialNum = isAddNewCharacter ? goodsValue * quantity - 1 : goodsValue * quantity;
         if (characterMaterialNum > 0)
         {
-            var currentOriginalRare = characterRecord.OriginalRare;
-            // Get max core num
-            int maxCoreNum = currentOriginalRare == OriginalRareType.SSR ? 11 : currentOriginalRare == OriginalRareType.SR ? 3 : 1;
-
-            // Get current core num
-            int currentCoreNum = currentOriginalRare == OriginalRareType.SSR ? userCharacter.Grade : currentOriginalRare == OriginalRareType.SR ? userCharacter.Grade % 100 : 1;
-            // If current core num is greater than max core num, set current core num to max core num
-            if (currentCoreNum > maxCoreNum) currentCoreNum = maxCoreNum;
-            int currentMaterialNum = user.Items.FirstOrDefault(x => x.ItemType == characterRecord.PieceId)?.Count ?? 0;
-            bool isAddMaterial = currentCoreNum < maxCoreNum;
-            int addMaterialNum = characterMaterialNum - currentMaterialNum;
-            int addCurrencyNum = 0;
-            bool isAddCurrency = currentCoreNum + addMaterialNum > maxCoreNum;
-            if (isAddCurrency)
+            int spareBodies = Math.Min(characterMaterialNum, RewardUtils.RemainingSpareBodyCapacity(user, characterRecord, userCharacter));
+            long bodyLabels = (long)(characterMaterialNum - spareBodies) *
+                RewardUtils.GetValueByRarity(characterRecord.OriginalRare, 150, 200, 6000);
+            if (bodyLabels > 0)
             {
-                int MaterialCurrencyNum = currentOriginalRare == OriginalRareType.SSR ? 6000 : currentOriginalRare == OriginalRareType.SR ? 200 : 150;
-                addCurrencyNum = (currentCoreNum + addMaterialNum - maxCoreNum) * MaterialCurrencyNum;
-                addMaterialNum = maxCoreNum - currentCoreNum;
+                netCharacter.CurrencyValue = bodyLabels;
+                user.AddCurrency(CurrencyType.DissolutionPoint, bodyLabels);
+                response.Product.Currency.Add(new NetCurrencyData
+                {
+                    Type = (int)CurrencyType.DissolutionPoint,
+                    Value = bodyLabels,
+                    FinalValue = user.GetCurrencyVal(CurrencyType.DissolutionPoint)
+                });
             }
-            Dictionary<CurrencyType, long> currency = [];
-            if (addCurrencyNum > 0)
+            if (spareBodies > 0)
             {
-                netCharacter.CurrencyValue = addCurrencyNum;
-                user.AddCurrency(CurrencyType.DissolutionPoint, addCurrencyNum);
-                currency.Add(CurrencyType.DissolutionPoint, addCurrencyNum);
-            }
-            List<DbItemData> items = [];
-            List<DbItemData> userItems = [];
-            if (addMaterialNum > 0)
-            {
-                netCharacter.PieceCount = addMaterialNum;
-                AddItemById(user, ref response, characterRecord.PieceId, RewardType.Item, goodsValue, addMaterialNum, order);
+                netCharacter.PieceCount = spareBodies;
+                AddItemById(user, ref response, characterRecord.PieceId, RewardType.Item, 1, spareBodies, order);
             }
             response.Product.Character.Add(netCharacter);
         }
