@@ -12,6 +12,12 @@ public static class PassHelper
 
     public static NetPassInfo GetPassInfo(User user, int passId, int passPointId)
     {
+        lock (user)
+            return BuildPassInfo(user, passId, passPointId);
+    }
+
+    private static NetPassInfo BuildPassInfo(User user, int passId, int passPointId)
+    {
         NetPassInfo passInfo = new();
         try
         {
@@ -89,6 +95,22 @@ public static class PassHelper
             {
                 if (!user.UserPassInfo.TryAdd(userPass.PassId, userPass))
                     user.UserPassInfo[userPass.PassId] = userPass;
+            }
+            var socialMissions = passMissions
+                .Where(mission => mission.ConditionType == Trigger.SendFriendShipPoint)
+                .Select(mission => mission.Id)
+                .ToHashSet();
+            var pendingSocialMissions = passInfo.PassMissionList
+                .Where(mission => !mission.IsComplete && socialMissions.Contains(mission.PassMissionId))
+                .Select(mission => mission.PassMissionId)
+                .ToList();
+            if (pendingSocialMissions.Count > 0)
+            {
+                NetRewardData reward = new();
+                CompletePassMissions(user, ref reward, passId, pendingSocialMissions);
+                passInfo.PassPoint = userPass.PassPoint;
+                foreach (var mission in passInfo.PassMissionList.Where(x => socialMissions.Contains(x.PassMissionId)))
+                    mission.IsComplete = userPass.PassMissionList.First(x => x.PassMissionId == mission.PassMissionId).IsComplete;
             }
             log.Debug($"UserPassInfo after completing missions: {JsonConvert.SerializeObject(userPass)}");
             JsonDb.Save();
@@ -324,6 +346,12 @@ public static class PassHelper
     }
 
     public static void CompletePassMissions(User user, ref NetRewardData reward, int passId, List<int> missionIds)
+    {
+        lock (user)
+            ApplyPassMissionRewards(user, ref reward, passId, missionIds);
+    }
+
+    private static void ApplyPassMissionRewards(User user, ref NetRewardData reward, int passId, List<int> missionIds)
     {
         if (!user.UserPassInfo.TryGetValue(passId, out var passData))
         {
