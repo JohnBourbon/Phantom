@@ -51,13 +51,8 @@ public class SelectBuff : LobbyMessage
         if (battle.Progress != (int)SimRoomBattleEventProgress.RewardWaiting ||
             !SimRoomRun.CanStart(user, roomEvent) ||
             (request.BuffToAdd > 0 && !battle.BuffOptions.Contains(request.BuffToAdd)) ||
-            (request.BuffToDelete > 0 && !room.Buffs.Contains(request.BuffToDelete)))
+            !SimRoomRun.TryApplyBuffReward(room, request.BuffToAdd, request.BuffToDelete))
             return response;
-
-        if (request.BuffToDelete > 0 && request.BuffToDelete != request.BuffToAdd)
-            room.Buffs.Remove(request.BuffToDelete);
-        if (request.BuffToAdd > 0 && !room.Buffs.Contains(request.BuffToAdd) && !room.LegacyBuffs.Contains(request.BuffToAdd))
-            room.Buffs.Add(request.BuffToAdd);
 
         if (battle.Id > 0)
         {

@@ -56,7 +56,7 @@ public class ProceedBuffFunction : LobbyMessage
         var room = user.ResetableData.SimRoomData;
         if (!choice.IsDone)
         {
-            var eligible = room.Buffs.Where(data.SimulationRoomBuffTable.ContainsKey).ToArray();
+            var eligible = SimRoomRun.ActiveBuffs(room).Where(data.SimulationRoomBuffTable.ContainsKey).ToArray();
             int selected = config.EventFunctionTargetType switch
             {
                 SimulationRoomEventfunctionTargetType.Random when eligible.Length > 0 => eligible[Random.Shared.Next(eligible.Length)],
@@ -72,8 +72,8 @@ public class ProceedBuffFunction : LobbyMessage
             foreach (int id in targets)
             {
                 var current = data.SimulationRoomBuffTable[id];
-                var replacements = data.SimulationRoomBuffTable.Values.Where(buff => buff.Id != id &&
-                    !room.Buffs.Contains(buff.Id) && !room.LegacyBuffs.Contains(buff.Id));
+                var activeBuffs = SimRoomRun.ActiveBuffs(room).ToHashSet();
+                var replacements = data.SimulationRoomBuffTable.Values.Where(buff => !activeBuffs.Contains(buff.Id));
                 int replacement = config.EventFunctionType switch
                 {
                     SimulationRoomEventFunctionType.UpgradeBuff => replacements
@@ -94,7 +94,7 @@ public class ProceedBuffFunction : LobbyMessage
 
                 if (replacement > 0 || config.EventFunctionType == SimulationRoomEventFunctionType.DeleteBuff)
                 {
-                    room.Buffs.Remove(id);
+                    SimRoomRun.RemoveActiveBuff(room, id);
                     choice.DeletedBuffs.Add(id);
                 }
                 if (replacement > 0)

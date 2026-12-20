@@ -210,8 +210,8 @@ public static class SimRoomHelper
                 {
                     log.Warn($"Not Implement SimulationRoomBuffPreview.PreviewType: {buffPreview.PreviewType}");
                 }
-                var room = user.ResetableData.SimRoomData;
-                buffRecords.RemoveAll(buff => room.Buffs.Contains(buff.Id) || room.LegacyBuffs.Contains(buff.Id));
+                var activeBuffs = SimRoomRun.ActiveBuffs(user.ResetableData.SimRoomData).ToHashSet();
+                buffRecords.RemoveAll(buff => activeBuffs.Contains(buff.Id));
                 if (buffRecords.Count > 0)
                 {
                     var selectedBuffs = buffRecords.GetRandomItems(3);

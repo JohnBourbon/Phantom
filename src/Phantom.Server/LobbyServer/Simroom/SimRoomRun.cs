@@ -105,6 +105,28 @@ internal static class SimRoomRun
         choice.IsDone = true;
     }
 
+    public static IEnumerable<int> ActiveBuffs(SimRoomData room) =>
+        room.Buffs.Union(room.LegacyBuffs.Except(room.RemovedLegacyBuffs));
+
+    public static void RemoveActiveBuff(SimRoomData room, int buff)
+    {
+        room.Buffs.Remove(buff);
+        if (room.LegacyBuffs.Contains(buff))
+            room.RemovedLegacyBuffs.Add(buff);
+    }
+
+    public static bool TryApplyBuffReward(SimRoomData room, int buffToAdd, int buffToDelete)
+    {
+        if (buffToDelete > 0 && !ActiveBuffs(room).Contains(buffToDelete))
+            return false;
+
+        if (buffToDelete > 0 && buffToDelete != buffToAdd)
+            RemoveActiveBuff(room, buffToDelete);
+        if (buffToAdd > 0 && !ActiveBuffs(room).Contains(buffToAdd))
+            room.Buffs.Add(buffToAdd);
+        return true;
+    }
+
     public static bool TryClaimBuffOffer(User user, SimRoomEvent roomEvent,
         SimRoomSelectionGroupElement effect, int buffToDelete)
     {
@@ -113,16 +135,11 @@ internal static class SimRoomRun
 
         var room = user.ResetableData.SimRoomData;
         int buff = effect.RandomBuff;
-        if (buff <= 0 || (buffToDelete > 0 && !room.Buffs.Contains(buffToDelete)))
+        if (buff <= 0 || !TryApplyBuffReward(room, buff, buffToDelete))
             return false;
 
         if (buffToDelete > 0 && buffToDelete != buff)
-        {
-            room.Buffs.Remove(buffToDelete);
             effect.DeletedBuffs.Add(buffToDelete);
-        }
-        if (!room.Buffs.Contains(buff) && !room.LegacyBuffs.Contains(buff))
-            room.Buffs.Add(buff);
 
         effect.AcquiredBuffs.Add(buff);
         effect.BuffClaimed = true;

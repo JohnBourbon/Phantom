@@ -25,6 +25,7 @@ public class Quit : LobbyMessage
             room.Events = [];
             room.RemainingHps = [];
             room.Buffs = [];
+            room.RemovedLegacyBuffs.Clear();
             room.CurrentSeasonData.IsOverclock = false;
             JsonDb.Save();
         }
