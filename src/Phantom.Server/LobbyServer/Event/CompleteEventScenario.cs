@@ -14,10 +14,7 @@ public class CompleteEventScenario : LobbyMessage
         var response = new ResSetEventScenarioComplete { Reward = new NetRewardData() };
         lock (user)
         {
-            if (GameData.Instance.eventManagers.ContainsKey(req.EventId) &&
-                !string.IsNullOrWhiteSpace(req.ScenarioId) &&
-                GameData.Instance.EventScenarioDialogTable.Values.Any(dialog => dialog.EventId == req.EventId &&
-                    (dialog.GroupId == req.ScenarioId || dialog.Id == req.ScenarioId)))
+            if (IsEventScenario(req.EventId, req.ScenarioId))
             {
                 if (!user.EventInfo.TryGetValue(req.EventId, out var state))
                     user.EventInfo[req.EventId] = state = new EventData();
@@ -35,5 +32,21 @@ public class CompleteEventScenario : LobbyMessage
             }
         }
         await WriteDataAsync(response);
+    }
+
+    private static bool IsEventScenario(int eventId, string scenarioId)
+    {
+        if (string.IsNullOrWhiteSpace(scenarioId))
+            return false;
+
+        var data = GameData.Instance;
+        // These introductions are referenced by the event configuration and may have no matching dialog row.
+        if (data.EventStoryTable.Values.Any(story => story.EventId == eventId && story.PrologueScenario == scenarioId) ||
+            data.EventMPDManagerTable.Values.Any(mpd => mpd.EventId == eventId && mpd.OpenScenarioId == scenarioId))
+            return true;
+
+        return data.eventManagers.ContainsKey(eventId) &&
+            data.EventScenarioDialogTable.Values.Any(dialog => dialog.EventId == eventId &&
+                (dialog.GroupId == scenarioId || dialog.Id == scenarioId));
     }
 }
