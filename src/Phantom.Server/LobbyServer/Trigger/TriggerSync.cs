@@ -8,7 +8,7 @@ namespace Phantom.Server.LobbyServer.TriggerController;
 [GameRequest("/trigger/sync")]
 public class TriggerSync : LobbyMessage
 {
-    private const int CurrentTriggerHistoryVersion = 3;
+    private const int CurrentTriggerHistoryVersion = 4;
     // Store mission workarounds separately from Alice Diary and real Arena activity.
     private const int RookieArenaDailyMissionId = 10018;
     private const int RookieArenaWeeklyMissionId = 20016;

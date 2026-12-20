@@ -1,3 +1,4 @@
+using Phantom.Server.Data;
 using Phantom.Server.Models;
 
 namespace Phantom.Server.Database;
@@ -25,6 +26,7 @@ internal partial class JsonDb
             try
             {
                 // Save rewards and their claim/finish receipts in the same SQLite transaction.
+                RecordMpdDailyRewardTrigger(context, user, state);
                 WriteChanges(context, Instance);
             }
             catch
@@ -37,5 +39,27 @@ internal partial class JsonDb
                 throw;
             }
         }
+    }
+
+    private static void RecordMpdDailyRewardTrigger(GameContext context, User user, MpdEventState state)
+    {
+        var now = DateTime.UtcNow;
+        var day = User.GetDailyMissionDay(now);
+        if (!state.IsDailyRewarded || state.DailyDay != day.DayNumber)
+            return;
+
+        var reset = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(Instance.ResetHourUtcTime);
+        long start = TriggerModelNew.GetStoredTimestamp(reset);
+        if (context.Triggers.Any(trigger => trigger.UserId == user.ID &&
+            trigger.Type == Trigger.EventMPDRewardCheck && trigger.CreatedAt >= start))
+            return;
+
+        context.Triggers.Add(new TriggerModelNew
+        {
+            UserId = user.ID,
+            Type = Trigger.EventMPDRewardCheck,
+            Value = 1,
+            CreatedAt = TriggerModelNew.GetStoredTimestamp(now)
+        });
     }
 }
