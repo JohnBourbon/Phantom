@@ -15,8 +15,7 @@ public class SelectSelectionEvent : LobbyMessage
             user.ResetDataIfNeeded();
             if (SimRoomRun.FindEvent(user, request.Location, request.Event) is { } roomEvent &&
                 roomEvent.Selection.Id == request.Event && SimRoomRun.CanStart(user, roomEvent) &&
-                roomEvent.Selection.Group.Any(choice => choice.SelectionNumber == request.SelectionNumber) &&
-                !SimRoomRun.IsComplete(roomEvent))
+                SimRoomRun.CanSelectOption(roomEvent, request.SelectionNumber))
             {
                 SimRoomRun.Select(user, roomEvent);
                 roomEvent.Selection.SelectedNumber = request.SelectionNumber;

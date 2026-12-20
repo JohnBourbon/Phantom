@@ -30,9 +30,23 @@ internal static class SimRoomRun
                 .All(group => group.Any(IsComplete));
     }
 
-    public static bool IsComplete(SimRoomEvent roomEvent) =>
-        roomEvent.Battle.Progress == (int)SimRoomBattleEventProgress.RewardReceived ||
-        roomEvent.Selection.Group.Any(choice => choice.IsDone);
+    public static bool IsComplete(SimRoomEvent roomEvent)
+    {
+        if (roomEvent.Battle.Progress == (int)SimRoomBattleEventProgress.RewardReceived)
+            return true;
+
+        // A displayed option can contain several effects with the same selection number.
+        var selection = roomEvent.Selection;
+        var effects = selection.Group.Where(effect => effect.SelectionNumber == selection.SelectedNumber);
+        return effects.Any() && effects.All(effect => effect.IsDone);
+    }
+
+    public static bool CanSelectOption(SimRoomEvent roomEvent, int number)
+    {
+        var effects = roomEvent.Selection.Group;
+        return effects.Any(effect => effect.SelectionNumber == number) &&
+            !effects.Any(effect => effect.IsDone && effect.SelectionNumber != number);
+    }
 
     public static void Select(User user, SimRoomEvent roomEvent)
     {
@@ -67,8 +81,7 @@ internal static class SimRoomRun
     {
         roomEvent = FindEvent(user, location, eventId);
         if (roomEvent is null || roomEvent.Selection.Id != eventId || !CanStart(user, roomEvent) ||
-            (roomEvent.Selection.Group.Any(choice => choice.IsDone) &&
-                !roomEvent.Selection.Group.Any(choice => choice.Id == elementId && choice.IsDone)))
+            !CanSelectOption(roomEvent, number))
             return null;
         return roomEvent.Selection.Group.FirstOrDefault(choice => choice.Id == elementId && choice.SelectionNumber == number);
     }

@@ -31,25 +31,27 @@ public class SelectBuff : LobbyMessage
             return response;
         }
 
-        var options = battle.Id > 0 ? battle.BuffOptions :
-            roomEvent.Selection.Group.Where(choice => choice.IsDone && choice.RandomBuff > 0)
-                .Select(choice => choice.RandomBuff).ToList();
+        // An option can award a buff before its remaining effects are processed.
+        var selectionReward = battle.Id == 0 && request.BuffToAdd > 0
+            ? roomEvent.Selection.Group.FirstOrDefault(effect => effect.IsDone &&
+                effect.SelectionNumber == roomEvent.Selection.SelectedNumber &&
+                effect.RandomBuff == request.BuffToAdd)
+            : null;
         if ((battle.Id > 0 && (battle.Progress != (int)SimRoomBattleEventProgress.RewardWaiting ||
-                !SimRoomRun.CanStart(user, roomEvent))) ||
-            (battle.Id == 0 && (!SimRoomRun.IsComplete(roomEvent) || request.BuffToAdd <= 0)) ||
-            (request.BuffToAdd > 0 && !options.Contains(request.BuffToAdd)) ||
+                !SimRoomRun.CanStart(user, roomEvent) ||
+                (request.BuffToAdd > 0 && !battle.BuffOptions.Contains(request.BuffToAdd)))) ||
+            (battle.Id == 0 && selectionReward is null) ||
             (request.BuffToDelete > 0 && !room.Buffs.Contains(request.BuffToDelete)))
             return response;
 
-        if (battle.Id == 0)
+        if (selectionReward is not null)
         {
-            var choice = roomEvent.Selection.Group.First(choice => choice.RandomBuff == request.BuffToAdd);
-            if (choice.BuffClaimed)
+            if (selectionReward.BuffClaimed)
             {
                 response.Result = SimRoomResult.Success;
                 return response;
             }
-            choice.BuffClaimed = true;
+            selectionReward.BuffClaimed = true;
         }
 
         if (request.BuffToDelete > 0 && request.BuffToDelete != request.BuffToAdd)
