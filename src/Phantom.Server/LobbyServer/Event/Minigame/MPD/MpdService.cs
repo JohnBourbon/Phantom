@@ -21,8 +21,8 @@ internal static class MpdService
                 IsDailyRewarded = state.IsDailyRewarded,
                 DailyRewardProgress = state.DailyRewardProgress,
                 UpgradeCoin = state.UpgradeCoin,
-                UserScore = state.HighScore,
-                LastPlayedCharacterId = ResolveTitleCharacter(user, manager, state.LastPlayedCharacterId)
+                // Leave the optional character selection unset so the client uses its own default.
+                UserScore = state.HighScore
             };
             response.SkillLevels.Add(state.SkillLevels);
             response.MissionDataList.AddRange(Missions(state));
@@ -42,23 +42,6 @@ internal static class MpdService
             response.UserRank = ranking.UserRankingData?.Rank ?? 0;
         }
         return response;
-    }
-
-    private static int ResolveTitleCharacter(User user, EventMPDManagerRecord manager, int lastPlayedId)
-    {
-        var characters = GameData.Instance.EventMPDCharacterTable;
-        if (characters.TryGetValue(lastPlayedId, out var lastPlayed) &&
-            IsUnlocked(user, manager, lastPlayed.OpenConditionTime))
-            return lastPlayedId;
-
-        int fallbackId = characters.Values
-            .Where(x => IsUnlocked(user, manager, x.OpenConditionTime))
-            .OrderBy(x => x.CharacterOrder).ThenBy(x => x.Id)
-            .Select(x => x.Id).FirstOrDefault();
-
-        if (lastPlayedId != 0 || fallbackId == 0)
-            Logging.Warn($"[mpd-enter] Event {manager.EventId}: saved character {lastPlayedId} unavailable; title character {fallbackId}.");
-        return fallbackId;
     }
 
     internal static ResGetMpdRedDotData RedDot(User user)
