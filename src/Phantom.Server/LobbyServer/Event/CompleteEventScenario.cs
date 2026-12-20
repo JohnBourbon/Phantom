@@ -1,3 +1,4 @@
+using log4net;
 using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Utils;
@@ -7,6 +8,8 @@ namespace Phantom.Server.LobbyServer.Event;
 [GameRequest("/event/scenario/complete")]
 public class CompleteEventScenario : LobbyMessage
 {
+    private static readonly ILog log = LogManager.GetLogger(typeof(CompleteEventScenario));
+
     protected override async Task HandleAsync()
     {
         var req = await ReadData<ReqSetEventScenarioComplete>();
@@ -25,10 +28,13 @@ public class CompleteEventScenario : LobbyMessage
                     if (GameData.Instance.ScenarioRewards.TryGetValue(req.ScenarioId, out var record))
                         response.Reward = RewardUtils.RegisterRewardsForUser(user, record.RewardId);
                 }
-                if (!state.CompletedScenarios.Contains(req.ScenarioId))
+                bool addedToEvent = !state.CompletedScenarios.Contains(req.ScenarioId);
+                if (addedToEvent)
                     state.CompletedScenarios.Add(req.ScenarioId);
                 if (!user.CompletedScenarios.Contains(req.ScenarioId)) user.CompletedScenarios.Add(req.ScenarioId);
                 JsonDb.Save();
+                if (addedToEvent)
+                    log.Info($"[event-scenario] Recorded {req.ScenarioId} for event {req.EventId}");
             }
         }
         await WriteDataAsync(response);
@@ -38,6 +44,12 @@ public class CompleteEventScenario : LobbyMessage
     {
         if (string.IsNullOrWhiteSpace(scenarioId))
             return false;
+
+        // The client reports these introductions under its entry event IDs.
+        // Accept the exact pairs even when the loaded tables do not associate them.
+        if ((eventId == 40127 && scenarioId == "event_acpuhohoholdit1_prologue") ||
+            (eventId == 83601 && scenarioId == "d_contents_mechapatroldrift_01"))
+            return true;
 
         var data = GameData.Instance;
         // These introductions are referenced by the event configuration and may have no matching dialog row.
