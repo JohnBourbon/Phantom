@@ -29,7 +29,8 @@ internal static class MpdService
             response.CutsceneDataList.AddRange(state.Cutscenes
                 .Where(x => GameData.Instance.EventMPDCutsceneTable.ContainsKey(x.Key))
                 .OrderBy(x => x.Key)
-                .Select(x => new NetMpdCutsceneData { CutsceneId = x.Key, IsNew = x.Value }));
+                // Isolate the title transition from the new flag without changing saved cutscene state.
+                .Select(x => new NetMpdCutsceneData { CutsceneId = x.Key, IsNew = x.Key != 2 && x.Value }));
             JsonDb.SaveMpd(user, manager.EventId, state);
         }
         // Read guild membership outside the account lock. Ranking reads one account at a time.
