@@ -80,7 +80,7 @@ public class ExecuteEventGacha : LobbyMessage
                     Lv = owned.Level,
                     Skill1Lv = owned.Skill1Lvl,
                     Skill2Lv = owned.Skill2Lvl,
-                    Tid = characterData.Id,
+                    Tid = owned.Tid,
                     UltiSkillLv = owned.UltimateLevel,
                 });
 
