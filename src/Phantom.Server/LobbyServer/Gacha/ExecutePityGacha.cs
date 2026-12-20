@@ -61,7 +61,7 @@ public class ExecutePityGacha : LobbyMessage
                     UltiSkillLv = character.UltimateLevel,
                     Skill1Lv = character.Skill1Lvl,
                     Skill2Lv = character.Skill2Lvl,
-                    Tid = characterData.Id,
+                    Tid = character.Tid,
                 });
                 
 

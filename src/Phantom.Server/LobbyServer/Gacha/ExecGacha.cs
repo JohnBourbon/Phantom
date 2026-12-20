@@ -110,7 +110,8 @@ public class ExecGacha : LobbyMessage
                     UltiSkillLv = character.UltimateLevel,
                     Skill1Lv = character.Skill1Lvl,
                     Skill2Lv = character.Skill2Lvl,
-                    Tid = characterData.Id,
+                    // A Limit Break changes the owned character's TID.
+                    Tid = character.Tid,
                 });
 
                 gacha.Sn = character.Csn;
