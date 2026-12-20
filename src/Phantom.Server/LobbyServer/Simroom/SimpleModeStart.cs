@@ -45,6 +45,7 @@ public class SimpleModeStart : LobbyMessage
             room.CurrentDifficulty = chapter.DifficultyId;
             room.CurrentChapter = chapter.Chapter;
             room.Buffs = [];
+            room.RemovedLegacyBuffs.Clear();
             room.RemainingHps = [];
             room.CurrentSeasonData.IsOverclock = false;
             foreach (var roomEvent in room.Events.Where(entry => entry.Battle.Id > 0 && entry.Location.Order == 1))

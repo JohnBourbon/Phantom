@@ -215,6 +215,8 @@ public class SimRoomData
     public int CurrentChapter { get; set; }
     public List<int> Buffs { get; set; } = [];
     public List<int> LegacyBuffs { get; set; } = [];
+    // Saved legacy buffs removed from the current run.
+    public HashSet<int> RemovedLegacyBuffs { get; set; } = [];
     public List<SimRoomEvent> Events { get; set; } = [];
     public List<SimRoomCharacterHp> RemainingHps { get; set; } = [];
     public List<SimRoomChapterInfo> ReceivedRewardChapters { get; set; } = [];

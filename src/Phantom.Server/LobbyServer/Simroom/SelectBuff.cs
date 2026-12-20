@@ -31,31 +31,28 @@ public class SelectBuff : LobbyMessage
             return response;
         }
 
-        var options = battle.Id > 0 ? battle.BuffOptions :
-            roomEvent.Selection.Group.Where(choice => choice.IsDone && choice.RandomBuff > 0)
-                .Select(choice => choice.RandomBuff).ToList();
-        if ((battle.Id > 0 && (battle.Progress != (int)SimRoomBattleEventProgress.RewardWaiting ||
-                !SimRoomRun.CanStart(user, roomEvent))) ||
-            (battle.Id == 0 && (!SimRoomRun.IsComplete(roomEvent) || request.BuffToAdd <= 0)) ||
-            (request.BuffToAdd > 0 && !options.Contains(request.BuffToAdd)) ||
-            (request.BuffToDelete > 0 && !room.Buffs.Contains(request.BuffToDelete)))
-            return response;
-
         if (battle.Id == 0)
         {
-            var choice = roomEvent.Selection.Group.First(choice => choice.RandomBuff == request.BuffToAdd);
-            if (choice.BuffClaimed)
+            // Accept the old claim path for an offer that was already shown to the client.
+            var selectionReward = request.BuffToAdd > 0
+                ? roomEvent.Selection.Group.FirstOrDefault(effect =>
+                    effect.SelectionNumber == roomEvent.Selection.SelectedNumber &&
+                    effect.RandomBuff == request.BuffToAdd)
+                : null;
+            if (selectionReward is not null &&
+                SimRoomRun.TryClaimBuffOffer(user, roomEvent, selectionReward, request.BuffToDelete))
             {
+                JsonDb.Save();
                 response.Result = SimRoomResult.Success;
-                return response;
             }
-            choice.BuffClaimed = true;
+            return response;
         }
 
-        if (request.BuffToDelete > 0 && request.BuffToDelete != request.BuffToAdd)
-            room.Buffs.Remove(request.BuffToDelete);
-        if (request.BuffToAdd > 0 && !room.Buffs.Contains(request.BuffToAdd) && !room.LegacyBuffs.Contains(request.BuffToAdd))
-            room.Buffs.Add(request.BuffToAdd);
+        if (battle.Progress != (int)SimRoomBattleEventProgress.RewardWaiting ||
+            !SimRoomRun.CanStart(user, roomEvent) ||
+            (request.BuffToAdd > 0 && !battle.BuffOptions.Contains(request.BuffToAdd)) ||
+            !SimRoomRun.TryApplyBuffReward(room, request.BuffToAdd, request.BuffToDelete))
+            return response;
 
         if (battle.Id > 0)
         {
