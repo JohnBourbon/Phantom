@@ -24,8 +24,32 @@ public class ProceedBuffFunction : LobbyMessage
             request.SelectionGroupElementId, out var roomEvent);
         var data = GameData.Instance;
         if (choice is null || roomEvent is null ||
-            !data.SimulationRoomSelectionGroupTable.TryGetValue(choice.Id, out var config) ||
-            config.EventFunctionType is not (SimulationRoomEventFunctionType.DeleteBuff or SimulationRoomEventFunctionType.ChangeBuff
+            !data.SimulationRoomSelectionGroupTable.TryGetValue(choice.Id, out var config))
+            return response;
+
+        if (config.EventFunctionType == SimulationRoomEventFunctionType.GainBuff)
+        {
+            if (choice.RandomBuff > 0)
+            {
+                if (!choice.BuffClaimed)
+                {
+                    if (!SimRoomRun.TryClaimBuffOffer(user, roomEvent, choice, request.BuffToDelete))
+                        return response;
+                    JsonDb.Save();
+                }
+                response.AcquiredBuff.Add(choice.RandomBuff);
+                response.DeletedBuff.AddRange(choice.DeletedBuffs);
+            }
+            else if (!choice.IsDone)
+            {
+                return response;
+            }
+
+            response.Result = SimRoomResult.Success;
+            return response;
+        }
+
+        if (config.EventFunctionType is not (SimulationRoomEventFunctionType.DeleteBuff or SimulationRoomEventFunctionType.ChangeBuff
                 or SimulationRoomEventFunctionType.UpgradeBuff or SimulationRoomEventFunctionType.ChangeBubble))
             return response;
 

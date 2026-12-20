@@ -17,8 +17,7 @@ public class SelectSelectionEvent : LobbyMessage
                 roomEvent.Selection.Id == request.Event && SimRoomRun.CanStart(user, roomEvent) &&
                 SimRoomRun.CanSelectOption(roomEvent, request.SelectionNumber))
             {
-                SimRoomRun.Select(user, roomEvent);
-                roomEvent.Selection.SelectedNumber = request.SelectionNumber;
+                SimRoomRun.SelectOption(user, roomEvent, request.SelectionNumber);
                 JsonDb.Save();
                 response.Result = SimRoomResult.Success;
             }

@@ -20,7 +20,7 @@ public class GetAcquireBuffFunction : LobbyMessage
                 GameData.Instance.SimulationRoomSelectionGroupTable.TryGetValue(choice.Id, out var config) &&
                 config.EventFunctionType == SimulationRoomEventFunctionType.GainBuff)
             {
-                if (!choice.IsDone)
+                if (!choice.IsDone && choice.RandomBuff == 0)
                 {
                     var room = user.ResetableData.SimRoomData;
                     var candidates = GameData.Instance.SimulationRoomBuffTable.Values.Where(buff =>
@@ -33,8 +33,14 @@ public class GetAcquireBuffFunction : LobbyMessage
                             _ => true
                         })).ToArray();
                     if (candidates.Length > 0)
+                    {
                         choice.RandomBuff = candidates[Random.Shared.Next(candidates.Length)].Id;
-                    SimRoomRun.CompleteChoice(user, roomEvent, choice);
+                        SimRoomRun.SelectOption(user, roomEvent, choice.SelectionNumber);
+                    }
+                    else
+                    {
+                        SimRoomRun.CompleteChoice(user, roomEvent, choice);
+                    }
                     JsonDb.Save();
                 }
                 response.Result = SimRoomResult.Success;

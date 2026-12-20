@@ -31,28 +31,28 @@ public class SelectBuff : LobbyMessage
             return response;
         }
 
-        // An option can award a buff before its remaining effects are processed.
-        var selectionReward = battle.Id == 0 && request.BuffToAdd > 0
-            ? roomEvent.Selection.Group.FirstOrDefault(effect => effect.IsDone &&
-                effect.SelectionNumber == roomEvent.Selection.SelectedNumber &&
-                effect.RandomBuff == request.BuffToAdd)
-            : null;
-        if ((battle.Id > 0 && (battle.Progress != (int)SimRoomBattleEventProgress.RewardWaiting ||
-                !SimRoomRun.CanStart(user, roomEvent) ||
-                (request.BuffToAdd > 0 && !battle.BuffOptions.Contains(request.BuffToAdd)))) ||
-            (battle.Id == 0 && selectionReward is null) ||
+        if (battle.Id == 0)
+        {
+            // Accept the old claim path for an offer that was already shown to the client.
+            var selectionReward = request.BuffToAdd > 0
+                ? roomEvent.Selection.Group.FirstOrDefault(effect =>
+                    effect.SelectionNumber == roomEvent.Selection.SelectedNumber &&
+                    effect.RandomBuff == request.BuffToAdd)
+                : null;
+            if (selectionReward is not null &&
+                SimRoomRun.TryClaimBuffOffer(user, roomEvent, selectionReward, request.BuffToDelete))
+            {
+                JsonDb.Save();
+                response.Result = SimRoomResult.Success;
+            }
+            return response;
+        }
+
+        if (battle.Progress != (int)SimRoomBattleEventProgress.RewardWaiting ||
+            !SimRoomRun.CanStart(user, roomEvent) ||
+            (request.BuffToAdd > 0 && !battle.BuffOptions.Contains(request.BuffToAdd)) ||
             (request.BuffToDelete > 0 && !room.Buffs.Contains(request.BuffToDelete)))
             return response;
-
-        if (selectionReward is not null)
-        {
-            if (selectionReward.BuffClaimed)
-            {
-                response.Result = SimRoomResult.Success;
-                return response;
-            }
-            selectionReward.BuffClaimed = true;
-        }
 
         if (request.BuffToDelete > 0 && request.BuffToDelete != request.BuffToAdd)
             room.Buffs.Remove(request.BuffToDelete);

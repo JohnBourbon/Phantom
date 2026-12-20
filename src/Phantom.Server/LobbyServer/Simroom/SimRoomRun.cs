@@ -25,7 +25,7 @@ internal static class SimRoomRun
         var events = user.ResetableData.SimRoomData.Events;
         int stage = roomEvent.Location.Stage;
         return !events.Any(other => other != roomEvent && other.Location.Stage == stage &&
-                (other.Battle.Progress != 0 || other.Selection.Group.Any(choice => choice.IsDone))) &&
+                (other.Battle.Progress != 0 || other.Selection.Group.Any(HasStarted))) &&
             events.Where(other => other.Location.Stage < stage).GroupBy(other => other.Location.Stage)
                 .All(group => group.Any(IsComplete));
     }
@@ -38,14 +38,21 @@ internal static class SimRoomRun
         // A displayed option can contain several effects with the same selection number.
         var selection = roomEvent.Selection;
         var effects = selection.Group.Where(effect => effect.SelectionNumber == selection.SelectedNumber);
-        return effects.Any() && effects.All(effect => effect.IsDone);
+        return effects.Any() && effects.All(IsEffectComplete);
     }
+
+    // Older saves marked the effect done when the buff was rolled, before it was claimed.
+    public static bool IsEffectComplete(SimRoomSelectionGroupElement effect) =>
+        effect.IsDone && (effect.RandomBuff == 0 || effect.BuffClaimed);
+
+    private static bool HasStarted(SimRoomSelectionGroupElement effect) =>
+        effect.IsDone || effect.RandomBuff > 0;
 
     public static bool CanSelectOption(SimRoomEvent roomEvent, int number)
     {
         var effects = roomEvent.Selection.Group;
         return effects.Any(effect => effect.SelectionNumber == number) &&
-            !effects.Any(effect => effect.IsDone && effect.SelectionNumber != number);
+            !effects.Any(effect => HasStarted(effect) && effect.SelectionNumber != number);
     }
 
     public static void Select(User user, SimRoomEvent roomEvent)
@@ -86,11 +93,41 @@ internal static class SimRoomRun
         return roomEvent.Selection.Group.FirstOrDefault(choice => choice.Id == elementId && choice.SelectionNumber == number);
     }
 
-    public static void CompleteChoice(User user, SimRoomEvent roomEvent, SimRoomSelectionGroupElement choice)
+    public static void SelectOption(User user, SimRoomEvent roomEvent, int number)
     {
         Select(user, roomEvent);
-        roomEvent.Selection.SelectedNumber = choice.SelectionNumber;
+        roomEvent.Selection.SelectedNumber = number;
+    }
+
+    public static void CompleteChoice(User user, SimRoomEvent roomEvent, SimRoomSelectionGroupElement choice)
+    {
+        SelectOption(user, roomEvent, choice.SelectionNumber);
         choice.IsDone = true;
+    }
+
+    public static bool TryClaimBuffOffer(User user, SimRoomEvent roomEvent,
+        SimRoomSelectionGroupElement effect, int buffToDelete)
+    {
+        if (effect.BuffClaimed)
+            return true;
+
+        var room = user.ResetableData.SimRoomData;
+        int buff = effect.RandomBuff;
+        if (buff <= 0 || (buffToDelete > 0 && !room.Buffs.Contains(buffToDelete)))
+            return false;
+
+        if (buffToDelete > 0 && buffToDelete != buff)
+        {
+            room.Buffs.Remove(buffToDelete);
+            effect.DeletedBuffs.Add(buffToDelete);
+        }
+        if (!room.Buffs.Contains(buff) && !room.LegacyBuffs.Contains(buff))
+            room.Buffs.Add(buff);
+
+        effect.AcquiredBuffs.Add(buff);
+        effect.BuffClaimed = true;
+        CompleteChoice(user, roomEvent, effect);
+        return true;
     }
 
     public static SimulationRoomChapterRecord? SimpleChapter()

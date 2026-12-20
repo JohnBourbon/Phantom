@@ -371,7 +371,7 @@ public static class SimRoomHelper
                 {
                     SelectionNumber = g.SelectionNumber,
                     Id = g.Id,
-                    IsDone = g.IsDone,
+                    IsDone = SimRoomRun.IsEffectComplete(g),
                     RandomBuff = g.RandomBuff,
                 });
             });
