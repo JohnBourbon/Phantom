@@ -20,6 +20,7 @@ public class TriggerSync : LobbyMessage
     {
         ReqSyncTrigger req = await ReadData<ReqSyncTrigger>();
         User user = GetUser();
+        JsonDb.SyncMpdDailyReward(user);
         LevelUp.ReportHighestLevel(user, GameContext);
         AliceDiaryProgress.Sync(user, GameContext);
         SyncRookieArenaMissions(user);

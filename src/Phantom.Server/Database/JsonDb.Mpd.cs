@@ -41,6 +41,22 @@ internal partial class JsonDb
         }
     }
 
+    internal static void SyncMpdDailyReward(User user)
+    {
+        lock (user)
+        lock (SaveLock)
+        {
+            var day = User.GetDailyMissionDay(DateTime.UtcNow).DayNumber;
+            var state = user.MpdEvents.Values.FirstOrDefault(x => x.IsDailyRewarded && x.DailyDay == day);
+            if (state == null)
+                return;
+
+            using var context = GameContext.CreateNew();
+            RecordMpdDailyRewardTrigger(context, user, state);
+            context.SaveChanges();
+        }
+    }
+
     private static void RecordMpdDailyRewardTrigger(GameContext context, User user, MpdEventState state)
     {
         var now = DateTime.UtcNow;
