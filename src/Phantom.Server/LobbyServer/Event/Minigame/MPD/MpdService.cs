@@ -21,16 +21,12 @@ internal static class MpdService
                 IsDailyRewarded = state.IsDailyRewarded,
                 DailyRewardProgress = state.DailyRewardProgress,
                 UpgradeCoin = state.UpgradeCoin,
-                // Leave the optional character selection unset so the client uses its own default.
-                UserScore = state.HighScore
+                LastPlayedCharacterId = state.LastPlayedCharacterId
             };
             response.SkillLevels.Add(state.SkillLevels);
             response.MissionDataList.AddRange(Missions(state));
-            response.CutsceneDataList.AddRange(state.Cutscenes
-                .Where(x => GameData.Instance.EventMPDCutsceneTable.ContainsKey(x.Key))
-                .OrderBy(x => x.Key)
-                // Isolate the title transition from the new flag without changing saved cutscene state.
-                .Select(x => new NetMpdCutsceneData { CutsceneId = x.Key, IsNew = x.Key != 2 && x.Value }));
+            response.CutsceneDataList.AddRange(state.Cutscenes.OrderBy(x => x.Key)
+                .Select(x => new NetMpdCutsceneData { CutsceneId = x.Key, IsNew = x.Value }));
             JsonDb.SaveMpd(user, manager.EventId, state);
         }
         // Read guild membership outside the account lock. Ranking reads one account at a time.
@@ -39,7 +35,12 @@ internal static class MpdService
         if (membership != null)
         {
             var ranking = Rankings(user, manager.EventId, membership.Members.Select(x => x.UserId));
-            response.UserRank = ranking.UserRankingData?.Rank ?? 0;
+            // The client requires both fields together. Zero values are omitted by this packet.
+            if (ranking.UserRankingData is { Rank: > 0, Score: > 0 } entry)
+            {
+                response.UserRank = entry.Rank;
+                response.UserScore = entry.Score;
+            }
         }
         return response;
     }
@@ -290,6 +291,10 @@ internal static class MpdService
         }
         foreach (var type in GameData.Instance.EventMPDSkillTable.Values.Select(x => (int)x.SkillType).Distinct())
             state.SkillLevels.TryAdd(type, 0);
+        if (!GameData.Instance.EventMPDCharacterTable.ContainsKey(state.LastPlayedCharacterId))
+            state.LastPlayedCharacterId = GameData.Instance.EventMPDCharacterTable.Values
+                .Where(x => IsUnlocked(user, manager, x.OpenConditionTime))
+                .OrderBy(x => x.CharacterOrder).Select(x => x.Id).FirstOrDefault();
         foreach (var scene in GameData.Instance.EventMPDCutsceneTable.Values
             .Where(x => x.ConditionType == MPDCutsceneConditionType.None))
             state.Cutscenes.TryAdd(scene.Id, true);
