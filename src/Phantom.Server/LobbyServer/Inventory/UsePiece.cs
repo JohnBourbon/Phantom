@@ -101,7 +101,7 @@ public class UsePiece : LobbyMessage
                 });
                 reward.Character.Add(new NetCharacterData
                 {
-                    Csn = user.GenerateUniqueCharacterId(),
+                    Csn = csn,
                     Tid = character.Id,
                 });
                 user.Characters.Add(new CharacterModel
