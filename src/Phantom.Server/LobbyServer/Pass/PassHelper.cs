@@ -96,20 +96,23 @@ public static class PassHelper
                 if (!user.UserPassInfo.TryAdd(userPass.PassId, userPass))
                     user.UserPassInfo[userPass.PassId] = userPass;
             }
-            var socialMissions = passMissions
-                .Where(mission => mission.ConditionType == Trigger.SendFriendShipPoint)
+            bool hasMpdDailyReward = JsonDb.HasMpdDailyReward(user);
+            var automaticMissions = passMissions
+                .Where(mission => mission.ConditionType == Trigger.SendFriendShipPoint ||
+                    (hasMpdDailyReward && mission.ConditionType == Trigger.EventMPDRewardCheck &&
+                     mission.ConditionValue == 1))
                 .Select(mission => mission.Id)
                 .ToHashSet();
-            var pendingSocialMissions = passInfo.PassMissionList
-                .Where(mission => !mission.IsComplete && socialMissions.Contains(mission.PassMissionId))
+            var pendingAutomaticMissions = passInfo.PassMissionList
+                .Where(mission => !mission.IsComplete && automaticMissions.Contains(mission.PassMissionId))
                 .Select(mission => mission.PassMissionId)
                 .ToList();
-            if (pendingSocialMissions.Count > 0)
+            if (pendingAutomaticMissions.Count > 0)
             {
                 NetRewardData reward = new();
-                CompletePassMissions(user, ref reward, passId, pendingSocialMissions);
+                CompletePassMissions(user, ref reward, passId, pendingAutomaticMissions);
                 passInfo.PassPoint = userPass.PassPoint;
-                foreach (var mission in passInfo.PassMissionList.Where(x => socialMissions.Contains(x.PassMissionId)))
+                foreach (var mission in passInfo.PassMissionList.Where(x => automaticMissions.Contains(x.PassMissionId)))
                     mission.IsComplete = userPass.PassMissionList.First(x => x.PassMissionId == mission.PassMissionId).IsComplete;
             }
             log.Debug($"UserPassInfo after completing missions: {JsonConvert.SerializeObject(userPass)}");

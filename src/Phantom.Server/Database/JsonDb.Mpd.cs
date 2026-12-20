@@ -41,13 +41,20 @@ internal partial class JsonDb
         }
     }
 
+    internal static bool HasMpdDailyReward(User user) => GetMpdDailyRewardState(user) != null;
+
+    private static MpdEventState? GetMpdDailyRewardState(User user)
+    {
+        var day = User.GetDailyMissionDay(DateTime.UtcNow).DayNumber;
+        return user.MpdEvents.Values.FirstOrDefault(state => state.IsDailyRewarded && state.DailyDay == day);
+    }
+
     internal static void SyncMpdDailyReward(User user)
     {
         lock (user)
         lock (SaveLock)
         {
-            var day = User.GetDailyMissionDay(DateTime.UtcNow).DayNumber;
-            var state = user.MpdEvents.Values.FirstOrDefault(x => x.IsDailyRewarded && x.DailyDay == day);
+            var state = GetMpdDailyRewardState(user);
             if (state == null)
                 return;
 
