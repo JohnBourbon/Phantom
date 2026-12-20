@@ -20,7 +20,7 @@ public class TriggerSync : LobbyMessage
     {
         ReqSyncTrigger req = await ReadData<ReqSyncTrigger>();
         User user = GetUser();
-        JsonDb.SyncDailyMissionActivity(user);
+        JsonDb.SyncDailyMissionActivity(user, includePassProgress: true);
         LevelUp.ReportHighestLevel(user, GameContext);
         AliceDiaryProgress.Sync(user, GameContext);
         SyncRookieArenaMissions(user);
@@ -77,6 +77,10 @@ public class TriggerSync : LobbyMessage
             else if (item.Type == TriggerModelNew.RecordedRecruitment)
             {
                 trigger.Trigger = (int)Trigger.GachaCharacter;
+            }
+            else if (item.Type == TriggerModelNew.MissionPassSocialPointCredit)
+            {
+                trigger.Trigger = (int)Trigger.SendFriendShipPoint;
             }
             else if (item.Type == Trigger.GachaCharacter && item.Value > 0 && trigger.CreatedAt > 0)
             {

@@ -99,8 +99,7 @@ public static class PassHelper
             }
             bool hasMpdDailyReward = JsonDb.HasMpdDailyReward(user, now);
             var automaticMissions = passMissions
-                .Where(mission => mission.ConditionType == Trigger.SendFriendShipPoint ||
-                    HasMissionTextKey(mission, "pass_mission_4_name") ||
+                .Where(mission => IsSocialPointMission(mission) ||
                     (hasMpdDailyReward && IsMpdDailyMission(mission)))
                 .Select(mission => mission.Id)
                 .ToHashSet();
@@ -130,6 +129,14 @@ public static class PassHelper
         string.Equals(mission.NameLocalkey, key, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(mission.NameLocalkey, $"Trigger:{key}", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(mission.NameLocalkey, $"Locale_Trigger:{key}", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsSocialPointMission(PassMissionRecord mission) =>
+        mission.ConditionType == Trigger.SendFriendShipPoint ||
+        HasMissionTextKey(mission, "pass_mission_4_name");
+
+    internal static PassManagerRecord? FindActiveMissionPass(DateTime now) =>
+        GameData.Instance.PassManagerTable.Values.FirstOrDefault(pass =>
+            pass.SeasonStartDate <= now && pass.SeasonEndDate >= now);
 
     private static bool IsMpdDailyMission(PassMissionRecord mission) =>
         mission.ConditionType == Trigger.EventMPDRewardCheck ||
