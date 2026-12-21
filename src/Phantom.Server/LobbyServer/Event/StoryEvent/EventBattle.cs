@@ -15,17 +15,29 @@ internal static class EventBattle
         stage = null!;
         difficulty = null!;
         battle = null!;
-        var story = data.EventStoryTable.Values.FirstOrDefault(x => x.EventId == eventId);
-        if (story == null || !data.EventDungeonStageTable.TryGetValue(stageId, out stage!) ||
+        if (!data.EventDungeonStageTable.TryGetValue(stageId, out stage!) ||
             stage.StageContentsType != EventDungeonContentsType.SpotBattle)
             return false;
-        var dungeonIds = new[] { story.DungeonId1, story.DungeonId2 };
+        var dungeonIds = data.EventStoryTable.Values.Where(story => story.EventId == eventId)
+            .SelectMany(story => new[] { story.DungeonId1, story.DungeonId2 }).ToHashSet();
         var groups = data.EventDungeonTable.Values.Where(x => dungeonIds.Contains(x.Id))
             .Select(x => x.DifficultGroup).ToHashSet();
         int stageGroup = stage.Group;
         difficulty = data.EventDungeonDifficultTable.Values.FirstOrDefault(x =>
             groups.Contains(x.Group) && x.StageGroup == stageGroup)!;
         return difficulty != null && data.EventDungeonSpotBattleTable.TryGetValue(stage.StageId, out battle!);
+    }
+
+    private static bool HasCleared(EventData state, EventDungeonStageRecord stage)
+    {
+        if (state.ClearedStages.Contains(stage.Id) || state.LastStage == stage.Id)
+            return true;
+
+        // The client shows all earlier stages in the same sequence as cleared.
+        // Older saves can have only the latest clear for that sequence.
+        var stages = GameData.Instance.EventDungeonStageTable;
+        return state.ClearedStages.Append(state.LastStage).Any(id =>
+            stages.TryGetValue(id, out var cleared) && cleared.Group == stage.Group && cleared.Step > stage.Step);
     }
 
     internal static bool Enter(User user, int eventId, int stageId, int team)
@@ -38,7 +50,7 @@ internal static class EventBattle
             var state = user.EventInfo[eventId];
             if (!Open(user, state, difficulty.OpenConditionType, difficulty.OpenConditionValue) ||
                 battle.OpenConditionList.Any(x => !Open(user, state, x.OpenConditionType, x.OpenConditionValue)) ||
-                (!stage.IsRepeatClear && state.ClearedStages.Contains(stageId)))
+                (!stage.IsRepeatClear && HasCleared(state, stage)))
                 return false;
             int cost = Math.Max(0, battle.TicketItemCount);
             if (EventStoryHelper.GetTicket(user, eventId) < cost)
@@ -64,16 +76,18 @@ internal static class EventBattle
             _ => false
         };
 
-    internal static T Complete<T>(User user, int eventId, int stageId, int team, int result,
-        int count, bool fast, IMessage request, Func<NetRewardData, NetRewardData, NetRewardData, int, T> make, string? packetNonce = null)
-        where T : IMessage<T>, new()
+    internal static T? Complete<T>(User user, int eventId, int stageId, int team, int result,
+        int count, bool fast, IMessage request, Func<NetRewardData, NetRewardData, NetRewardData, int, T> make,
+        string? packetNonce = null, bool rejectInvalidClear = false)
+        where T : class, IMessage<T>, new()
     {
         lock (user)
         {
             var empty = new NetRewardData();
+            T? Reject(int remaining) => rejectInvalidClear ? null : make(empty, empty, empty, remaining);
             if (count <= 0 || count > 1000 || !Resolve(eventId, stageId, out var stage,
                 out var difficulty, out var battle))
-                return make(empty, empty, empty, 0);
+                return Reject(0);
             int remaining = EventStoryHelper.GetTicket(user, eventId);
             var state = user.EventInfo[eventId];
             string key = request.Descriptor.FullName + ":" + Convert.ToHexString(SHA256.HashData(request.ToByteArray()));
@@ -92,11 +106,16 @@ internal static class EventBattle
                 replay.MergeFrom(Convert.FromBase64String(saved));
                 return replay;
             }
+            bool alreadyCleared = HasCleared(state, stage);
             if (fast)
             {
-                if (team <= 0 || !stage.IsRepeatClear || !battle.IsUseQuickBattle || !state.ClearedStages.Contains(stageId) ||
+                bool quickBattleEnabled = battle.IsUseQuickBattle || battle.QuickBattleType != QuickBattleType.None;
+                if (team <= 0 || !stage.IsRepeatClear || !quickBattleEnabled || !alreadyCleared ||
                     (battle.QuickBattleTryMaxCount > 0 && count > battle.QuickBattleTryMaxCount))
-                    return make(empty, empty, empty, remaining);
+                {
+                    Logging.WriteLine($"Event {eventId} stage {stageId}: fast clear rejected, repeat={stage.IsRepeatClear}, quick={quickBattleEnabled}, cleared={alreadyCleared}, count={count}, limit={battle.QuickBattleTryMaxCount}.", LogType.Debug);
+                    return Reject(remaining);
+                }
             }
             else if (count != 1 || state.ActiveStage != stageId || state.ActiveTeam != team ||
                 state.ActiveDay != user.GetDateDay())
@@ -111,11 +130,15 @@ internal static class EventBattle
             }
             int cost = checked(Math.Max(0, battle.TicketItemCount) * count);
             if (remaining < cost)
-                return make(empty, empty, empty, remaining);
-            bool first = !state.ClearedStages.Contains(stageId);
+                return Reject(remaining);
+            bool first = !alreadyCleared;
             int[] ids = first ? [battle.FirstClearRewardId, battle.ClearRewardId] : [battle.ClearRewardId];
-            if (ids.Any(id => id > 0 && GameData.Instance.GetRewardTableEntry(id) == null))
-                return make(empty, empty, empty, remaining);
+            if ((rejectInvalidClear && battle.ClearRewardId <= 0) ||
+                ids.Any(id => id > 0 && GameData.Instance.GetRewardTableEntry(id) == null))
+            {
+                Logging.WriteLine($"Event {eventId} stage {stageId}: clear reward configuration is missing (clear reward {battle.ClearRewardId}).", LogType.Warning);
+                return Reject(remaining);
+            }
             if (cost > 0)
                 remaining = EventStoryHelper.SubtractTicket(user, eventId, cost);
             var reward = new NetRewardData();
@@ -131,7 +154,7 @@ internal static class EventBattle
             if (dungeon.BonusRewardId > 0 && GameData.Instance.GetRewardTableEntry(dungeon.BonusRewardId) != null)
                 for (int i = 0; i < count; i++)
                     bonus.MergeFrom(RewardUtils.RegisterRewardsForUser(user, dungeon.BonusRewardId));
-            if (first)
+            if (!state.ClearedStages.Contains(stageId))
                 state.ClearedStages.Add(stageId);
             state.LastStage = Math.Max(state.LastStage, stageId);
             state.Diff = difficulty.Id;

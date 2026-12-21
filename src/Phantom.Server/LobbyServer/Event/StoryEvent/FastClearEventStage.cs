@@ -8,7 +8,13 @@ public class FastClearEventStage : LobbyMessage
         var req = await ReadData<ReqFastClearEventStage>();
         var response = EventBattle.Complete(GetUser(), req.EventId, req.StageId, req.TeamNumber,
             1, req.ClearCount, true, req,
-            (reward, bonus, first, left) => new ResFastClearEventStage { Reward = Merge(reward, first), BonusReward = bonus, RemainTicket = left }, ctx?.Items["AuthenticatedPacketNonce"] as string);
+            (reward, bonus, first, left) => new ResFastClearEventStage { Reward = Merge(reward, first), BonusReward = bonus, RemainTicket = left },
+            ctx?.Items["AuthenticatedPacketNonce"] as string, rejectInvalidClear: true);
+        if (response == null)
+        {
+            ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
         await WriteDataAsync(response);
     }
 

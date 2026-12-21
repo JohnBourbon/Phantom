@@ -9,7 +9,7 @@ public class FastClearChallengeEventStage : LobbyMessage
         var response = EventBattle.Complete(GetUser(), req.EventId, req.StageId, req.TeamNumber,
             1, req.ClearCount, true, req,
             (reward, bonus, first, left) => new ResFastClearChallengeEventStage { Reward = reward, RemainTicket = left }, ctx?.Items["AuthenticatedPacketNonce"] as string);
-        await WriteDataAsync(response);
+        await WriteDataAsync(response!);
     }
 
 }

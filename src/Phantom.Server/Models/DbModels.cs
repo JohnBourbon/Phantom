@@ -97,6 +97,11 @@ public class EventData
     public int LastDay { get; set; } = 0;
     public int FreeTicket { get; set; } = 0;
 }
+public class EventStoryTicketData
+{
+    public int LastDay { get; set; }
+    public int FreeTickets { get; set; }
+}
 public class EventCollectData
 {
     public int EventCollectManagerId { get; set; }
