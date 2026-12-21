@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.TriggerController;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Stage;
@@ -187,8 +188,11 @@ public class ClearStage : LobbyMessage
         {
             if (quest != null)
             {
-                user.SetQuest(quest.Id, false);
-                user.AddTrigger(Trigger.MainQuestClear, 1, quest.Id);
+                if (!CampaignStoryProgress.HasPendingPostChapterDialogue(quest, user.CompletedScenarios))
+                {
+                    user.MainQuestData.TryAdd(quest.Id, false);
+                    user.AddTrigger(Trigger.MainQuestClear, 1, quest.Id);
+                }
             }
             else
             {
@@ -341,9 +345,14 @@ public class ClearStage : LobbyMessage
             user.MainQuestData.Remove(k);
         }
 
-        // Ensure all valid quests up to current progress are present
+        // Reconstruct progress only up to the next unwatched post-chapter dialogue.
+        var watchedEpisodes = user.CompletedScenarios.ToHashSet(StringComparer.Ordinal);
         foreach (int questId in validQuests)
         {
+            if (GameData.Instance.QuestDataRecords.TryGetValue(questId, out var quest) &&
+                CampaignStoryProgress.HasPendingPostChapterDialogue(quest, watchedEpisodes))
+                break;
+
             user.MainQuestData.TryAdd(questId, false);
         }
 
