@@ -12,7 +12,7 @@ public class PersonalResearchLevelUp : LobbyMessage
         ReqPersonalResearchRecycleLevelUp req = await ReadData<ReqPersonalResearchRecycleLevelUp>();
         ResPersonalResearchRecycleLevelUp response = new();
         User user = GetUser();
-        const int researchId = 1001;
+        const int researchId = ResearchProgression.GeneralResearchId;
 
         lock (user)
         {
