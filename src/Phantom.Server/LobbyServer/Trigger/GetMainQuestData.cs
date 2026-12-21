@@ -9,9 +9,10 @@ public class GetMainQuestData : LobbyMessage
         User user = GetUser();
 
         ResGetMainQuestData response = new();
-        foreach (KeyValuePair<int, bool> item in user.MainQuestData)
+        lock (user)
         {
-            response.MainQuestList.Add(new NetMainQuestData() { IsReceived = item.Value, Tid = item.Key });
+            foreach (var item in CampaignStoryProgress.GetVisibleMainQuests(user))
+                response.MainQuestList.Add(new NetMainQuestData() { IsReceived = item.Value, Tid = item.Key });
         }
 
         await WriteDataAsync(response);
