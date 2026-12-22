@@ -419,6 +419,7 @@ export default function AndroidPanel(props: {
             Un solo botón: compila el servidor para Android, instala Termux si falta, prepara Debian dentro de
             Termux, copia y arranca el servidor, y conecta el módulo de NIKKE a él. El servidor vuelve a
             arrancar solo al reiniciar el teléfono. La primera vez tarda varios minutos y necesita internet.
+            Después puedes cambiar de servidor sin el PC: escribe <b>phantom</b> en Termux.
           </p>
 
           <Show when={status()?.serverDeployed && status()?.moduleServer === '127.0.0.1'}>

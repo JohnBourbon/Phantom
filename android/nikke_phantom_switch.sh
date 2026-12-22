@@ -67,6 +67,9 @@ while true; do
   if [ "$NEW" != "$STATE" ]; then
     [ "$NEW" = on ] && turn_on || turn_off
     STATE=$NEW
+  # The "phantom" command stops the module to change its server: start it again with the new one.
+  elif [ "$NEW" = on ] && ! pgrep -f "$MOD/service.sh" >/dev/null; then
+    (setsid sh "$MOD/service.sh" </dev/null >/dev/null 2>&1 &)
   fi
   sleep 3
 done

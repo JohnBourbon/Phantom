@@ -94,6 +94,7 @@ Available in **Spanish, English, Japanese and Chinese**.
 - [x] Phantom GM Tools updates itself from the latest Release
 - [x] Nikke and costume portraits in GM Tools
 - [x] Server on a non-rooted Android (Termux) and playing from a rooted Android (Magisk)
+- [x] Playing without internet, on PC and Android
 
 ### To do
 - [ ] More content from recent events
@@ -102,7 +103,26 @@ Available in **Spanish, English, Japanese and Chinese**.
 
 ## Android
 
-`android/` has everything to play from Android: the server can run on a **non-rooted** Android with Termux, and the phone you play on (rooted, with Magisk) uses the `00_nikke_phantom_route` module, which routes NIKKE to the server with its own DNS. See [`android/README.md`](android/README.md).
+`android/` has everything to play from Android: the server can run on a **non-rooted** Android with Termux, and the phone you play on (rooted, with Magisk) uses the `00_nikke_phantom_route` module, which routes NIKKE to the server with its own DNS.
+
+### Server and game on the same phone, also without internet
+
+1. Connect the (rooted) phone to the PC over USB. In GM Tools, **Android** tab, press **Instalar servidor en el teléfono** (install the server on the phone).
+2. Open NIKKE once with internet.
+3. Unplug the cable and play. You no longer need the PC, Wi-Fi or mobile data: the server starts by itself.
+
+You can control it from Termux with these commands:
+
+| Command | What it does |
+|---|---|
+| `phantom iniciar` | Starts the phone's server |
+| `phantom cerrar` | Stops the phone's server |
+| `phantom estado` | Shows which server NIKKE uses |
+| `phantom termux` | Play on this phone's server |
+| `phantom remoto` | Play on another server (your PC or a friend's) |
+| `phantom oficial` | Play on the official server |
+
+The full guide (in Spanish) is in [`android/README.md`](android/README.md).
 
 ---
 

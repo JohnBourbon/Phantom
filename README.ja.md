@@ -94,6 +94,7 @@
 - [x] Phantom GM Tools が最新の Release から自動更新
 - [x] GM Tools に Nikke とコスチュームの立ち絵を表示
 - [x] root 化していない Android（Termux）でサーバーを動かし、root 化した Android（Magisk）でプレイ
+- [x] PC と Android でのオフラインプレイ
 
 ### 今後の予定
 - [ ] 最近のイベントのコンテンツ追加
@@ -102,7 +103,26 @@
 
 ## Android
 
-`android/` には Android で遊ぶためのものが揃っています。サーバーは **root 化していない** Android（Termux）で動かせ、プレイ用の端末（root 化・Magisk）は `00_nikke_phantom_route` モジュールを使い、独自の DNS で NIKKE をサーバーへ向けます。詳しくは [`android/README.md`](android/README.md) を参照してください。
+`android/` には Android で遊ぶためのものが揃っています。サーバーは **root 化していない** Android（Termux）で動かせ、プレイ用の端末（root 化・Magisk）は `00_nikke_phantom_route` モジュールを使い、独自の DNS で NIKKE をサーバーへ向けます。
+
+### 同じ端末でサーバーとゲームを動かす（インターネット不要）
+
+1. root 化した端末を USB で PC に接続し、GM Tools の **Android** タブで **Instalar servidor en el teléfono**（端末にサーバーをインストール）を押します。
+2. インターネットにつないだ状態で NIKKE を一度開きます。
+3. ケーブルを外してプレイします。以降は PC も Wi-Fi もモバイルデータも不要で、サーバーは自動で起動します。
+
+Termux では次のコマンドで操作できます。
+
+| コマンド | 内容 |
+|---|---|
+| `phantom iniciar` | 端末のサーバーを起動 |
+| `phantom cerrar` | 端末のサーバーを停止 |
+| `phantom estado` | NIKKE が使っているサーバーを表示 |
+| `phantom termux` | この端末のサーバーでプレイ |
+| `phantom remoto` | 別のサーバー（自分の PC や友達のサーバー）でプレイ |
+| `phantom oficial` | 公式サーバーでプレイ |
+
+詳しいガイド（スペイン語）は [`android/README.md`](android/README.md) にあります。
 
 ---
 
