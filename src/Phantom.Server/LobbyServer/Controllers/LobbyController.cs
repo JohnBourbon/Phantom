@@ -52,6 +52,12 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
 
         if (user.MergeMaterialStacks()) JsonDb.Save();
 
+        lock (user)
+        {
+            if (user.ClearInactiveSynchroSlots())
+                JsonDb.Save();
+        }
+
         // Every diorama (SD lobby) is owned.
         response.OwnedSdLobbyIdList.AddRange(GameData.Instance.SDLobbyRecords.Keys);
 

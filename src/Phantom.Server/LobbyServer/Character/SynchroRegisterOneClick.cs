@@ -27,7 +27,7 @@ public class SynchroRegisterOneClick : LobbyMessage
 
         foreach (SynchroSlot slot in user.SynchroSlots)
         {
-            response.Slots.Add(new NetSynchroSlot() { Slot = slot.Slot, AvailableRegisterAt = 1, Csn = slot.CharacterSerialNumber });
+            response.Slots.Add(new NetSynchroSlot() { Slot = slot.Slot, AvailableRegisterAt = slot.AvailableAt, Csn = slot.CharacterSerialNumber });
         }
 
         foreach (SynchroSlot slot in user.SynchroSlots)
