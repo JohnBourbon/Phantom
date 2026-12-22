@@ -9,6 +9,7 @@ mod activator;
 mod android;
 mod cert_bundle;
 mod launcher;
+mod offline_net;
 mod updater;
 mod selfupdate;
 mod certs;

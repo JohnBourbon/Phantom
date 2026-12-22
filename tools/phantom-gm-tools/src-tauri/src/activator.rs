@@ -131,7 +131,8 @@ pub fn ensure_applied() -> Result<(), String> {
         .and_then(|p| fs::read(p.sodium_path).ok())
         .map(|b| is_phantom_sodium(&b))
         .unwrap_or(false);
-    if hosts_ok && sodium_ok && current_forward() == wanted_forward {
+    let network_ok = !settings.offline_mode || crate::offline_net::is_ready();
+    if hosts_ok && sodium_ok && network_ok && current_forward() == wanted_forward {
         return Ok(());
     }
     apply_switch(
@@ -598,6 +599,7 @@ pub fn apply_switch(
     if use_official {
         revert_hosts(&hosts_path)?;
         remove_forward();
+        crate::offline_net::remove();
         if paths.sodium_backup.exists() {
             fs::copy(&paths.sodium_backup, &paths.sodium_path)
                 .map_err(|e| format!("No se pudo restaurar sodium.dll: {e}"))?;
@@ -629,6 +631,11 @@ pub fn apply_switch(
             add_forward(&settings.server_ip, settings.server_port)?;
         } else {
             remove_forward();
+        }
+        if offline_mode {
+            crate::offline_net::ensure()?;
+        } else {
+            crate::offline_net::remove();
         }
         revert_hosts(&hosts_path)?;
         let current = fs::read_to_string(&hosts_path).unwrap_or_default();
