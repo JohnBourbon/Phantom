@@ -9,6 +9,7 @@ mod activator;
 mod android;
 mod cert_bundle;
 mod launcher;
+mod offline_net;
 mod updater;
 mod selfupdate;
 mod certs;
@@ -350,6 +351,7 @@ async fn launcher_play(
     remember: bool,
 ) -> Result<String, String> {
     let hash = resolve_password_md5(&email, &password)?;
+    activator::ensure_applied()?;
     let (session, info) = launcher::login(&server_ip, &email, &hash).await?;
     remember_account(&email, &hash, remember)?;
     launcher::launch(&game_root, &session)?;

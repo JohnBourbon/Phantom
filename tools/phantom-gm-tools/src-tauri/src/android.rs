@@ -9,6 +9,7 @@ const MODULE_PROP: &[u8] = include_bytes!("../resources/android/module.prop");
 // The same module files as android/ in the repo (the ones tested on real phones).
 const SERVICE_SH_TMPL: &str = include_str!("../../../../android/00_nikke_phantom_route.service.sh");
 const SWITCH_SH: &str = include_str!("../../../../android/nikke_phantom_switch.sh");
+const PHANTOM_CMD_SH: &str = include_str!("../../../../android/phantom_cmd.sh");
 const FALLBACK_LIBSODIUM: &[u8] = include_bytes!("../resources/android/libsodium_phantom.so");
 
 /// Decoded 32-byte Phantom server public key ("04hFDd1e/BOEF2h4b0MdkX2h6W5REeqyW+0r9+eSeh0=").
@@ -50,6 +51,8 @@ pub struct AndroidStatus {
     pub termux_installed: bool,
     pub server_deployed: bool,
     pub server_running: bool,
+    /// The phone's server has everything NIKKE asks for at startup: it opens with no internet.
+    pub offline_ready: bool,
 }
 
 fn new_cmd(program: &str) -> Command {
@@ -173,6 +176,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
             termux_installed: false,
             server_deployed: false,
             server_running: false,
+            offline_ready: false,
         };
     };
 
@@ -204,6 +208,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
             termux_installed: false,
             server_deployed: false,
             server_running: false,
+            offline_ready: false,
         };
     }
 
@@ -226,6 +231,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
                     "echo MOD_PORT=$(grep -m1 '^PORT=' {m}/service.sh 2>/dev/null | cut -d= -f2 | awk '{{print $1}}');",
                     "{rf}echo SRV_BIN=$([ -x $R/root/phantom_server/Phantom.Server ] && echo 1 || echo 0);",
                     "echo SRV_RUN=$(pgrep -f '[P]hantom.Server --HttpsPort' | head -n1);",
+                    "echo OFFLINE=$(grep -c '\"Ready\":true' $R/root/phantom_server/cache/offline-status.json 2>/dev/null);",
                     "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1);",
                     "if [ -n \"$D\" ] && [ -f /data/adb/nikke_sodium/libsodium_phantom.so ]; then ",
                     "  H1=$(sha256sum \"$D/libsodium.so\" 2>/dev/null | awk '{{print $1}}');",
@@ -266,6 +272,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
         termux_installed: !kv("TERMUX").is_empty(),
         server_deployed: kv("SRV_BIN") == "1",
         server_running: !kv("SRV_RUN").is_empty(),
+        offline_ready: kv("OFFLINE") == "1",
     }
 }
 
@@ -643,6 +650,12 @@ pub fn install_module(
     run_su(&adb, serial, &install_cmd).map_err(|e| format!("No se pudo instalar el módulo: {e}"))?;
     report.push(format!("Módulo instalado en {MODULE_DIR} ({ip}:{port}, CA {ca_list}) y servicio iniciado."));
 
+    // The "phantom" command for Termux remembers the last server that is not this phone.
+    if ip != "127.0.0.1" {
+        put_text(&adb, serial, &format!("SERVER={ip}\nPORT={port}\nREMOTE={remote}\n"), "/data/adb/phantom_remote.conf", "600", false)?;
+    }
+    install_phantom_cmd(&adb, serial)?;
+
     if patch_sodium {
         let sodium_msg = patch_device_sodium(&adb, serial)?;
         report.push(sodium_msg);
@@ -808,7 +821,7 @@ pub fn uninstall_module(custom_adb: Option<&str>, serial: &str) -> Result<String
         &adb,
         serial,
         &format!(
-            "rm -rf {m} /data/adb/service.d/nikke_phantom_switch.sh /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
+            "N=$(pidof netd | cut -d' ' -f1); nsenter -t $N -m -- grep -q nk_hosts /proc/self/mountinfo && nsenter -t $N -m -- umount /system/etc/hosts; ip link del eth77 2>/dev/null; pkill -f '[u]dhcpd /data/local/nk_net'; [ -f /data/local/nk_net/ns ] && kill $(cat /data/local/nk_net/ns); rm -rf /data/local/nk_net /data/adb/phantom_cmd.sh /data/adb/phantom_remote.conf /data/data/com.termux/files/usr/bin/phantom {m} /data/adb/service.d/nikke_phantom_switch.sh /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
             m = MODULE_DIR
         ),
     )
@@ -892,6 +905,17 @@ fn put_text(adb: &Path, serial: &str, content: &str, dest: &str, mode: &str, ter
     let _ = fs::remove_file(&local);
     let own = if termux_owned { format!("U=$(stat -c %u /data/data/com.termux); chown $U:$U {dest}; ") } else { String::new() };
     run_su(adb, serial, &format!("cp -f {tmp} {dest} && rm -f {tmp} && chmod {mode} {dest}; {own}exit 0"))?;
+    Ok(())
+}
+
+/// Installs the "phantom" command, to change NIKKE's server from Termux without a PC.
+fn install_phantom_cmd(adb: &Path, serial: &str) -> Result<(), String> {
+    put_text(adb, serial, PHANTOM_CMD_SH, "/data/adb/phantom_cmd.sh", "700", false)?;
+    if run_su(adb, serial, &format!("[ -d {TERMUX_PREFIX}/bin ] && echo YES")).unwrap_or_default().contains("YES") {
+        let launcher = format!("#!{TERMUX_PREFIX}/bin/sh\nsu -c true 2>/dev/null || {{ echo 'Termux no tiene permiso de root. Acéptalo en la ventana de Magisk o KernelSU, o actívalo en su lista de superusuario, y repite el comando.'; exit 1; }}\nexec su -c \"sh /data/adb/phantom_cmd.sh $*\"\n");
+        put_text(adb, serial, &launcher, &format!("{TERMUX_PREFIX}/bin/phantom"), "755", true)?;
+        run_su(adb, serial, &format!("restorecon {TERMUX_PREFIX}/bin/phantom; exit 0"))?;
+    }
     Ok(())
 }
 
@@ -1012,6 +1036,8 @@ pub fn setup_phone_server(
         "{FIND_ROOTFS}U=$(stat -c %u /data/data/com.termux); cp -f /data/local/tmp/nk_run_phantom.sh $R/root/run_phantom.sh && chown $U:$U $R/root/run_phantom.sh && chmod 755 $R/root/run_phantom.sh; rm -f /data/local/tmp/nk_run_phantom.sh"
     ))?;
     put_text(&adb, serial, PHANTOM_START_SH, &format!("{TERMUX_HOME}/phantom_start.sh"), "700", true)?;
+
+    install_phantom_cmd(&adb, serial)?;
 
     // 4) Start it, and keep it running after reboots.
     log("• Arrancando el servidor en el teléfono...".into());

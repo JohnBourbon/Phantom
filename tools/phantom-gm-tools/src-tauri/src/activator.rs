@@ -101,6 +101,50 @@ pub fn remove_forward() {
     let _ = netsh(&["interface", "portproxy", "delete", "v4tov4", "listenaddress=127.0.0.1", "listenport=443"]);
 }
 
+/// Where Windows forwards 127.0.0.1:443, as (address, port), if it does.
+fn current_forward() -> Option<(String, u16)> {
+    let out = netsh(&["interface", "portproxy", "show", "v4tov4"]).ok()?;
+    parse_forward(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn parse_forward(table: &str) -> Option<(String, u16)> {
+    table.lines().find_map(|line| {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        match cols[..] {
+            ["127.0.0.1", "443", ip, port] => Some((ip.to_string(), port.parse().ok()?)),
+            _ => None,
+        }
+    })
+}
+
+/// Applies the saved settings if the PC is still set up for something else, e.g. the fields were
+/// changed from a remote server to 127.0.0.1 without pressing Activate.
+pub fn ensure_applied() -> Result<(), String> {
+    let settings = load_settings();
+    let wanted_forward = uses_forward(&settings)
+        .then(|| (settings.server_ip.trim().to_string(), settings.server_port));
+    let entries = build_hosts_entries(&connect_host(&settings), settings.offline_mode);
+    let hosts = fs::read_to_string(hosts_file_path()).unwrap_or_default();
+    let hosts_ok = hosts.replace("\r\n", "\n").contains(&entries.replace("\r\n", "\n"));
+    let sodium_ok = resolve_nikke_paths(&settings.game_root)
+        .ok()
+        .and_then(|p| fs::read(p.sodium_path).ok())
+        .map(|b| is_phantom_sodium(&b))
+        .unwrap_or(false);
+    let network_ok = !settings.offline_mode || crate::offline_net::is_ready();
+    if hosts_ok && sodium_ok && network_ok && current_forward() == wanted_forward {
+        return Ok(());
+    }
+    apply_switch(
+        false,
+        settings.game_root.clone(),
+        settings.server_ip.clone(),
+        settings.offline_mode,
+        settings.server_port,
+    )
+    .map(|_| ())
+}
+
 /// Forwards 127.0.0.1:443 to the remote server (Windows' built-in portproxy, kept across reboots).
 fn add_forward(ip: &str, port: u16) -> Result<(), String> {
     remove_forward();
@@ -172,7 +216,26 @@ pub struct ActivatorStatus {
     pub launcher_exists: bool,
     pub integrity: String,
     pub server_running: bool,
+    pub offline: OfflineStatus,
     pub settings: ActivatorSettings,
+}
+
+/// What the local server has saved for playing without internet. The server writes it to
+/// cache/offline-status.json every time it starts.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all(serialize = "camelCase", deserialize = "PascalCase"), default)]
+pub struct OfflineStatus {
+    pub ready: bool,
+    pub version: String,
+    pub missing: Vec<String>,
+}
+
+fn offline_status(settings: &ActivatorSettings) -> OfflineStatus {
+    Path::new(settings.server_exe_path.trim())
+        .parent()
+        .and_then(|dir| fs::read(dir.join("cache").join("offline-status.json")).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
 }
 
 pub struct ServerProcessState {
@@ -463,6 +526,7 @@ pub fn check_status(state: &ServerProcessState) -> ActivatorStatus {
         running = !server_pids().is_empty();
     }
 
+    let offline_state = offline_status(&settings);
     match resolve_nikke_paths(&settings.game_root) {
         Ok(paths) => {
             let integrity = if !using_local {
@@ -496,6 +560,7 @@ pub fn check_status(state: &ServerProcessState) -> ActivatorStatus {
                 launcher_exists: paths.launcher_exe.is_some(),
                 integrity,
                 server_running: running,
+                offline: offline_state,
                 settings,
             }
         }
@@ -507,6 +572,7 @@ pub fn check_status(state: &ServerProcessState) -> ActivatorStatus {
             launcher_exists: false,
             integrity: "Game path not configured".to_string(),
             server_running: running,
+            offline: offline_state,
             settings,
         },
     }
@@ -533,6 +599,7 @@ pub fn apply_switch(
     if use_official {
         revert_hosts(&hosts_path)?;
         remove_forward();
+        crate::offline_net::remove();
         if paths.sodium_backup.exists() {
             fs::copy(&paths.sodium_backup, &paths.sodium_path)
                 .map_err(|e| format!("No se pudo restaurar sodium.dll: {e}"))?;
@@ -554,6 +621,9 @@ pub fn apply_switch(
         if settings.server_ip.is_empty() {
             return Err("Debes ingresar una IP de servidor válida.".to_string());
         }
+        if offline_mode && !is_loopback(&settings.server_ip) {
+            return Err("El modo offline necesita el servidor en este PC: pon 127.0.0.1 y el puerto 443.".to_string());
+        }
         if uses_forward(&settings) {
             if !server_pids().is_empty() {
                 return Err("Detén el servidor local (Paso 2) antes de usar un servidor remoto: los dos usan el puerto 443 de este PC.".to_string());
@@ -561,6 +631,11 @@ pub fn apply_switch(
             add_forward(&settings.server_ip, settings.server_port)?;
         } else {
             remove_forward();
+        }
+        if offline_mode {
+            crate::offline_net::ensure()?;
+        } else {
+            crate::offline_net::remove();
         }
         revert_hosts(&hosts_path)?;
         let current = fs::read_to_string(&hosts_path).unwrap_or_default();
@@ -638,6 +713,11 @@ pub fn start_local_server(exe_path: &str, state: &ServerProcessState) -> Result<
         return Err("Phantom está activado con un servidor remoto. Para usar el servidor local, pon 127.0.0.1 y el puerto 443 en el Paso 1 y pulsa Activar Phantom.".to_string());
     }
 
+    // A forward left from a remote server would take 127.0.0.1:443 away from the local one.
+    if current_forward().is_some() {
+        remove_forward();
+    }
+
     if let Ok(mut logs) = state.logs.lock() {
         logs.clear();
         logs.push(format!("[Phantom GM] Iniciando {}...", exe.display()));
@@ -649,6 +729,8 @@ pub fn start_local_server(exe_path: &str, state: &ServerProcessState) -> Result<
     let mut cmd = Command::new(exe);
     cmd.arg("--headless")
         .current_dir(exe.parent().unwrap_or_else(|| Path::new(".")))
+        // Lets the server read the installed game's version and save what offline mode needs.
+        .env("PHANTOM_GAME_ROOT", load_settings().game_root.trim())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
@@ -712,4 +794,31 @@ pub fn stop_local_server(state: &ServerProcessState) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod offline_tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_status_the_server_writes() {
+        let s: OfflineStatus =
+            serde_json::from_str(r#"{"Ready":true,"Version":"659","Missing":[]}"#).unwrap();
+        assert!(s.ready && s.version == "659" && s.missing.is_empty());
+        let ui = serde_json::to_value(&s).unwrap();
+        assert_eq!(ui["ready"], true);
+    }
+
+    #[test]
+    fn finds_the_port_forward() {
+        let table = "\r\nDireccion Puerto Direccion Puerto\r\n--------- ------\r\n127.0.0.1       443         10.0.0.5  8443\r\n";
+        assert_eq!(parse_forward(table), Some(("10.0.0.5".to_string(), 8443)));
+        assert_eq!(parse_forward("127.0.0.1  80  10.0.0.5  8443"), None);
+    }
+
+    #[test]
+    fn offline_mode_redirects_the_resource_cdn() {
+        assert!(build_hosts_entries("127.0.0.1", true).contains("127.0.0.1 cloud.nikke-kr.com"));
+        assert!(!build_hosts_entries("127.0.0.1", false).contains("cloud.nikke-kr.com"));
+    }
 }

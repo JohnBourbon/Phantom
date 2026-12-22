@@ -89,7 +89,8 @@ internal static class LoginStamps
                 });
 
                 state.Days.AddRange(claimable.Select(day => day.Key));
-                state.AttendanceDay = Math.Max(state.AttendanceDay.GetValueOrDefault(), claimable[^1].Key);
+                // AttendanceDay stays as it is: days claimed early with CompleteLoginStampAttendance
+                // must not count as attended once the option is turned off.
                 changed = true;
             }
 

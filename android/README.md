@@ -2,8 +2,56 @@
 
 NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre en otro dispositivo de la red local. El montaje probado es:
 
-- **Servidor:** un Android **sin root** (por ejemplo un Pixel) con Termux y Debian (`proot-distro`). Corre `Phantom.Server` para ARM64 y un DNS pequeño (`phantom_dns.py`).
+- **Servidor:** un Android **sin root** con Termux y Debian (`proot-distro`). Corre `Phantom.Server` para ARM64 y un DNS pequeño (`phantom_dns.py`).
 - **Teléfono para jugar:** un Android **con root** (Magisk) con NIKKE instalado y el módulo `00_nikke_phantom_route`. Funciona en el wifi de casa y, a través de una VPS, en cualquier otro wifi o con datos móviles. Internet funciona normal en cualquier red.
+
+## Guía rápida: servidor y juego en el mismo teléfono
+
+Es la forma más fácil, y permite jugar **sin internet**. Hace falta root (Magisk o KernelSU), un PC con Phantom GM Tools y un cable USB, solo para instalarlo.
+
+### 1. Instalar (una vez, con internet)
+
+1. Instala NIKKE y descárgalo entero, incluidas las voces.
+2. Conecta el teléfono al PC con la depuración USB activada.
+3. En GM Tools, pestaña **Android**, pulsa **Instalar servidor en el teléfono** y espera a que termine. Instala Termux, el servidor y el módulo.
+4. Abre NIKKE, inicia sesión y espera un minuto. GM Tools dirá **Listo para jugar sin internet**.
+
+Ya puedes desconectar el teléfono del PC.
+
+### 2. Jugar
+
+Abre NIKKE. El servidor se queda encendido en segundo plano y se enciende solo al reiniciar el teléfono. No necesita internet: puedes apagar el wifi y los datos. Si los acabas de apagar, espera unos 15 segundos antes de abrir el juego.
+
+Solo hace falta internet otra vez cuando NIKKE se actualiza: descarga la actualización y entra una vez.
+
+### 3. Comandos de Termux
+
+Abre Termux, escribe el comando y pulsa Enter. La primera vez, acepta el permiso de root para Termux; si no aparece la ventana, actívalo en la lista de superusuario de Magisk o KernelSU.
+
+| Comando | Para qué sirve |
+|---|---|
+| `phantom iniciar` | Enciende el servidor del teléfono |
+| `phantom cerrar` | Cierra el servidor del teléfono |
+| `phantom estado` | Dice qué servidor usa NIKKE y si está listo para jugar sin internet |
+| `phantom termux` | Jugar con el servidor de este teléfono |
+| `phantom remoto` | Jugar con otro servidor: tu PC, otro teléfono o el de un amigo |
+| `phantom oficial` | Jugar en el servidor oficial |
+
+- Los tres últimos cierran NIKKE para cambiar de servidor. Espera a que diga **Listo** y ábrelo. Cada servidor tiene su propia partida, así que puede que tengas que pulsar **Log out** y volver a entrar.
+- `phantom remoto` usa el último servidor que instalaste con GM Tools. Para poner otro: `phantom remoto IP 8443`. Si ese servidor tiene además una VPS para jugar fuera de casa: `phantom remoto IP 8443 IP_VPS`. El teléfono tiene que confiar en el certificado de ese servidor, y eso se instala con GM Tools.
+
+### Si algo falla
+
+| Problema | Solución |
+|---|---|
+| `phantom` no existe | En GM Tools, pestaña **Android**, pulsa **Instalar Módulo Configurado** |
+| "Termux no tiene permiso de root" | Actívalo en la lista de superusuario de Magisk o KernelSU |
+| NIKKE no entra | Escribe `phantom iniciar`, luego `phantom estado`, y vuelve a abrir el juego |
+| Sin internet sale "Failed to load" | Espera unos 15 segundos y pulsa **Restart**. Si sigue, entra una vez con internet |
+
+**Cómo funciona sin red:** el módulo da a Android los nombres de NIKKE con el archivo hosts y conecta una red Ethernet virtual (`eth77`) que no lleva a ningún sitio, porque el juego comprueba que haya una red antes de hablar con el servidor. Al volver el wifi o los datos, quita las dos cosas.
+
+---
 
 ## Cómo funciona
 
@@ -23,6 +71,7 @@ NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre 
 | `00_nikke_phantom_route.service.sh` | `service.sh` del módulo Magisk. Arriba están `SERVER` (IP del servidor en casa), `PORT` (8443), `DNS_PORT` (5300) y `REMOTE` (VPS para jugar fuera de casa). |
 | `nkdns/` | DNS mínimo del módulo (`nkdns.c` y el binario para arm64). Responde a los nombres de NIKKE con la IP del servidor, y a las consultas IPv6 con "sin dirección". Con el DNS de busybox, en redes con IPv6 Android daba por fallida la búsqueda y el juego se quedaba en 3/7. Para recompilarlo: `aarch64-linux-android29-clang -O2 -static -s -o nkdns nkdns.c` (NDK de Android). |
 | `nikke_phantom_switch.sh` | Interruptor: va en `/data/adb/service.d/`. Sigue el botón del módulo en Magisk en vivo: encendido pone la `libsodium` de Phantom y la ruta; apagado devuelve la `libsodium` original y quita la ruta para jugar en el oficial. Al cambiar reconecta la red unos segundos para borrar la caché DNS. |
+| `phantom_cmd.sh` | El comando `phantom` de Termux. GM Tools lo instala en `/data/adb/`. |
 | `module.prop`, `hosts.tmpl` | Resto del módulo. `hosts.tmpl` lleva los dominios de NIKKE; `SERVER_IP` se cambia por la IP al arrancar. |
 | `phantom_dns.py` | DNS opcional del servidor (puerto 5300), para otros dispositivos de tu red. El módulo ya no lo necesita. Arriba están `SERVER_IP` y la lista de dominios. |
 | `patch_libsodium.py` | Parchea cualquier versión de `libsodium.so`; encuentra la función por su símbolo. |

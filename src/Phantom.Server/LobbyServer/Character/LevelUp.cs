@@ -18,6 +18,9 @@ public class LevelUp : LobbyMessage
         {
             if (item.Csn == req.Csn)
             {
+                if (req.Lv <= item.Level)
+                    break;
+
                 int requiredCredit = 0;
                 int requiredBattleData = 0;
                 int requiredCoreDust = 0;
@@ -73,9 +76,29 @@ public class LevelUp : LobbyMessage
             }
         }
 
-        user.AddTrigger(Trigger.CharacterLevelUpCount, 1);
-        JsonDb.Save();
+        if (response.Character != null)
+        {
+            user.AddTrigger(Trigger.CharacterLevelUpCount, 1);
+            JsonDb.Save();
+            ReportHighestLevel(user, GameContext);
+        }
 
         await WriteDataAsync(response);
     }
+
+    internal static void ReportHighestLevel(User user, GameContext context)
+    {
+        lock (user)
+        {
+            int highestLevel = user.Characters.Select(character => character.Level).DefaultIfEmpty().Max();
+            int recordedLevel = GetRecordedHighestLevel(user, context);
+            if (highestLevel > recordedLevel)
+                user.AddTrigger(Trigger.CharacterLevelMax, highestLevel);
+        }
+    }
+
+    internal static int GetRecordedHighestLevel(User user, GameContext context) =>
+        context.Triggers.Where(trigger => trigger.UserId == user.ID &&
+            trigger.Type == Trigger.CharacterLevelMax && trigger.ConditionId == 0)
+            .Max(trigger => (int?)trigger.Value) ?? 0;
 }

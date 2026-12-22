@@ -61,52 +61,15 @@ public class ExecutePityGacha : LobbyMessage
                     UltiSkillLv = character.UltimateLevel,
                     Skill1Lv = character.Skill1Lvl,
                     Skill2Lv = character.Skill2Lvl,
-                    Tid = characterData.Id,
+                    Tid = character.Tid,
                 });
                 
-                bool increase_item = false;
 
                 gacha.Sn = character.Csn;
                 gacha.Tid = characterData.Id;
 
-                // Check if we can add upgrade item
-                // Grade holds the limit break counter in its lower two digits (SR maxes out at 3,
-                // SSR at 11), so compare Grade % 100 instead of the raw value. Once a character is
-                // fully limit broken no spare body is handed out and the pull is converted into
-                // dissolution points below.
-                if (characterData.OriginalRare == OriginalRareType.SR)
+                if (RewardUtils.CanGrantSpareBody(user, characterData, character))
                 {
-                    if (existingItem != null && (character.Grade % 100) + existingItem.Count < 3)
-                    {
-                        increase_item = true;
-                    }
-                    else if (existingItem == null && (character.Grade % 100) < 3)
-                    {
-                        increase_item = true;
-                    }
-                }
-                else if (characterData.OriginalRare == OriginalRareType.SSR)
-                {
-                    if (existingItem != null && character.Grade + existingItem.Count < 11)
-                    {
-                        increase_item = true;
-                    }
-                    else if (existingItem == null && character.Grade < 11)
-                    {
-                        increase_item = true;
-                    }
-                }
-
-                if (increase_item)
-                {
-                    response.Reward.Character.Add(new NetCharacterData()
-                    {
-                        Csn = gacha.Sn,
-                        CurrencyValue = gacha.CurrencyValue,
-                        PieceCount = gacha.PieceCount,
-                        Tid = characterData.Id
-                    });
-
                     gacha.PieceCount = 1;
                     if (existingItem != null)
                     {
@@ -160,6 +123,13 @@ public class ExecutePityGacha : LobbyMessage
                     // Only accumulate here, the total is credited once at the end of the handler.
                     totalBodyLabels += (int)gacha.CurrencyValue;
                 }
+                response.Reward.Character.Add(new NetCharacterData
+                {
+                    Csn = gacha.Sn,
+                    CurrencyValue = gacha.CurrencyValue,
+                    PieceCount = gacha.PieceCount,
+                    Tid = characterData.Id
+                });
             }
             else
             {

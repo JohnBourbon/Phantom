@@ -25,6 +25,7 @@ type AndroidStatus = {
   termuxInstalled: boolean;
   serverDeployed: boolean;
   serverRunning: boolean;
+  offlineReady: boolean;
 };
 
 export default function AndroidPanel(props: {
@@ -418,7 +419,16 @@ export default function AndroidPanel(props: {
             Un solo botón: compila el servidor para Android, instala Termux si falta, prepara Debian dentro de
             Termux, copia y arranca el servidor, y conecta el módulo de NIKKE a él. El servidor vuelve a
             arrancar solo al reiniciar el teléfono. La primera vez tarda varios minutos y necesita internet.
+            Después puedes cambiar de servidor sin el PC: escribe <b>phantom</b> en Termux.
           </p>
+
+          <Show when={status()?.serverDeployed && status()?.moduleServer === '127.0.0.1'}>
+            <p class="text-[11px] text-ice-500 leading-relaxed">
+              {status()?.offlineReady
+                ? 'Listo para jugar sin internet: puedes apagar el wifi y los datos.'
+                : 'Para jugar sin internet, entra una vez al juego con internet y el servidor en marcha. Así guarda lo que NIKKE pide al arrancar.'}
+            </p>
+          </Show>
 
           <div class="flex flex-wrap gap-2">
             <button class="secondary-button" disabled={busy() || !ready()} onClick={setupPhoneServer}>

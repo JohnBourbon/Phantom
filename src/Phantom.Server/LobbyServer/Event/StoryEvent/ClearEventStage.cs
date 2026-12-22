@@ -9,7 +9,7 @@ public class ClearEventStage : LobbyMessage
         var response = EventBattle.Complete(GetUser(), req.EventId, req.StageId, req.TeamNumber,
             req.BattleResult, 1, false, req,
             (reward, bonus, first, left) => new ResClearEventStage { Reward = Merge(reward, first), BonusReward = bonus, RemainTicket = left });
-        await WriteDataAsync(response);
+        await WriteDataAsync(response!);
     }
 
     private static NetRewardData Merge(NetRewardData reward, NetRewardData first)

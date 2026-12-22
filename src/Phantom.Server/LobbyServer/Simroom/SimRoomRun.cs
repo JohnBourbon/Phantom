@@ -25,14 +25,35 @@ internal static class SimRoomRun
         var events = user.ResetableData.SimRoomData.Events;
         int stage = roomEvent.Location.Stage;
         return !events.Any(other => other != roomEvent && other.Location.Stage == stage &&
-                (other.Battle.Progress != 0 || other.Selection.Group.Any(choice => choice.IsDone))) &&
+                (other.Battle.Progress != 0 || other.Selection.Group.Any(HasStarted))) &&
             events.Where(other => other.Location.Stage < stage).GroupBy(other => other.Location.Stage)
                 .All(group => group.Any(IsComplete));
     }
 
-    public static bool IsComplete(SimRoomEvent roomEvent) =>
-        roomEvent.Battle.Progress == (int)SimRoomBattleEventProgress.RewardReceived ||
-        roomEvent.Selection.Group.Any(choice => choice.IsDone);
+    public static bool IsComplete(SimRoomEvent roomEvent)
+    {
+        if (roomEvent.Battle.Progress == (int)SimRoomBattleEventProgress.RewardReceived)
+            return true;
+
+        // A displayed option can contain several effects with the same selection number.
+        var selection = roomEvent.Selection;
+        var effects = selection.Group.Where(effect => effect.SelectionNumber == selection.SelectedNumber);
+        return effects.Any() && effects.All(IsEffectComplete);
+    }
+
+    // Older saves marked the effect done when the buff was rolled, before it was claimed.
+    public static bool IsEffectComplete(SimRoomSelectionGroupElement effect) =>
+        effect.IsDone && (effect.RandomBuff == 0 || effect.BuffClaimed);
+
+    private static bool HasStarted(SimRoomSelectionGroupElement effect) =>
+        effect.IsDone || effect.RandomBuff > 0;
+
+    public static bool CanSelectOption(SimRoomEvent roomEvent, int number)
+    {
+        var effects = roomEvent.Selection.Group;
+        return effects.Any(effect => effect.SelectionNumber == number) &&
+            !effects.Any(effect => HasStarted(effect) && effect.SelectionNumber != number);
+    }
 
     public static void Select(User user, SimRoomEvent roomEvent)
     {
@@ -67,17 +88,63 @@ internal static class SimRoomRun
     {
         roomEvent = FindEvent(user, location, eventId);
         if (roomEvent is null || roomEvent.Selection.Id != eventId || !CanStart(user, roomEvent) ||
-            (roomEvent.Selection.Group.Any(choice => choice.IsDone) &&
-                !roomEvent.Selection.Group.Any(choice => choice.Id == elementId && choice.IsDone)))
+            !CanSelectOption(roomEvent, number))
             return null;
         return roomEvent.Selection.Group.FirstOrDefault(choice => choice.Id == elementId && choice.SelectionNumber == number);
     }
 
-    public static void CompleteChoice(User user, SimRoomEvent roomEvent, SimRoomSelectionGroupElement choice)
+    public static void SelectOption(User user, SimRoomEvent roomEvent, int number)
     {
         Select(user, roomEvent);
-        roomEvent.Selection.SelectedNumber = choice.SelectionNumber;
+        roomEvent.Selection.SelectedNumber = number;
+    }
+
+    public static void CompleteChoice(User user, SimRoomEvent roomEvent, SimRoomSelectionGroupElement choice)
+    {
+        SelectOption(user, roomEvent, choice.SelectionNumber);
         choice.IsDone = true;
+    }
+
+    public static IEnumerable<int> ActiveBuffs(SimRoomData room) =>
+        room.Buffs.Union(room.LegacyBuffs.Except(room.RemovedLegacyBuffs));
+
+    public static void RemoveActiveBuff(SimRoomData room, int buff)
+    {
+        room.Buffs.Remove(buff);
+        if (room.LegacyBuffs.Contains(buff))
+            room.RemovedLegacyBuffs.Add(buff);
+    }
+
+    public static bool TryApplyBuffReward(SimRoomData room, int buffToAdd, int buffToDelete)
+    {
+        if (buffToDelete > 0 && !ActiveBuffs(room).Contains(buffToDelete))
+            return false;
+
+        if (buffToDelete > 0 && buffToDelete != buffToAdd)
+            RemoveActiveBuff(room, buffToDelete);
+        if (buffToAdd > 0 && !ActiveBuffs(room).Contains(buffToAdd))
+            room.Buffs.Add(buffToAdd);
+        return true;
+    }
+
+    public static bool TryClaimBuffOffer(User user, SimRoomEvent roomEvent,
+        SimRoomSelectionGroupElement effect, int buffToDelete)
+    {
+        if (effect.BuffClaimed)
+            return true;
+
+        var room = user.ResetableData.SimRoomData;
+        int buff = effect.RandomBuff;
+        if (buff <= 0 || !TryApplyBuffReward(room, buff, buffToDelete))
+            return false;
+
+        if (buffToDelete > 0 && buffToDelete != buff)
+            effect.DeletedBuffs.Add(buffToDelete);
+
+        effect.AcquiredBuffs.Add(buff);
+        effect.BuffClaimed = true;
+        CompleteChoice(user, roomEvent, effect);
+        return true;
     }
 
     public static SimulationRoomChapterRecord? SimpleChapter()

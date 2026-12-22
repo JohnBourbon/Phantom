@@ -16073,7 +16073,8 @@ public enum Trigger : int
 	EventIslandBreakerRewardCheck = 165,
 	EventMiniGameCE009RewardCheck = 166,
 	EventThreeCompanyRumbleRewardCheck = 167,
-	EventTextAdventurePlusClear = 168
+	EventTextAdventurePlusClear = 168,
+	EventMPDRewardCheck = 175
 }
 
 public enum ChapterMod : int

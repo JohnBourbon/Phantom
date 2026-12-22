@@ -25,7 +25,7 @@ public static class EventMissionHelper
         var clearData = new RepeatedField<NetEventMissionClearData>();
         if (!user.EventMissionInfo.TryGetValue(eventId, out var userEvent)) return clearData;
         log.Debug($"GetClear UserEvent: {JsonConvert.SerializeObject(userEvent)}");
-        int dateDay = user.GetDateDay();
+        int dateDay = GetDailyMissionDate();
         // Check if it's a new day, reset daily missions
         if (userEvent.LastDay != dateDay)
         {
@@ -89,8 +89,9 @@ public static class EventMissionHelper
             if (!data.eventManagers.ContainsKey(eventId))
                 return;
             var state = GetUserEventMissionData(user, eventId);
-            if (state.LastDay != user.GetDateDay())
-                ResetUserDailyMission(user, eventId, user.GetDateDay());
+            int dateDay = GetDailyMissionDate();
+            if (state.LastDay != dateDay)
+                ResetUserDailyMission(user, eventId, dateDay);
             var selected = data.eventManagers[eventId];
             int parentId = selected.ParentsEventId > 0 ? selected.ParentsEventId :
                 selected.SetField > 0 ? selected.SetField : eventId;
@@ -104,6 +105,10 @@ public static class EventMissionHelper
                 .Append(eventId).Where(x => x > 0).ToHashSet();
             var categories = data.EventMissionCategoryTable.Values.Where(x => groups.Contains(x.Group))
                 .GroupBy(x => x.MissionListGroup).ToDictionary(x => x.Key, x => x.First());
+            if (missionIds.Any(id => data.EventMissionListTable.TryGetValue(id, out var mission) &&
+                (mission.Trigger is Trigger.EventMPDRewardCheck or Trigger.SendFriendShipPoint)))
+                JsonDb.SyncDailyMissionActivity(user);
+
             using var context = GameContext.CreateNew();
             foreach (int id in missionIds.Distinct())
             {
@@ -113,12 +118,12 @@ public static class EventMissionHelper
                     continue;
                 bool daily = category.InitType == EventMissionInitType.Daily;
                 var triggers = context.Triggers.Where(x => x.UserId == user.ID && x.Type == mission.Trigger);
-                if (mission.ConditionId != 0)
+                if (mission.ConditionId != 0 ||
+                    mission.Trigger is Trigger.EventMPDRewardCheck or Trigger.SendFriendShipPoint)
                     triggers = triggers.Where(x => x.ConditionId == mission.ConditionId);
                 if (daily)
                 {
-                    int resetHour = JsonDb.Instance.ResetHourUtcTime;
-                    var start = DateTime.UtcNow.AddHours(-resetHour).Date.AddHours(resetHour);
+                    var start = JsonDb.GetDailyMissionStart(DateTime.UtcNow);
                     long ticks = TriggerModelNew.GetStoredTimestamp(start);
                     triggers = triggers.Where(x => x.CreatedAt >= ticks);
                 }
@@ -147,6 +152,12 @@ public static class EventMissionHelper
                 JsonDb.Save();
             }
         }
+    }
+
+    private static int GetDailyMissionDate()
+    {
+        var date = User.GetDailyMissionDay(DateTime.UtcNow);
+        return date.Year * 10000 + date.Month * 100 + date.Day;
     }
 
     private static void ResetUserDailyMission(User user, int eventId, int dateDay)

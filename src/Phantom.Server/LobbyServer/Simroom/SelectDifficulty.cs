@@ -66,6 +66,7 @@ public class SelectDifficulty : LobbyMessage
         if (!continuing)
         {
             room.Buffs = [];
+            room.RemovedLegacyBuffs.Clear();
             room.RemainingHps = [];
         }
         season.IsOverclock = overclock;

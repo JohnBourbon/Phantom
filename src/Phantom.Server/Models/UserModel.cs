@@ -277,6 +277,7 @@ public class User
 
     // Event data
     public Dictionary<int, EventData> EventInfo { get; set; } = [];
+    public Dictionary<int, EventStoryTicketData> EventStoryTickets { get; set; } = [];
     public Dictionary<int, LoginEventData> LoginEventInfo { get; set; } = [];
     public Dictionary<int, EventMissionData> EventMissionInfo { get; set; } = []; // key: eventId
     public Dictionary<int, EventShopBuyCountData> EventShopBuyCountInfo { get; set; } = []; // key: eventId

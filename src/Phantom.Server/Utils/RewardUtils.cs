@@ -435,7 +435,8 @@ public class RewardUtils
         else if (rewardType == RewardType.Character)
         {
 
-            int totalBodyLabels = 0;
+            if (rewardCount <= 0)
+                return;
             CharacterRecord? character = GameData.Instance.CharacterTable.Where(x => x.Value.Id == rewardId).FirstOrDefault().Value;
             if (character == null)
                 throw new Exception($"cannot find character record for id {rewardId}");
@@ -443,69 +444,35 @@ public class RewardUtils
 
             if (user.GetCharacter(rewardId) is CharacterModel ownedCharacter)
             {
-                DbItemData? spareItem = user.Items.FirstOrDefault(i => i.ItemType == character.PieceId);
-                int maxLimitBroken = GetValueByRarity(character.OriginalRare, 0, 2, 11) - 1;
-
-                bool canIncreaseItem = character.OriginalRare != OriginalRareType.R && ownedCharacter.Grade + (spareItem?.Count ?? 0) < maxLimitBroken;
-                (int newSpareItemCount, int dissoluteCharacterCount) = canIncreaseItem ? (1, 0) : (0, 1);
-                if (canIncreaseItem)
+                int spareBodies = Math.Min(rewardCount, RemainingSpareBodyCapacity(user, character, ownedCharacter));
+                if (spareBodies > 0)
                 {
-                    if (spareItem != null)
+                    DbItemData? spareItem = user.Items.FirstOrDefault(i => i.ItemType == character.PieceId);
+                    if (spareItem == null)
                     {
-                        //Console.WriteLine($"[UseSelectBox] ������Ƭ: {newSpareItemCount}");
-                        spareItem.Count += newSpareItemCount;
-                    }
-                    else
-                    {
-                        //Console.WriteLine($"[UseSelectBox] �½���Ƭ: {newSpareItemCount}");
-                        spareItem = new()
+                        spareItem = new DbItemData
                         {
                             ItemType = character.PieceId,
-                            Csn = 0,
-                            Count = newSpareItemCount,
-                            Level = 0,
-                            Exp = 0,
-                            Position = 0,
-                            Corp = 0,
                             Isn = user.GenerateUniqueItemId()
                         };
                         user.Items.Add(spareItem);
                     }
-
-                    ret.Item.Add(new NetItemData()
-                    {
-                        Count = rewardCount,
-                        Tid = spareItem.ItemType,
-                        Corporation = spareItem.Corp
-                    });
-
-
+                    spareItem.Count += spareBodies;
+                    ret.Item.Add(new NetItemData { Count = spareBodies, Tid = spareItem.ItemType, Corporation = spareItem.Corp });
                     ret.UserItems.Add(NetUtils.UserItemDataToNet(spareItem));
-                    ret.Character.Add(GetNetCharacterData(ownedCharacter));
-
-                    // Tell the client the new amount of this item
-                    //ret.UserItems.Add(new NetUserItemData()
-                    //{
-                    //    Isn = spareItem.Isn,
-                    //    Tid = spareItem.ItemType,
-                    //    Count = spareItem.Count,
-                    //    Corporation = spareItem.Corp
-                    //});
                 }
-                else
+
+                long bodyLabels = (long)(rewardCount - spareBodies) * GetValueByRarity(character.OriginalRare, 150, 200, 6000);
+                if (bodyLabels > 0)
+                    AddSingleCurrencyObject(user, ref ret, CurrencyType.DissolutionPoint, bodyLabels);
+
+                ret.Character.Add(new NetCharacterData
                 {
-                    // If we cannot increase the item, we give body label instead
-                    //����޷�������Ŀ�����Ǹ�Ϊ�ṩ�����ǩ
-
-                    int bodyLabel = GetValueByRarity(character.OriginalRare, 150, 200, 6000);
-
-                    Console.WriteLine($"Got: {bodyLabel} ��");
-
-                    totalBodyLabels += bodyLabel * dissoluteCharacterCount;
-                    ret.Character.Add(GetNetCharacterData(ownedCharacter, bodyLabel));
-                    ret.Currency.Add(new NetCurrencyData() { Type = (int)CurrencyType.DissolutionPoint, Value = totalBodyLabels });
-                    user.AddCurrency(CurrencyType.DissolutionPoint, totalBodyLabels);
-                }
+                    Csn = ownedCharacter.Csn,
+                    Tid = ownedCharacter.Tid,
+                    PieceCount = spareBodies,
+                    CurrencyValue = bodyLabels
+                });
             }
             else
             {
@@ -555,6 +522,8 @@ public class RewardUtils
                 {
                     user.BondInfo.Add(new() { NameCode = character.NameCode, Lv = 1 });
                 }
+                if (rewardCount > 1)
+                    AddSingleObject(user, ref ret, rewardId, RewardType.Character, rewardCount - 1);
             }
         }
         else if (rewardType == RewardType.UserTitle)
@@ -657,6 +626,27 @@ public class RewardUtils
 
 
 
+
+    internal static bool CanGrantSpareBody(User user, CharacterRecord character, CharacterModel ownedCharacter) =>
+        RemainingSpareBodyCapacity(user, character, ownedCharacter) > 0;
+
+    internal static int RemainingSpareBodyCapacity(User user, CharacterRecord character, CharacterModel ownedCharacter)
+    {
+        int maxUpgrades = character.OriginalRare switch
+        {
+            OriginalRareType.SR => 2,
+            OriginalRareType.SSR => 10,
+            _ => 0
+        };
+        if (maxUpgrades == 0 || character.PieceId <= 0)
+            return 0;
+
+        long spareBodies = user.Items
+            .Where(item => item.ItemType == character.PieceId && item.Count > 0)
+            .Sum(item => (long)item.Count);
+        int appliedUpgrades = ownedCharacter.Grade % 100;
+        return (int)Math.Max(0, maxUpgrades - appliedUpgrades - spareBodies);
+    }
 
     public static int GetValueByRarity(OriginalRareType rarity, int rValue, int srValue, int ssrValue) => rarity switch
     {

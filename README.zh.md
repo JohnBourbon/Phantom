@@ -94,6 +94,7 @@
 - [x] Phantom GM Tools 会从最新 Release 自动更新自身
 - [x] GM Tools 中显示 Nikke 及其服装的立绘
 - [x] 服务器可运行在未 root 的 Android（Termux）上，并可在已 root 的 Android（Magisk）上游玩
+- [x] 在 PC 和 Android 上离线游玩
 
 ### 待完成
 - [ ] 更多近期活动内容
@@ -102,7 +103,26 @@
 
 ## Android
 
-`android/` 中包含在 Android 上游玩所需的一切：服务器可以运行在**未 root** 的 Android（Termux）上，用来玩游戏的手机（已 root、装有 Magisk）使用 `00_nikke_phantom_route` 模块，通过自带的 DNS 把 NIKKE 指向服务器。详见 [`android/README.md`](android/README.md)。
+`android/` 中包含在 Android 上游玩所需的一切：服务器可以运行在**未 root** 的 Android（Termux）上，用来玩游戏的手机（已 root、装有 Magisk）使用 `00_nikke_phantom_route` 模块，通过自带的 DNS 把 NIKKE 指向服务器。
+
+### 服务器和游戏在同一部手机上，无需联网
+
+1. 用 USB 把手机（已 root）连接到电脑。在 GM Tools 的 **Android** 选项卡中点击 **Instalar servidor en el teléfono**（在手机上安装服务器）。
+2. 联网打开一次 NIKKE。
+3. 拔掉数据线即可游玩。之后不再需要电脑、Wi-Fi 或移动数据：服务器会自动启动。
+
+可以在 Termux 中用以下命令控制：
+
+| 命令 | 作用 |
+|---|---|
+| `phantom iniciar` | 启动手机上的服务器 |
+| `phantom cerrar` | 关闭手机上的服务器 |
+| `phantom estado` | 显示 NIKKE 正在使用哪个服务器 |
+| `phantom termux` | 使用这部手机的服务器游玩 |
+| `phantom remoto` | 使用其他服务器游玩（你的电脑或朋友的服务器） |
+| `phantom oficial` | 在官方服务器游玩 |
+
+完整指南（西班牙语）见 [`android/README.md`](android/README.md)。
 
 ---
 

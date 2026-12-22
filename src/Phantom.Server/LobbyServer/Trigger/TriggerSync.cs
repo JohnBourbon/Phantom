@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Character;
 using Phantom.Server.LobbyServer.Event.Mission;
 using Phantom.Server.Utils;
 
@@ -8,7 +9,7 @@ namespace Phantom.Server.LobbyServer.TriggerController;
 [GameRequest("/trigger/sync")]
 public class TriggerSync : LobbyMessage
 {
-    private const int CurrentTriggerHistoryVersion = 3;
+    private const int CurrentTriggerHistoryVersion = 5;
     // Store mission workarounds separately from Alice Diary and real Arena activity.
     private const int RookieArenaDailyMissionId = 10018;
     private const int RookieArenaWeeklyMissionId = 20016;
@@ -19,6 +20,8 @@ public class TriggerSync : LobbyMessage
     {
         ReqSyncTrigger req = await ReadData<ReqSyncTrigger>();
         User user = GetUser();
+        JsonDb.SyncDailyMissionActivity(user, includePassProgress: true);
+        LevelUp.ReportHighestLevel(user, GameContext);
         AliceDiaryProgress.Sync(user, GameContext);
         SyncRookieArenaMissions(user);
 
@@ -74,6 +77,10 @@ public class TriggerSync : LobbyMessage
             else if (item.Type == TriggerModelNew.RecordedRecruitment)
             {
                 trigger.Trigger = (int)Trigger.GachaCharacter;
+            }
+            else if (item.Type == TriggerModelNew.MissionPassSocialPointCredit)
+            {
+                trigger.Trigger = (int)Trigger.SendFriendShipPoint;
             }
             else if (item.Type == Trigger.GachaCharacter && item.Value > 0 && trigger.CreatedAt > 0)
             {

@@ -42,7 +42,6 @@ public class GetSimRoomData : LobbyMessage
 
         var CurrentDifficulty = user.ResetableData.SimRoomData.CurrentDifficulty;
         var currentChapter = user.ResetableData.SimRoomData.CurrentChapter;
-        var buffs = user.ResetableData.SimRoomData.Buffs;
         var legacyBuffs = user.ResetableData.SimRoomData.LegacyBuffs;
 
         ResGetSimRoom response = new()
@@ -92,8 +91,7 @@ public class GetSimRoomData : LobbyMessage
             // TODO: Get RemainingHps
             response.RemainingHps.AddRange(GetCharacterHp(user));
 
-            // Buffs = Buffs + LegacyBuffs
-            response.Buffs.AddRange(buffs.Union(legacyBuffs));
+            response.Buffs.AddRange(SimRoomRun.ActiveBuffs(user.ResetableData.SimRoomData));
 
         }
         response.NextSimpleModeBuffSelectionInfo = SimRoomRun.SimpleSelection(user);

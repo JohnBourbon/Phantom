@@ -9,7 +9,7 @@ public class ClearChallengeEventStage : LobbyMessage
         var response = EventBattle.Complete(GetUser(), req.EventId, req.StageId, req.TeamNumber,
             req.BattleResult, 1, false, req,
             (reward, bonus, first, left) => new ResClearChallengeEventStage { Reward = reward, FirstClearReward = first, RemainTicket = left });
-        await WriteDataAsync(response);
+        await WriteDataAsync(response!);
     }
 
 }

@@ -23,6 +23,7 @@ public class SystemController(IUserService db) : Controller
     [HttpPost]
     public ActionResult<ResGetResourceHosts2> GetResourceHosts([FromBodyProtobuf] ReqGetResourceHosts2 req)
     {
+        OfflineResources.OnClientVersion(req.Version);
         return new ResGetResourceHosts2()
         {
             // The resource version check (GetVersionAsync -> latest-*.txt) is fetched over

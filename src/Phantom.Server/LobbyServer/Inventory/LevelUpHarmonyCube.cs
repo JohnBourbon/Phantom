@@ -12,9 +12,28 @@ public class LevelUpHarmonyCube : LobbyMessage
         ReqLevelUpHarmonyCube req = await ReadData<ReqLevelUpHarmonyCube>();
         User user = GetUser();
 
+        ResLevelUpHarmonyCube response;
+        try
+        {
+            lock (user)
+            {
+                response = Upgrade(user, req.Isn);
+                JsonDb.Save();
+            }
+        }
+        catch (BadHttpRequestException error)
+        {
+            ctx!.Response.StatusCode = error.StatusCode;
+            return;
+        }
+        await WriteDataAsync(response);
+    }
+
+    private static ResLevelUpHarmonyCube Upgrade(User user, long cubeIsn)
+    {
         ResLevelUpHarmonyCube response = new();
 
-        DbItemData? harmonyCubeItem = user.Items.FirstOrDefault(x => x.Isn == req.Isn);
+        DbItemData? harmonyCubeItem = user.Items.FirstOrDefault(x => x.Isn == cubeIsn && x.Count > 0);
         if (harmonyCubeItem == null)
         {
             throw new BadHttpRequestException("Harmony cube not found", 404);
@@ -30,23 +49,29 @@ public class LevelUpHarmonyCube : LobbyMessage
             .OrderBy(x => x.Level)
             .ToList();
 
-        if (levelData.Count == 0)
-        {
-            throw new BadHttpRequestException("No level data found for this harmony cube", 400);
-        }
-
         ItemHarmonyCubeLevelRecord? currentLevelData = levelData.FirstOrDefault(x => x.Level == harmonyCubeItem.Level);
         if (currentLevelData == null)
         {
             throw new BadHttpRequestException("Current level data not found", 400);
         }
 
+        int nextLevel = harmonyCubeItem.Level + 1;
+        if (!levelData.Any(x => x.Level == nextLevel))
+        {
+            throw new BadHttpRequestException("No further upgrade is available for this harmony cube", 400);
+        }
+
+        // Each row specifies the cost of upgrading from that level.
         int requiredMaterialCount = currentLevelData.MaterialValue;
         int requiredMaterialId = currentLevelData.MaterialId;
         int requiredGold = currentLevelData.GoldValue;
+        if (requiredMaterialCount <= 0 || requiredMaterialId <= 0 || requiredGold < 0)
+        {
+            throw new BadHttpRequestException("Invalid harmony cube upgrade cost", 400);
+        }
 
-        DbItemData? materialItem = user.Items.FirstOrDefault(x => x.ItemType == requiredMaterialId && x.Count >= requiredMaterialCount);
-        if (materialItem == null)
+        var materialStacks = user.Items.Where(x => x.ItemType == requiredMaterialId && x.Count > 0).ToList();
+        if (materialStacks.Sum(x => (long)x.Count) < requiredMaterialCount)
         {
             throw new BadHttpRequestException($"Not enough materials. Required: {requiredMaterialCount} of item {requiredMaterialId}", 400);
         }
@@ -56,25 +81,29 @@ public class LevelUpHarmonyCube : LobbyMessage
             throw new BadHttpRequestException($"Not enough gold. Required: {requiredGold}", 400);
         }
 
-        materialItem.Count -= requiredMaterialCount;
-        if (materialItem.Count <= 0)
+        int remaining = requiredMaterialCount;
+        foreach (var stack in materialStacks)
         {
-            user.Items.Remove(materialItem);
-        }
-        else
-        {
-            response.Items.Add(NetUtils.UserItemDataToNet(materialItem));
+            if (remaining == 0)
+                break;
+
+            int spent = Math.Min(stack.Count, remaining);
+            stack.Count -= spent;
+            remaining -= spent;
+            // Include depleted stacks so the client removes them from its inventory.
+            response.Items.Add(NetUtils.UserItemDataToNet(stack));
+            if (stack.Count == 0)
+                user.Items.Remove(stack);
         }
 
         user.Currency[CurrencyType.Gold] -= requiredGold;
 
-        int originalLevel = harmonyCubeItem.Level;
-        harmonyCubeItem.Level++;
+        harmonyCubeItem.Level = nextLevel;
         harmonyCubeItem.Exp = 0; // Reset exp for the new level
 
         user.AddTrigger(Trigger.HarmonyCubeLevel, harmonyCubeItem.Level, harmonyCubeItem.ItemType);
 
-        if (harmonyCubeItem.Level >= levelData.Count)
+        if (nextLevel == levelData[^1].Level)
         {
             user.AddTrigger(Trigger.HarmonyCubeLevelMax, 1, harmonyCubeItem.ItemType);
         }
@@ -87,7 +116,6 @@ public class LevelUpHarmonyCube : LobbyMessage
             Value = user.GetCurrencyVal(CurrencyType.Gold)
         };
 
-        JsonDb.Save();
-        await WriteDataAsync(response);
+        return response;
     }
 }

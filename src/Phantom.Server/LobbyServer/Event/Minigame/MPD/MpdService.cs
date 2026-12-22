@@ -21,7 +21,6 @@ internal static class MpdService
                 IsDailyRewarded = state.IsDailyRewarded,
                 DailyRewardProgress = state.DailyRewardProgress,
                 UpgradeCoin = state.UpgradeCoin,
-                UserScore = state.HighScore,
                 LastPlayedCharacterId = state.LastPlayedCharacterId
             };
             response.SkillLevels.Add(state.SkillLevels);
@@ -36,7 +35,12 @@ internal static class MpdService
         if (membership != null)
         {
             var ranking = Rankings(user, manager.EventId, membership.Members.Select(x => x.UserId));
-            response.UserRank = ranking.UserRankingData?.Rank ?? 0;
+            // The client requires both fields together. Zero values are omitted by this packet.
+            if (ranking.UserRankingData is { Rank: > 0, Score: > 0 } entry)
+            {
+                response.UserRank = entry.Rank;
+                response.UserScore = entry.Score;
+            }
         }
         return response;
     }

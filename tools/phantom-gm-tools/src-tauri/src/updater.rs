@@ -713,8 +713,12 @@ pub fn log_lines(state: &UpdaterState) -> Vec<String> {
 /// Builds the server for an Android phone (linux-arm64, runs inside Termux's Debian) from the
 /// latest commit. Reuses the build when that commit was already built.
 pub async fn build_android_server(state: &UpdaterState) -> Result<PathBuf, String> {
+    let update_source = GitHubSource {
+        repo: REPO.to_string(),
+        branch: "main".to_string(),
+    };
     state.push(format!("• Buscando la última versión en github.com/{REPO}..."));
-    let latest = latest_commit()
+    let latest = latest_commit(&update_source)
         .await?
         .ok_or_else(|| "El repositorio todavía no tiene versiones publicadas.".to_string())?;
     let short = latest.commit[..latest.commit.len().min(7)].to_string();
@@ -729,7 +733,7 @@ pub async fn build_android_server(state: &UpdaterState) -> Result<PathBuf, Strin
     let _ = fs::remove_dir_all(&source);
     state.push("• Descargando el código del servidor...");
     let src_zip = work.join(format!("phantom-{short}-arm64.zip"));
-    let url = format!("https://codeload.github.com/{REPO}/zip/{}", latest.commit);
+    let url = update_source.archive_url(&latest.commit);
     download(state, &url, &src_zip, "código").await?;
     {
         let (z, d) = (src_zip.clone(), source.clone());

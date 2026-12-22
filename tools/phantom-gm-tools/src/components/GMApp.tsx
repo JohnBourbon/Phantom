@@ -46,6 +46,7 @@ type UserSummary = {
   lastNormalStageCleared: number;
 };
 
+type SoloRaidSeason = { id: number; boss: string };
 type CurrencyRow = { type: number; name: string; amount: number };
 type CurrencyTypeOption = { value: number; name: string };
 
@@ -195,9 +196,9 @@ export default function GMApp() {
   const [editIsAdmin, setEditIsAdmin] = createSignal(false);
   const [editIsBanned, setEditIsBanned] = createSignal(false);
   const [editSickpulls, setEditSickpulls] = createSignal(false);
+  const [editLoginStamps, setEditLoginStamps] = createSignal(false);
   const [editUnlimitedAdvise, setEditUnlimitedAdvise] = createSignal(false);
   const [editOutpostConstruction, setEditOutpostConstruction] = createSignal(false);
-  const [editLoginStamp, setEditLoginStamp] = createSignal(false);
   const [editFixedSocialPoints, setEditFixedSocialPoints] = createSignal(false);
   const [accountPane, setAccountPane] = createSignal<'profile' | 'mods'>('profile');
 
@@ -228,6 +229,9 @@ export default function GMApp() {
   const [coopEvents, setCoopEvents] = createSignal<{ id: number; name: string; boss: string }[]>([]);
   const [coopEventId, setCoopEventId] = createSignal(0);
   const [coopDay, setCoopDay] = createSignal(1);
+  const [soloRaids, setSoloRaids] = createSignal<SoloRaidSeason[]>([]);
+  const [soloRaidId, setSoloRaidId] = createSignal(0);
+  const [soloRaidEnabled, setSoloRaidEnabled] = createSignal(true);
   const [museumStageId, setMuseumStageId] = createSignal<number>(0);
   const [museumNoLimit, setMuseumNoLimit] = createSignal(false);
   const [museumData, setMuseumData] = createSignal<any>(null);
@@ -447,7 +451,7 @@ export default function GMApp() {
     setEditSickpulls(u.sickpulls);
     setEditUnlimitedAdvise(!!u.unlimitedAdvise);
     setEditOutpostConstruction(!!u.completeOutpostConstructionOnLoad);
-    setEditLoginStamp(!!u.completeLoginStampAttendance);
+    setEditLoginStamps(!!u.completeLoginStampAttendance);
     setEditFixedSocialPoints(!!u.fixedSocialPointsOnBatchReceive);
     setCharDetail(null);
     try {
@@ -472,7 +476,7 @@ export default function GMApp() {
         sickpulls: editSickpulls(),
         unlimitedAdvise: editUnlimitedAdvise(),
         completeOutpostConstructionOnLoad: editOutpostConstruction(),
-        completeLoginStampAttendance: editLoginStamp(),
+        completeLoginStampAttendance: editLoginStamps(),
         fixedSocialPointsOnBatchReceive: editFixedSocialPoints(),
       });
       notify(`Cuenta #${id} actualizada.`);
@@ -608,15 +612,20 @@ export default function GMApp() {
 
   async function loadEventsAndMuseum() {
     try {
-      const [ev, stages, coop] = await Promise.all([
+      const [ev, stages, coop, solo] = await Promise.all([
         api<{ banners: EventBanner[] }>('GET', `/adminapi/events?lang=${gameLang()}`),
         api<{ id: number; name: string }[]>('GET', `/adminapi/soloRaidMuseum/stages?lang=${gameLang()}`),
         api<{ currentId: number; day: number; events: { id: number; name: string; boss: string }[] }>('GET', `/adminapi/coop?lang=${gameLang()}`),
+        // Servers older than this option do not have it: hide the card and keep the rest working.
+        api<{ currentId: number; enabled: boolean; seasons: SoloRaidSeason[] }>('GET', `/adminapi/soloRaid?lang=${gameLang()}`).catch(() => null),
       ]);
       setBanners(ev.banners);
       setCoopEvents(coop.events);
       setCoopEventId(coop.currentId);
       setCoopDay(coop.day);
+      setSoloRaids(solo?.seasons ?? []);
+      setSoloRaidId(solo?.currentId ?? 0);
+      setSoloRaidEnabled(solo?.enabled ?? true);
       setMuseumStages(stages);
       if (stages.length > 0 && museumStageId() === 0) setMuseumStageId(stages[0].id);
     } catch (err) {
@@ -638,6 +647,15 @@ export default function GMApp() {
     try {
       await api('POST', '/adminapi/coop', { eventId: coopEventId(), day: coopDay() });
       notify(tr('Operación coordinada guardada. Vuelve a entrar al lobby del juego.'));
+    } catch (err) {
+      notify(String(err), true);
+    }
+  }
+
+  async function saveSoloRaid() {
+    try {
+      await api('POST', '/adminapi/soloRaid', { soloRaidId: soloRaidId(), enabled: soloRaidEnabled() });
+      notify(tr('Solo Raid guardado. Vuelve a entrar al lobby del juego.'));
     } catch (err) {
       notify(String(err), true);
     }
@@ -1055,7 +1073,7 @@ export default function GMApp() {
                           <input type="checkbox" class="accent-[#e5b94c]" checked={editOutpostConstruction()} onChange={(e) => setEditOutpostConstruction(e.currentTarget.checked)} /> {tr('Completar construcciones al cargar Outpost o Lobby')}
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                          <input type="checkbox" class="accent-[#e5b94c]" checked={editLoginStamp()} onChange={(e) => setEditLoginStamp(e.currentTarget.checked)} /> {tr('Completar asistencia de Login Stamp')}
+                          <input type="checkbox" class="accent-[#e5b94c]" checked={editLoginStamps()} onChange={(e) => setEditLoginStamps(e.currentTarget.checked)} /> {tr('Todos los días de asistencia disponibles')}
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
                           <input type="checkbox" class="accent-[#e5b94c]" checked={editFixedSocialPoints()} onChange={(e) => setEditFixedSocialPoints(e.currentTarget.checked)} /> {tr('Puntos sociales fijos al recibir en lote')}
@@ -1456,6 +1474,23 @@ export default function GMApp() {
                 </label>
                 <button class="primary-button w-full" onClick={saveCoop}>{tr('Guardar coop')}</button>
               </section>
+
+              <Show when={soloRaids().length > 0}>
+              <section class="surface-card p-5 space-y-3">
+                <h3 class="card-title">{tr('Solo Raid')}</h3>
+                <label class="flex items-center gap-2 text-xs text-ice-300 cursor-pointer">
+                  <input type="checkbox" class="accent-[#e5b94c]" checked={soloRaidEnabled()} onChange={(e) => setSoloRaidEnabled(e.currentTarget.checked)} />
+                  {tr('Solo Raid abierto')}
+                </label>
+                <select class="input-field w-full" disabled={!soloRaidEnabled()} value={soloRaidId()} onChange={(e) => setSoloRaidId(Number(e.currentTarget.value))}>
+                  <For each={soloRaids()}>
+                    {(s) => <option value={s.id} selected={s.id === soloRaidId()}>{(s.boss || tr('Temporada'))} (#{s.id})</option>}
+                  </For>
+                </select>
+                <p class="text-xs text-ice-500">{tr('Se aplica a todas las cuentas. Cada temporada guarda su propio progreso.')}</p>
+                <button class="primary-button w-full" onClick={saveSoloRaid}>{tr('Guardar Solo Raid')}</button>
+              </section>
+              </Show>
 
               <section class="surface-card p-5 space-y-3">
                 <h3 class="card-title">{tr('Solo Raid Museum')}</h3>

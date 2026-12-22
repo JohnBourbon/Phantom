@@ -514,6 +514,41 @@ public partial class AdminApiController
         public int Day { get; set; } = 1;
     }
 
+    [HttpGet("soloRaid")]
+    public IActionResult GetSoloRaid()
+    {
+        if (!CheckAuth(HttpContext)) return Unauthorized(new { error = "unauthorized" });
+        var seasons = LobbyServer.Soloraid.SoloRaidHelper.GetSeasons().Select(season =>
+        {
+            string boss = !string.IsNullOrWhiteSpace(season.Preset.WaveName) ? LookupRealName(season.Preset.WaveName) : "";
+            return new { id = season.Raid.Id, boss = boss.Contains(':') ? "" : boss };
+        }).ToList();
+        return Ok(new
+        {
+            currentId = LobbyServer.Soloraid.SoloRaidHelper.GetRaidId(),
+            enabled = LobbyServer.Soloraid.SoloRaidHelper.IsOpen,
+            seasons
+        });
+    }
+
+    [HttpPost("soloRaid")]
+    public IActionResult SetSoloRaid([FromBody] GmSoloRaidRequest req)
+    {
+        if (!CheckAuth(HttpContext)) return Unauthorized(new { error = "unauthorized" });
+        if (req.SoloRaidId != 0 && !LobbyServer.Soloraid.SoloRaidHelper.GetSeasons().Any(season => season.Raid.Id == req.SoloRaidId))
+            return BadRequest(new { error = "not a Solo Raid season" });
+        JsonDb.Instance.SoloRaidId = req.SoloRaidId;
+        JsonDb.Instance.SoloRaidClosed = !req.Enabled;
+        JsonDb.Save();
+        return Ok(new { ok = true });
+    }
+
+    public class GmSoloRaidRequest
+    {
+        public int SoloRaidId { get; set; }
+        public bool Enabled { get; set; } = true;
+    }
+
     [HttpPut("events")]
     public IActionResult UpdateEvents([FromBody] GmEventsUpdateRequest req)
     {

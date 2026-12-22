@@ -49,10 +49,7 @@ public class UsePiece : LobbyMessage
 
             if (user.GetCharacter(character.Id) is CharacterModel ownedCharacter)
             {
-                // If the character already exists, we can increase its piece count
-                int maxLimitBroken = GetValueByRarity(character.OriginalRare, 0, 2, 11);
-                bool canIncreaseItem = character.OriginalRare != OriginalRareType.R && ownedCharacter.Grade + (spareItem?.Count ?? 0) < maxLimitBroken;
-                if (canIncreaseItem)
+                if (RewardUtils.CanGrantSpareBody(user, character, ownedCharacter))
                 {
                     if (spareItem != null)
                     {
@@ -101,7 +98,7 @@ public class UsePiece : LobbyMessage
                 });
                 reward.Character.Add(new NetCharacterData
                 {
-                    Csn = user.GenerateUniqueCharacterId(),
+                    Csn = csn,
                     Tid = character.Id,
                 });
                 user.Characters.Add(new CharacterModel

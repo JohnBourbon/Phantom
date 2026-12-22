@@ -97,6 +97,11 @@ public class EventData
     public int LastDay { get; set; } = 0;
     public int FreeTicket { get; set; } = 0;
 }
+public class EventStoryTicketData
+{
+    public int LastDay { get; set; }
+    public int FreeTickets { get; set; }
+}
 public class EventCollectData
 {
     public int EventCollectManagerId { get; set; }
@@ -215,6 +220,8 @@ public class SimRoomData
     public int CurrentChapter { get; set; }
     public List<int> Buffs { get; set; } = [];
     public List<int> LegacyBuffs { get; set; } = [];
+    // Saved legacy buffs removed from the current run.
+    public HashSet<int> RemovedLegacyBuffs { get; set; } = [];
     public List<SimRoomEvent> Events { get; set; } = [];
     public List<SimRoomCharacterHp> RemainingHps { get; set; } = [];
     public List<SimRoomChapterInfo> ReceivedRewardChapters { get; set; } = [];
@@ -522,6 +529,7 @@ public class PassData
     public int PassSkipCount { get; set; } = 0;
     public bool PremiumActive { get; set; } = false;
     public string LastCompleteAt { get; set; } = "";
+    public int? MissionDay { get; set; }
     public List<PassRankData> PassRankList { get; set; } = [];
     public List<PassMissionData> PassMissionList { get; set; } = [];
 }

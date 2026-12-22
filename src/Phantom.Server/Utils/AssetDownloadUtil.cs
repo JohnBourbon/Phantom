@@ -14,9 +14,43 @@ public class AssetDownloadUtil
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> DownloadLocks = new();
 
     private static string? CloudIp;
+
+    // After the CDN could not be reached (no internet), do not try again for a while: the game
+    // waits for every answer, so without this each missing file would cost a full timeout.
+    private static readonly TimeSpan OfflineRetry = TimeSpan.FromSeconds(20);
+    private static long OfflineUntil;
+
+    /// <summary>latest-*.txt changes on the CDN under the same name; everything else is immutable.</summary>
+    private static bool IsVersionList(string path)
+    {
+        string name = Path.GetFileName(path);
+        return name.StartsWith("latest-", StringComparison.Ordinal) && name.EndsWith(".txt", StringComparison.Ordinal);
+    }
+
+    private static async Task<HttpResponseMessage?> SendToCdnAsync(string path, string? range, CancellationToken cancellationToken)
+    {
+        if (Environment.TickCount64 < Interlocked.Read(ref OfflineUntil)) return null;
+        using CancellationTokenSource connect = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        connect.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            CloudIp ??= await GetIpAsync("cloud.nikke-kr.com");
+            using HttpRequestMessage request = new(HttpMethod.Get, "https://" + CloudIp + "/" + path);
+            request.Headers.TryAddWithoutValidation("host", "cloud.nikke-kr.com");
+            if (range != null) request.Headers.TryAddWithoutValidation("Range", range);
+            return await AssetDownloader.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, connect.Token);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            CloudIp = null;
+            Interlocked.Exchange(ref OfflineUntil, Environment.TickCount64 + (long)OfflineRetry.TotalMilliseconds);
+            Console.WriteLine("The NIKKE CDN is not reachable, using local files only: " + ex.Message);
+            return null;
+        }
+    }
     public static async Task<string?> DownloadOrGetFileAsync(string url, CancellationToken cancellationToken)
     {
-        string rawUrl = url.Replace("https://cloud.nikke-kr.com/", "");
+        string rawUrl = url.Replace("https://cloud.nikke-kr.com/", "").TrimStart('/');
         string targetFile = Program.GetCachePathForPath(rawUrl);
         string? targetDir = Path.GetDirectoryName(targetFile);
         if (targetDir == null)
@@ -27,7 +61,8 @@ public class AssetDownloadUtil
         Directory.CreateDirectory(targetDir);
 
         // Fast path: file already fully cached.
-        if (File.Exists(targetFile))
+        bool refresh = IsVersionList(rawUrl);
+        if (!refresh && File.Exists(targetFile))
             return targetFile;
 
         SemaphoreSlim gate = DownloadLocks.GetOrAdd(targetFile, _ => new SemaphoreSlim(1, 1));
@@ -35,16 +70,13 @@ public class AssetDownloadUtil
         try
         {
             // Another request may have finished the download while we waited.
-            if (File.Exists(targetFile))
+            if (!refresh && File.Exists(targetFile))
                 return targetFile;
 
             Logging.WriteLine("Game is requesting " + targetFile);
-            CloudIp ??= await GetIpAsync("cloud.nikke-kr.com");
-
-            Uri requestUri = new("https://" + CloudIp + "/" + rawUrl);
-            using HttpRequestMessage request = new(HttpMethod.Get, requestUri);
-            request.Headers.TryAddWithoutValidation("host", "cloud.nikke-kr.com");
-            using HttpResponseMessage response = await AssetDownloader.SendAsync(request, cancellationToken);
+            using HttpResponseMessage? response = await SendToCdnAsync(rawUrl, null, cancellationToken);
+            if (response == null)
+                return File.Exists(targetFile) ? targetFile : null;
             if (response.StatusCode == HttpStatusCode.OK)
             {
                 // Download to a temp file first, then atomically move into place so the
@@ -58,16 +90,22 @@ public class AssetDownloadUtil
                     }
                     File.Move(tempFile, targetFile, overwrite: true);
                 }
-                catch
+                catch (Exception ex)
                 {
                     if (File.Exists(tempFile)) { try { File.Delete(tempFile); } catch { } }
+                    // The connection dropped half way: keep whatever complete copy there was.
+                    if (ex is HttpRequestException or IOException && !cancellationToken.IsCancellationRequested)
+                    {
+                        Console.WriteLine("Failed to download " + url + ": " + ex.Message);
+                        return File.Exists(targetFile) ? targetFile : null;
+                    }
                     throw;
                 }
             }
             else
             {
                 Console.WriteLine("Failed to download " + url + " with status code " + response.StatusCode);
-                return null;
+                return File.Exists(targetFile) ? targetFile : null;
             }
         }
         finally
@@ -80,7 +118,16 @@ public class AssetDownloadUtil
 
     public static async Task HandleReq(HttpContext context, string all)
     {
-        string? targetFile = await DownloadOrGetFileAsync(context.Request.Path.Value ?? "", CancellationToken.None);
+        string path = (context.Request.Path.Value ?? "").TrimStart('/');
+        string range = context.Request.Headers.Range.ToString();
+        if (range.Length > 0 && !File.Exists(Program.GetCachePathForPath(path)))
+        {
+            // Pieces of the big resource files: pass them through instead of downloading it all first.
+            await PassThroughAsync(context, path, range);
+            return;
+        }
+
+        string? targetFile = await DownloadOrGetFileAsync(path, CancellationToken.None);
 
         if (targetFile != null)
         {
@@ -94,9 +141,27 @@ public class AssetDownloadUtil
             context.Response.StatusCode = 404;
     }
 
+    private static async Task PassThroughAsync(HttpContext context, string path, string range)
+    {
+        using HttpResponseMessage? response = await SendToCdnAsync(path, range, context.RequestAborted);
+        if (response == null)
+        {
+            context.Response.StatusCode = 404;
+            return;
+        }
+        context.Response.StatusCode = (int)response.StatusCode;
+        context.Response.ContentLength = response.Content.Headers.ContentLength;
+        if (response.Content.Headers.ContentRange is { } contentRange)
+            context.Response.Headers.ContentRange = contentRange.ToString();
+        if (response.Content.Headers.ContentType is { } contentType)
+            context.Response.ContentType = contentType.ToString();
+        await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+    }
+
     public static async Task<string> GetIpAsync(string query)
     {
-        LookupClient lookup = new();
+        // DnsClient asks the DNS servers directly, so the hosts entries that point the game here do not apply.
+        LookupClient lookup = new(new LookupClientOptions { Timeout = TimeSpan.FromSeconds(3), Retries = 1 });
         IDnsQueryResponse result = await lookup.QueryAsync(query, QueryType.A);
 
         DnsClient.Protocol.ARecord? record = result.Answers.ARecords().FirstOrDefault();
