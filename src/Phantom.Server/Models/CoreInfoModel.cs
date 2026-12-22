@@ -15,6 +15,10 @@ public class CoreInfo
     public int CoopEventId { get; set; }
     /// <summary>Which day of the co-op event is running (its daily rules change by day).</summary>
     public int CoopEventDay { get; set; } = 1;
+    /// <summary>Solo Raid season chosen in GM Tools (SoloRaidManagerTable id); 0 = the newest one.</summary>
+    public int SoloRaidId { get; set; }
+    /// <summary>True when Solo Raid is closed from GM Tools.</summary>
+    public bool SoloRaidClosed { get; set; }
     // Union Raid progress per union, keyed by union number.
     public Dictionary<int, Phantom.Server.Services.UnionRaidGuildState> UnionRaids { get; set; } = [];
     // Last season tier of each union (UnionRaidRankingTierTable id), keyed by union number.

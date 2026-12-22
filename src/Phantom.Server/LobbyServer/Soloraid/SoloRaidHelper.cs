@@ -25,6 +25,8 @@ public class SoloRaidHelper
         lock (user)
         {
             int activeRaidId = GetRaidId();
+            if (!IsOpen)
+                return false;
             if (raidId != 0 && raidId != activeRaidId)
                 return false;
 
@@ -46,7 +48,7 @@ public class SoloRaidHelper
         if (raidId == 0) raidId = GetRaidId();
 
         var preset = GetPreset(raidId, raidLevel);
-        if (raidId != GetRaidId() || preset == null)
+        if (!IsOpen || raidId != GetRaidId() || preset == null)
             return -1;
 
         var raid = GetSoloRaidData(user, raidId, isAdd: true)!;
@@ -393,7 +395,7 @@ public class SoloRaidHelper
     {
         if (raidId == 0) raidId = GetRaidId();
         response.PeriodResult = SoloRaidPeriodResult.Failure;
-        if (raidId != GetRaidId() || clearCount <= 0)
+        if (!IsOpen || raidId != GetRaidId() || clearCount <= 0)
             return;
 
         var raid = GetSoloRaidData(user, raidId);
@@ -537,7 +539,8 @@ public class SoloRaidHelper
     /// <returns></returns>
     public static NetSoloRaidPeriodData GetSoloRaidPeriod()
     {
-        DateTime utcNow = DateTime.UtcNow.Date;
+        // Closed from GM Tools: every date is in the past, as after a season ends.
+        DateTime utcNow = DateTime.UtcNow.Date.AddDays(IsOpen ? 0 : -30);
         return new NetSoloRaidPeriodData
         {
             VisibleDate = utcNow.AddDays(-10).Ticks,
@@ -563,8 +566,28 @@ public class SoloRaidHelper
         return monster.StatenhanceId;
     }
 
+    /// <summary>
+    /// The season being played: the one chosen in GM Tools, or the newest one.
+    /// </summary>
     public static int GetRaidId()
     {
-        return GameData.Instance.SoloRaidManagerTable.Keys.Max();
+        int chosen = JsonDb.Instance?.SoloRaidId ?? 0;
+        return GameData.Instance.SoloRaidManagerTable.ContainsKey(chosen)
+            ? chosen
+            : GameData.Instance.SoloRaidManagerTable.Keys.Max();
+    }
+
+    public static bool IsOpen => !(JsonDb.Instance?.SoloRaidClosed ?? false);
+
+    /// <summary>
+    /// The seasons that have battles, newest first, with their hardest wave (used to name the boss).
+    /// </summary>
+    public static IEnumerable<(SoloRaidManagerRecord Raid, SoloRaidPresetRecord Preset)> GetSeasons()
+    {
+        var presets = GameData.Instance.SoloRaidPresetTable.Values.ToLookup(preset => preset.PresetGroupId);
+        return GameData.Instance.SoloRaidManagerTable.Values
+            .Where(raid => presets.Contains(raid.MonsterPreset))
+            .OrderByDescending(raid => raid.Id)
+            .Select(raid => (raid, presets[raid.MonsterPreset].MaxBy(preset => preset.WaveOrder)!));
     }
 }
