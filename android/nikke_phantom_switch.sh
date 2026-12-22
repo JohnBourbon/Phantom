@@ -52,6 +52,8 @@ turn_off() {
     while read -r r; do eval iptables -t nat $r; done
   ip6tables -S OUTPUT | grep -e "--dport 53" | grep REJECT | sed 's/^-A/-D/' |
     while read -r r; do eval ip6tables $r; done
+  N=$(pidof netd | cut -d' ' -f1)
+  nsenter -t "$N" -m -- grep -q nk_hosts /proc/self/mountinfo 2>/dev/null && nsenter -t "$N" -m -- umount /system/etc/hosts
   D=$(libdir); [ "$(sha "$D/libsodium.so")" = "$(sha $SOD/libsodium_phantom.so)" ] && put_lib $SOD/libsodium_orig.so
   [ -n "$STATE" ] && reconnect
   echo "$(date) Phantom OFF (official)" >> $LOG

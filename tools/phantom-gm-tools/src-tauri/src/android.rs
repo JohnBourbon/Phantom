@@ -50,6 +50,8 @@ pub struct AndroidStatus {
     pub termux_installed: bool,
     pub server_deployed: bool,
     pub server_running: bool,
+    /// The phone's server has everything NIKKE asks for at startup: it opens with no internet.
+    pub offline_ready: bool,
 }
 
 fn new_cmd(program: &str) -> Command {
@@ -173,6 +175,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
             termux_installed: false,
             server_deployed: false,
             server_running: false,
+            offline_ready: false,
         };
     };
 
@@ -204,6 +207,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
             termux_installed: false,
             server_deployed: false,
             server_running: false,
+            offline_ready: false,
         };
     }
 
@@ -226,6 +230,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
                     "echo MOD_PORT=$(grep -m1 '^PORT=' {m}/service.sh 2>/dev/null | cut -d= -f2 | awk '{{print $1}}');",
                     "{rf}echo SRV_BIN=$([ -x $R/root/phantom_server/Phantom.Server ] && echo 1 || echo 0);",
                     "echo SRV_RUN=$(pgrep -f '[P]hantom.Server --HttpsPort' | head -n1);",
+                    "echo OFFLINE=$(grep -c '\"Ready\":true' $R/root/phantom_server/cache/offline-status.json 2>/dev/null);",
                     "D=$(ls -d /data/app/*/com.proximabeta.nikke-*/lib/arm64 2>/dev/null | head -n1);",
                     "if [ -n \"$D\" ] && [ -f /data/adb/nikke_sodium/libsodium_phantom.so ]; then ",
                     "  H1=$(sha256sum \"$D/libsodium.so\" 2>/dev/null | awk '{{print $1}}');",
@@ -266,6 +271,7 @@ pub fn get_status(custom_adb: Option<&str>, preferred_serial: Option<&str>) -> A
         termux_installed: !kv("TERMUX").is_empty(),
         server_deployed: kv("SRV_BIN") == "1",
         server_running: !kv("SRV_RUN").is_empty(),
+        offline_ready: kv("OFFLINE") == "1",
     }
 }
 

@@ -87,6 +87,31 @@ update_dns() {
 }
 update_dns
 
+# Playing with no internet, with the server on this same phone. With no network Android asks no
+# DNS at all, but its resolver (netd) still reads the hosts file: give it NIKKE's names there.
+# That includes the resource CDN, whose version list and catalogs the server keeps a copy of.
+# With internet the file is taken away and everything works as usual.
+netd_ns() { nsenter -t "$(pidof netd | cut -d' ' -f1)" -m -- "$@" 2>/dev/null; }
+OFFLINE=0
+update_offline() {
+  [ "$SERVER" = "127.0.0.1" ] || return
+  NOW_OFF=0
+  if ! ip route get 1.1.1.1 >/dev/null 2>&1; then NOW_OFF=1
+  elif [ $((TICK % 100)) != 0 ]; then return
+  # Connected to a Wi-Fi without internet.
+  elif ! ping -c1 -W2 1.1.1.1 >/dev/null 2>&1 && ! ping -c1 -W2 8.8.8.8 >/dev/null 2>&1; then NOW_OFF=1; fi
+  [ "$NOW_OFF" = "$OFFLINE" ] && return
+  if [ "$NOW_OFF" = 1 ]; then
+    netd_ns grep -q nk_hosts /proc/self/mountinfo || netd_ns mount --bind /data/local/nk_hosts /system/etc/hosts || return
+  else
+    netd_ns umount /system/etc/hosts
+  fi
+  OFFLINE=$NOW_OFF
+  echo "$(date) offline mode: $OFFLINE" >> /data/local/tmp/nikke_phantom_route.log
+}
+# A previous run of this script may have left the file in place.
+netd_ns grep -q nk_hosts /proc/self/mountinfo && netd_ns umount /system/etc/hosts
+
 # drop names already cached with the official addresses
 for n in $(seq 99 200); do
   ndc resolver flushnet "$n" >/dev/null 2>&1
@@ -133,7 +158,7 @@ heal_dns() {
 DONE=""
 TICK=0
 while true; do
-  TICK=$((TICK+1)); [ $((TICK % 10)) = 0 ] && update_dns
+  TICK=$((TICK+1)); [ $((TICK % 10)) = 0 ] && { update_dns; update_offline; }
   [ $((TICK % 100)) = 0 ] && [ -z "$(pidof com.proximabeta.nikke)" ] && heal_dns
   for T in $(pidof com.proximabeta.nikke 2>/dev/null); do
     case " $DONE " in *" $T "*) continue;; esac

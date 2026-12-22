@@ -15,7 +15,8 @@ namespace Phantom.Server.Utils;
 /// </summary>
 public static class OfflineResources
 {
-    public const string PcPlatform = "StandaloneWindows64";
+    /// <summary>The client next to this server: the PC game on Windows, the Android one in Termux.</summary>
+    private static string Platform => OperatingSystem.IsWindows() ? "StandaloneWindows64" : "Android";
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     private static string StatusPath => Program.GetCachePathForPath("offline-status.json");
@@ -23,10 +24,10 @@ public static class OfflineResources
 
     public sealed record Status(bool Ready, string Version, string[] Missing);
 
-    /// <summary>Remembers the version a PC client asked for and prepares it in the background.</summary>
+    /// <summary>Remembers the version a client asked for and prepares it in the background.</summary>
     public static void OnClientVersion(string version)
     {
-        if (!OperatingSystem.IsWindows() || !IsVersion(version)) return;
+        if (!IsVersion(version)) return;
         _ = Task.Run(async () =>
         {
             try
@@ -42,10 +43,12 @@ public static class OfflineResources
         });
     }
 
-    /// <summary>Prepares the version of the game installed on this PC.</summary>
+    /// <summary>
+    /// Prepares the version of the game installed on this PC. On a phone the version is the one
+    /// NIKKE asked for the last time it opened with internet.
+    /// </summary>
     public static async Task PrepareInstalledAsync()
     {
-        if (!OperatingSystem.IsWindows()) return;
         try
         {
             string? version = FindInstalledVersion();
@@ -71,7 +74,7 @@ public static class OfflineResources
         await Gate.WaitAsync();
         try
         {
-            string root = GameConfig.Root.ResourceBaseURL.Replace("{Platform}", PcPlatform).TrimEnd('/') + "/pck/";
+            string root = GameConfig.Root.ResourceBaseURL.Replace("{Platform}", Platform).TrimEnd('/') + "/pck/";
             List<string> missing = [];
             string listName = $"latest-{version}.txt";
             string? list = await AssetDownloadUtil.DownloadOrGetFileAsync(root + listName, CancellationToken.None);
