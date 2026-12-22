@@ -5,10 +5,12 @@ public class EnterEventStoryStage : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqEnterEventStage req = await ReadData<ReqEnterEventStage>();
-        User user = GetUser();
-        ResEnterEventStage response = new();
-
-        await WriteDataAsync(response);
+        var req = await ReadData<ReqEnterEventStage>();
+        if (!EventBattle.Enter(GetUser(), req.EventId, req.StageId, req.TeamNumber))
+        {
+            ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+        await WriteDataAsync(new ResEnterEventStage());
     }
 }

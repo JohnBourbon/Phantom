@@ -1,5 +1,3 @@
-using Phantom.Server.Database;
-
 namespace Phantom.Server.LobbyServer.Lostsector;
 
 [GameRequest("/lostsector/fastclearstage")]
@@ -13,7 +11,6 @@ public class QuickClearStage : LobbyMessage
         ResFastClearLostSectorStage response = new();
 
         ClearStage.ClearLostSectorStage(user, req.StageId);
-        JsonDb.Save();
 
         await WriteDataAsync(response);
     }

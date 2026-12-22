@@ -9,25 +9,20 @@ public class ShowBattleReward : LobbyMessage
     {
         ReqShowOutpostBattleReward req = await ReadData<ReqShowOutpostBattleReward>();
         User user = GetUser();
+        user.ResetDataIfNeeded();
 
-        TimeSpan battleTime = DateTime.UtcNow - user.BattleTime;
-        long battleTimeMs = (long)(battleTime.TotalNanoseconds / 100);
-        long overBattleTime = battleTimeMs > 864000000000 ? battleTimeMs - 864000000000 : 0;
-
-        // TODO
-        if (overBattleTime > 864000000000)
-            overBattleTime = 0;
+        var battleTime = NetUtils.GetOutpostBattleTime(DateTime.UtcNow - user.BattleTime);
 
         ResShowOutpostBattleReward response = new()
         {
             OutpostBattleLevel = user.OutpostBattleLevel,
-            OutpostBattleTime = new NetOutpostBattleTime() { MaxBattleTime = 864000000000, MaxOverBattleTime = 12096000000000, BattleTime = battleTimeMs, OverBattleTime = 0 },
+            OutpostBattleTime = battleTime,
 
-            BattleTime = 0,
+            BattleTime = battleTime.BattleTime,
             FastBattleCount = user.ResetableData.WipeoutCount,
-            MaxBattleTime = 864000000000,
+            MaxBattleTime = battleTime.MaxBattleTime,
 
-            Reward = NetUtils.GetOutpostReward(user, battleTime)
+            Reward = NetUtils.GetAccumulatedOutpostReward(user, battleTime)
         };
         response.TimeRewardBuffs.AddRange(NetUtils.GetOutpostTimeReward(user));
 

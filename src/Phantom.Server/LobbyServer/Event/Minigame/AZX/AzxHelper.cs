@@ -14,87 +14,56 @@ public static class AzxHelper
 
     public static void AcquireReward(User user, ref NetRewardData reward, int azxId, RepeatedField<int> missionIds)
     {
-        log.Debug($"Acquiring reward for user {user.ID}, azxId: {azxId}, missionIds: {JsonConvert.SerializeObject(missionIds)}");
-        if (missionIds.Count == 0 || azxId == 0) return;
-        try
+        lock (user)
         {
-            var missions = GameData.Instance.EventAZXAppleGameMissionTable.Values.Where(x =>
-                x.MissionRewardId > 0 && missionIds.Contains(x.Id)).ToList();
-            if (missions.Count == 0) return;
-            List<Reward_Data> rewardDatas = [];
-            foreach (var mission in missions)
+            var manager = GameData.Instance.EventAZXAppleGameManagerTable.GetValueOrDefault(azxId);
+            if (manager == null) return;
+            var info = GetAzxInfo(user, azxId);
+            var view = new ResGetMiniGameAzxData();
+            GetAzxData(user, azxId, ref view);
+            foreach (int id in missionIds.Distinct())
             {
-                var rewardRecord = GameData.Instance.GetRewardTableEntry(mission.MissionRewardId);
-                if (rewardRecord is null || rewardRecord.Rewards.Length == 0) continue;
-                foreach (var rewardItem in rewardRecord.Rewards)
-                {
-                    if (rewardItem.RewardValue == 0) continue;
-                    int itemIndex = rewardDatas.FindIndex(x => x.RewardId == rewardItem.RewardId);
-                    if (itemIndex >= 0)
-                        rewardDatas[itemIndex].RewardValue += rewardItem.RewardValue;
-                    else
-                        rewardDatas.Add(rewardItem);
-                }
+                var mission = GameData.Instance.EventAZXAppleGameMissionTable.GetValueOrDefault(id);
+                var progress = view.AchievementMissionDataList.FirstOrDefault(x => x.MissionId == id);
+                if (mission == null || mission.GroupId != manager.MissionGroupId || progress == null ||
+                    progress.IsReceived || progress.Progress < mission.MissionConditionValue ||
+                    GameData.Instance.GetRewardTableEntry(mission.MissionRewardId) == null)
+                    continue;
+                reward.MergeFrom(RewardUtils.RegisterRewardsForUser(user, mission.MissionRewardId));
+                info.AchievementMissionDataList.RemoveAll(x => x.MissionId == id);
+                info.AchievementMissionDataList.Add(new AchievementMissionData { MissionId = id, IsReceived = true });
+                JsonDb.Save();
             }
-            foreach (var rewardData in rewardDatas)
-            {
-                RewardUtils.AddSingleObject(user, ref reward, rewardData.RewardId, rewardData.RewardType, rewardData.RewardValue);
-            }
-
-            var azxInfo = GetAzxInfo(user, azxId);
-            azxInfo.AchievementMissionDataList.AddRange(missionIds.Select(x =>
-                new AchievementMissionData() { MissionId = x, IsReceived = true }));
-
-            user.MiniGameAzxInfo[azxId] = azxInfo;
-            JsonDb.Save();
-        }
-        catch (Exception ex)
-        {
-            Logging.WriteLine($"Acquiring reward failed: {ex.Message}", LogType.Error);
         }
     }
 
     public static void GetRanking(User user, int azxId, ref ResGetMiniGameAzxRanking response)
     {
-        // ResGetMiniGameAzxRanking Fields
-        //  NetMiniGameAzxRankingData UserGuildRanking
-        //  RepeatedField<NetMiniGameAzxRankingData> GuildRankingList
-        // NetMiniGameAzxRankingData Fields
-        //  int Rank
-        //  NetMiniGameAzxScoreAndTime ScoreAndTime
-        //  NetWholeUserData User
-        //  NetMiniGameAzxScoreAndTime Fields
-        //      int Score
-        //      Google.Protobuf.WellKnownTypes.Duration TimeToScore
-
-        int dateDay = GetDateDay();
-        var azxInfo = GetAzxInfo(user, azxId);
-        var scoreData = azxInfo.ScoreDatas.Find(x => x.DateDay == dateDay && x.AzxId == azxId);
-        int score = scoreData?.HighScore ?? 0;
-        Duration timeToScore = scoreData?.HighScoreTime ?? new Duration() { Seconds = 0, Nanos = 0 };
-
-        response.UserGuildRanking = new NetMiniGameAzxRankingData()
+        var members = JsonDb.Instance.Users.Where(x => user.Guild.guildId > 0 &&
+            x.Guild.guildId == user.Guild.guildId).ToList();
+        var entries = members.Select(member =>
         {
-            Rank = 1,
-            ScoreAndTime = new NetMiniGameAzxScoreAndTime()
-            {
-                Score = score,
-                TimeToScore = timeToScore
-            },
-            User = LobbyHandler.CreateWholeUserDataFromDbUser(user.ID)
-        };
-        response.GuildRankingList.Add(new NetMiniGameAzxRankingData()
+            var best = GetAzxInfo(member, azxId).ScoreDatas.OrderByDescending(x => x.HighScore)
+                .ThenBy(x => x.HighScoreTime?.ToTimeSpan() ?? TimeSpan.MaxValue).FirstOrDefault();
+            return (Member: member, Score: best);
+        }).Where(x => x.Score != null).OrderByDescending(x => x.Score!.HighScore)
+            .ThenBy(x => x.Score!.HighScoreTime?.ToTimeSpan() ?? TimeSpan.MaxValue).ToList();
+        for (int i = 0; i < entries.Count; i++)
         {
-            Rank = 2,
-            ScoreAndTime = new NetMiniGameAzxScoreAndTime()
+            var entry = entries[i];
+            var net = new NetMiniGameAzxRankingData
             {
-                Score = 80000,
-                TimeToScore = new Duration() { Seconds = 118, Nanos = 432877000 }
-            },
-            User = LobbyHandler.CreateWholeUserDataFromDbUser(user.ID)
-        });
-
-        JsonDb.Save();
+                Rank = i + 1,
+                ScoreAndTime = new NetMiniGameAzxScoreAndTime
+                {
+                    Score = entry.Score!.HighScore,
+                    TimeToScore = entry.Score.HighScoreTime ?? new Duration()
+                },
+                User = LobbyHandler.CreateWholeUserDataFromDbUser(entry.Member.ID)
+            };
+            response.GuildRankingList.Add(net);
+            if (entry.Member.ID == user.ID) response.UserGuildRanking = net;
+        }
     }
 
     public static void FinishAzx(User user, ReqFinishMiniGameAzx req, ref ResFinishMiniGameAzx response)
@@ -117,6 +86,7 @@ public static class AzxHelper
             log.Debug($"Finishing AZX for user {user.ID}, data: {JsonConvert.SerializeObject(req)}");
             int dateDay = GetDateDay();
 
+            if (req.ScoreAndTime == null || req.ScoreAndTime.TimeToScore == null || req.ScoreAndTime.Score < 0) return;
             int score = req.ScoreAndTime.Score;
             Duration timeToScore = req.ScoreAndTime.TimeToScore;
 
@@ -124,8 +94,14 @@ public static class AzxHelper
             NetRewardData reward = new();
 
             var azxInfo = GetAzxInfo(user, req.AzxId);
+            var manager = GameData.Instance.EventAZXAppleGameManagerTable.GetValueOrDefault(req.AzxId);
+            if (manager == null || !azxInfo.AttemptActive ||
+                azxInfo.SelectedBoardId != req.PlayBoardId || azxInfo.SelectedCharacterId != req.PlayCharacterId ||
+                timeToScore.Seconds < 0 || timeToScore.Nanos < 0)
+                return;
+            azxInfo.AttemptActive = false;
 
-            if (req.CutSceneId > 0 && azxInfo.CutSceneDataList.Find(x => x.CutSceneId == req.CutSceneId) is null)
+            if (GameData.Instance.EventAZXAppleGameCutSceneTable.TryGetValue(req.CutSceneId, out var cutscene) && cutscene.GroupId == manager.CutSceneGroupId && azxInfo.CutSceneDataList.Find(x => x.CutSceneId == req.CutSceneId) is null)
             {
                 azxInfo.CutSceneDataList.Add(new CutSceneData() { CutSceneId = req.CutSceneId, IsNew = true });
             }
@@ -133,11 +109,11 @@ public static class AzxHelper
             var scoreDataIndex = azxInfo.ScoreDatas.FindIndex(x => x.DateDay == dateDay && x.AzxId == req.AzxId);
             if (scoreDataIndex >= 0)
             {
-                if (score > 10000 && !azxInfo.ScoreDatas[scoreDataIndex].IsDailyRewarded)
+                if ((long)azxInfo.ScoreDatas[scoreDataIndex].AccumulatedScore + score >= manager.DailyRewardScore && !azxInfo.ScoreDatas[scoreDataIndex].IsDailyRewarded)
                 {
                     azxInfo.ScoreDatas[scoreDataIndex].IsDailyRewarded = true;
                     dailyMissionData.IsDailyRewarded = true;
-                    RewardUtils.AddSingleCurrencyObject(user, ref reward, CurrencyType.FreeCash, 30);
+                    reward.MergeFrom(RewardUtils.RegisterRewardsForUser(user, manager.DailyRewardId));
                 }
                 azxInfo.ScoreDatas[scoreDataIndex].AccumulatedScore += score;
                 dailyMissionData.DailyAccumulatedScore = azxInfo.ScoreDatas[scoreDataIndex].AccumulatedScore;
@@ -145,8 +121,9 @@ public static class AzxHelper
                 {
                     response.IsNewHighScore = true;
                     azxInfo.ScoreDatas[scoreDataIndex].HighScore = score;
+                    azxInfo.ScoreDatas[scoreDataIndex].HighScoreTime = timeToScore;
                 }
-                if (azxInfo.ScoreDatas[scoreDataIndex].HighScoreTime.ToTimeSpan() > timeToScore.ToTimeSpan())
+                if (azxInfo.ScoreDatas[scoreDataIndex].HighScore == score && (azxInfo.ScoreDatas[scoreDataIndex].HighScoreTime == null || azxInfo.ScoreDatas[scoreDataIndex].HighScoreTime.ToTimeSpan() > timeToScore.ToTimeSpan()))
                 {
                     response.IsNewHighScoreTime = true;
                     azxInfo.ScoreDatas[scoreDataIndex].HighScoreTime = timeToScore;
@@ -155,11 +132,11 @@ public static class AzxHelper
             else
             {
                 bool isDailyRewarded = false;
-                if (score > 10000)
+                if (score >= manager.DailyRewardScore)
                 {
                     isDailyRewarded = true;
                     dailyMissionData.IsDailyRewarded = true;
-                    RewardUtils.AddSingleCurrencyObject(user, ref reward, CurrencyType.FreeCash, 30);
+                    reward.MergeFrom(RewardUtils.RegisterRewardsForUser(user, manager.DailyRewardId));
                 }
                 response.IsNewHighScoreTime = true;
                 response.IsNewHighScore = true;
@@ -188,6 +165,10 @@ public static class AzxHelper
                 azxInfo.SkillCount ??= [];
                 foreach (var item in req.SkillUseCountList)
                 {
+                    if (item.SkillUseCount < 0 ||
+                        !GameData.Instance.EventAZXAppleGameSkillTable.TryGetValue(item.SkillId, out var configuredSkill) ||
+                        configuredSkill.GroupId != manager.SkillGroupId)
+                        continue;
                     if (azxInfo.SkillCount.TryGetValue(item.SkillId, out var skillCount))
                         azxInfo.SkillCount[item.SkillId] = skillCount + item.SkillUseCount;
                     else
@@ -195,6 +176,8 @@ public static class AzxHelper
                 }
             }
 
+            dailyMissionData.IsDailyRewarded = azxInfo.ScoreDatas
+                .First(x => x.DateDay == dateDay && x.AzxId == req.AzxId).IsDailyRewarded;
             response.DailyMissionData = dailyMissionData;
             response.Reward = reward;
             // Save changes
@@ -213,6 +196,15 @@ public static class AzxHelper
         try
         {
             var azxInfo = GetAzxInfo(user, azxId);
+            var manager = GameData.Instance.EventAZXAppleGameManagerTable.GetValueOrDefault(azxId);
+            var board = GameData.Instance.EventAZXAppleGameBoardTable.GetValueOrDefault(playBoardId);
+            var character = GameData.Instance.EventAZXAppleGameCharacterTable.GetValueOrDefault(playCharacterId);
+            long score = azxInfo.ScoreDatas.Sum(x => (long)x.AccumulatedScore);
+            if (manager == null || board == null || character == null ||
+                board.GroupId != manager.BoardGroupId || character.GroupId != manager.CharacterGroupId ||
+                score < board.BoardOpenScore || score < character.CharacterOpenScore)
+                return;
+            azxInfo.AttemptActive = true;
             azxInfo.SelectedBoardId = playBoardId;
             azxInfo.SelectedCharacterId = playCharacterId;
             user.MiniGameAzxInfo[azxId] = azxInfo;
@@ -238,7 +230,8 @@ public static class AzxHelper
         try
         {
             // AchievementMissionDataList
-            var missions = GameData.Instance.EventAZXAppleGameMissionTable.Values.ToList();
+            var manager = GameData.Instance.EventAZXAppleGameManagerTable.GetValueOrDefault(azxId);
+            var missions = GameData.Instance.EventAZXAppleGameMissionTable.Values.Where(x => manager != null && x.GroupId == manager.MissionGroupId).ToList();
 
             foreach (var mission in missions)
             {
@@ -409,6 +402,9 @@ public static class AzxHelper
         {
 
             var azxInfo = GetAzxInfo(user, azxId);
+            var board = GameData.Instance.EventAZXAppleGameBoardTable.GetValueOrDefault(boardId);
+            if (board == null || azxInfo.ScoreDatas.Sum(x => (long)x.AccumulatedScore) < board.BoardOpenScore)
+                return;
             azxInfo.ConditionalBoardDataList ??= [];
             log.Debug($"Board data before: {JsonConvert.SerializeObject(azxInfo.ConditionalBoardDataList)}");
             var itemIndex = azxInfo.ConditionalBoardDataList.FindIndex(x => x.BoardId == boardId);
@@ -435,6 +431,9 @@ public static class AzxHelper
         try
         {
             var azxInfo = GetAzxInfo(user, azxId);
+            var skill = GameData.Instance.EventAZXAppleGameSkillTable.GetValueOrDefault(skillId);
+            if (skill == null || azxInfo.SkillCount.Values.Sum(x => (long)x) < skill.SkillOpenUseValue)
+                return;
             azxInfo.ConditionalSkillDataList ??= [];
             log.Debug($"Skill data before: {JsonConvert.SerializeObject(azxInfo.ConditionalSkillDataList)}");
             var itemIndex = azxInfo.ConditionalSkillDataList.FindIndex(x => x.SkillId == skillId);
@@ -461,6 +460,9 @@ public static class AzxHelper
         try
         {
             var azxInfo = GetAzxInfo(user, azxId);
+            var character = GameData.Instance.EventAZXAppleGameCharacterTable.GetValueOrDefault(characterId);
+            if (character == null || azxInfo.ScoreDatas.Sum(x => (long)x.AccumulatedScore) < character.CharacterOpenScore)
+                return;
             azxInfo.ConditionalCharacterDataList ??= [];
             log.Debug($"Character data before: {JsonConvert.SerializeObject(azxInfo.ConditionalCharacterDataList)}");
             var itemIndex = azxInfo.ConditionalCharacterDataList.FindIndex(x => x.CharacterId == characterId);
@@ -533,7 +535,7 @@ public static class AzxHelper
         {
             log.Debug($"Creating new AZX info for {azxId}");
             user.MiniGameAzxInfo.TryAdd(azxId, new MiniGameAzxData() { });
-            azxInfo = new MiniGameAzxData() { };
+            azxInfo = user.MiniGameAzxInfo[azxId];
         }
         log.Debug($"Getting AZX info for {azxId}, data: {JsonConvert.SerializeObject(azxInfo)}");
         return azxInfo;

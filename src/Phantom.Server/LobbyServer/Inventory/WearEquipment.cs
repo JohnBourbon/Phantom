@@ -8,36 +8,18 @@ public class WearEquipment : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqWearEquipment req = await ReadData<ReqWearEquipment>();
-        User user = GetUser();
+        var req = await ReadData<ReqWearEquipment>();
+        var user = GetUser();
+        var response = new ResWearEquipment();
 
-        ResWearEquipment response = new();
-
-        int pos = NetUtils.GetItemPos(user, req.Isn);
-
-        // unequip old item
-
-        foreach (DbItemData item in user.Items.ToArray())
+        lock (user)
         {
-            if (item.Csn == req.Csn && item.Position == pos)
-            {
-                item.Csn = 0;
-            }
+            Dictionary<long, DbItemData> changed = [];
+            EquipmentTransfer.Equip(user, req.Isn, req.Csn, changed);
+            response.Items.AddRange(changed.Values.Select(NetUtils.ToNet));
+            JsonDb.Save();
         }
 
-        foreach (DbItemData item in user.Items.ToArray())
-        {
-            if (item.Isn == req.Isn)
-            {
-                // update character Id
-                item.Csn = req.Csn;
-                item.Position = pos;
-                response.Items.Add(NetUtils.ToNet(item));
-                break;
-            }
-        }
-
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

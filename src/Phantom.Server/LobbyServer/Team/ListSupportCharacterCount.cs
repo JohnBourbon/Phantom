@@ -1,5 +1,4 @@
 namespace Phantom.Server.LobbyServer.Team;
-using Phantom.Server.Utils;
 
 [GameRequest("/team/support-character/list-used-count")]
 public class ListSupportCharacterCount : LobbyMessage
@@ -8,13 +7,10 @@ public class ListSupportCharacterCount : LobbyMessage
     {
         ReqListSupportCharacterUsedCount req = await ReadData<ReqListSupportCharacterUsedCount>();
 
-        ResListSupportCharacterUsedCount response = new();
-
-        // TODO: Limit temportary participation
-        foreach (int item in req.TeamTypeList)
-        {
-            Logging.WriteLine("support character used: " + item, LogType.Debug);
-        }
+        var user = GetUser();
+        ResListSupportCharacterUsedCount response;
+        lock (user)
+            response = SupportCharacterUsage.List(user, req.TeamTypeList);
         await WriteDataAsync(response);
     }
 }

@@ -6,6 +6,7 @@ use tauri::State;
 use url::Url;
 
 mod activator;
+mod android;
 mod cert_bundle;
 mod launcher;
 mod updater;
@@ -429,8 +430,155 @@ fn pick_server_exe(title: String) -> Option<String> {
         .map(|p| p.to_string_lossy().to_string())
 }
 
+#[tauri::command]
+fn pick_json_file(title: String) -> Option<String> {
+    rfd::FileDialog::new()
+        .set_title(&title)
+        .add_filter("JSON", &["json"])
+        .pick_file()
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn android_status(
+    adb_path: Option<String>,
+    serial: Option<String>,
+) -> android::AndroidStatus {
+    android::get_status(adb_path.as_deref(), serial.as_deref())
+}
+
+#[tauri::command]
+fn android_install_module(
+    adb_path: Option<String>,
+    serial: String,
+    server_ip: String,
+    port: u16,
+    remote_ip: String,
+    patch_sodium: bool,
+) -> Result<String, String> {
+    android::install_module(
+        adb_path.as_deref(),
+        &serial,
+        &server_ip,
+        port,
+        &remote_ip,
+        patch_sodium,
+    )
+}
+
+#[tauri::command]
+fn android_patch_sodium(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android::patch_device_sodium_cmd(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command]
+fn android_restore_sodium(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android::restore_sodium(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command]
+fn android_uninstall_module(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android::uninstall_module(adb_path.as_deref(), &serial)
+}
+
+/// Progress of the phone server setup (shown in the Android panel).
+#[derive(Default)]
+struct PhoneJob(updater::UpdaterState);
+
+/// One button: builds the server for Android, installs Termux if missing, sets up Debian,
+/// installs and starts the server on the phone, and points the module at it (127.0.0.1).
+#[tauri::command]
+async fn android_setup_phone_server(
+    job: State<'_, PhoneJob>,
+    adb_path: Option<String>,
+    serial: String,
+) -> Result<String, String> {
+    use std::sync::atomic::Ordering;
+    let st = &job.0;
+    if st.busy.swap(true, Ordering::SeqCst) {
+        return Err("Ya hay una instalación en curso.".to_string());
+    }
+    if let Ok(mut l) = st.log.lock() {
+        l.clear();
+    }
+    let result = async {
+        let build = updater::build_android_server(st).await?;
+        let (a, sr) = (adb_path.clone(), serial.clone());
+        let has_termux = tauri::async_runtime::spawn_blocking(move || android::termux_installed(a.as_deref(), &sr))
+            .await
+            .map_err(|e| e.to_string())?;
+        if !has_termux {
+            let apk = updater::download_termux_apk(st).await?;
+            st.push("• Instalando Termux en el teléfono...");
+            let (a, sr) = (adb_path.clone(), serial.clone());
+            tauri::async_runtime::spawn_blocking(move || android::install_apk(a.as_deref(), &sr, &apk))
+                .await
+                .map_err(|e| e.to_string())??;
+        }
+        let key = updater::game_key_path();
+        if key.is_none() {
+            st.push("⚠ Este PC no tiene gamecommon.json: el servidor del teléfono lo buscará solo.");
+        }
+        let log = std::sync::Arc::clone(&st.log);
+        let (a, sr) = (adb_path.clone(), serial.clone());
+        let msg = tauri::async_runtime::spawn_blocking(move || {
+            let push = |line: String| {
+                if let Ok(mut l) = log.lock() {
+                    l.push(line);
+                }
+            };
+            android::setup_phone_server(a.as_deref(), &sr, &build, key.as_deref(), &push)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        st.push(format!("✔ {msg}"));
+        st.push("• Conectando el módulo de NIKKE al servidor del teléfono...");
+        let (a, sr) = (adb_path.clone(), serial.clone());
+        let m = tauri::async_runtime::spawn_blocking(move || android::install_module(a.as_deref(), &sr, "127.0.0.1", 8443, "", true))
+            .await
+            .map_err(|e| e.to_string())??;
+        Ok::<String, String>(format!("{msg} {m}"))
+    }
+    .await;
+    match &result {
+        Ok(_) => st.push("✔ Listo: abre NIKKE en el teléfono."),
+        Err(e) => st.push(format!("✖ {e}")),
+    }
+    st.busy.store(false, Ordering::SeqCst);
+    result
+}
+
+#[tauri::command]
+fn android_phone_log(job: State<'_, PhoneJob>) -> Vec<String> {
+    updater::log_lines(&job.0)
+}
+
+#[tauri::command]
+fn android_start_termux_server(
+    adb_path: Option<String>,
+    serial: String,
+    port: u16,
+) -> Result<String, String> {
+    android::start_termux_server(adb_path.as_deref(), &serial, port)
+}
+
+#[tauri::command]
+fn android_stop_termux_server(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android::stop_termux_server(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command]
+fn android_termux_logs(adb_path: Option<String>, serial: String) -> Result<Vec<String>, String> {
+    android::get_termux_logs(adb_path.as_deref(), &serial)
+}
+
 fn main() {
     selfupdate::cleanup();
+    // Port 443 is only forwarded to a remote server while GM Tools is open: drop any forward left
+    // by an earlier run, then add it back if the saved settings point at a remote server, so the
+    // game can still be opened from its own launcher. It is removed again when GM Tools closes.
+    activator::remove_forward();
+    let _ = activator::ensure_forward(&activator::load_settings());
     let client = Client::builder()
         .danger_accept_invalid_certs(true)
         .build()
@@ -440,6 +588,7 @@ fn main() {
         .manage(HttpState { client })
         .manage(activator::ServerProcessState::default())
         .manage(updater::UpdaterState::default())
+        .manage(PhoneJob::default())
         .invoke_handler(tauri::generate_handler![
             save_gm_token,
             gm_self_update_check,
@@ -464,9 +613,25 @@ fn main() {
             get_server_logs,
             pick_folder,
             pick_server_exe,
+            pick_json_file,
             pick_remote_ca,
             clear_remote_ca,
+            android_status,
+            android_install_module,
+            android_patch_sodium,
+            android_restore_sodium,
+            android_uninstall_module,
+            android_setup_phone_server,
+            android_phone_log,
+            android_start_termux_server,
+            android_stop_termux_server,
+            android_termux_logs,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Phantom GM Tools");
+        .build(tauri::generate_context!())
+        .expect("error while building Phantom GM Tools")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                activator::remove_forward();
+            }
+        });
 }

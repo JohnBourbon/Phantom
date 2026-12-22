@@ -14,16 +14,21 @@ public class SetDamage : LobbyMessage
 
         ResSetSoloRaidDamage response = new();
 
-        try
+        lock (user)
         {
-            SoloRaidHelper.SetDamage(user, ref response, req);
-        }
-        catch (Exception ex)
-        {
-            Logging.WriteLine($"SetDamage Error: {ex.Message}", LogType.Error);
+            try
+            {
+                SoloRaidHelper.SetDamage(user, ref response, req);
+            }
+            catch (Exception ex)
+            {
+                response.PeriodResult = SoloRaidPeriodResult.Failure;
+                Logging.WriteLine($"SetDamage Error: {ex.Message}", LogType.Error);
+            }
+
+            JsonDb.Save();
         }
 
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

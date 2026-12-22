@@ -91,15 +91,13 @@ public static class CoopHubs
 
     // ---------------- IPartyHub ----------------
     private static readonly ConcurrentDictionary<string, object?[]> PartyPlayers = new(); // key room/usn -> PartyPlayerShareInfo
-    private static readonly ConcurrentDictionary<string, (long leader, bool isPublic)> PartyMeta = new();
 
     private static object?[] PartyData(string room)
     {
         var party = PartyManager.Get(room);
         var infos = PartyPlayers.Where(kv => kv.Key.StartsWith(room + "/")).Select(kv => kv.Value)
             .OrderBy(p => Mp.I(p[1])).Cast<object?>().ToArray();
-        (long leader, bool isPublic) meta = PartyMeta.TryGetValue(room, out var m) ? m : ((long)(party?.Leader ?? 0), true);
-        return [infos, meta.leader, meta.isPublic];
+        return [infos, (long)(party?.Leader ?? 0), party?.IsPublic ?? true];
     }
 
     private static async Task<object?> Party(HubConnection c, string name, object? a)
@@ -108,14 +106,15 @@ public static class CoopHubs
         {
             case "JoinAsync":
             {
-                string room = Mp.S(Mp.At(a, 0)); c.Usn = Mp.L(Mp.At(a, 1));
+                string room = Mp.S(Mp.At(a, 0));
+                long user = Mp.L(Mp.At(a, 1));
+                if (user <= 0 || c.Usn != user) return null;
+                int slot = PartyManager.GetMemberSlot(room, (ulong)user);
+                if (slot < 0) return null;
                 var info = (object?[])Mp.Arr(Mp.At(a, 2)).Clone();
                 if (info.Length < 4) Array.Resize(ref info, 4);
-                var party = PartyManager.Get(room);
-                int slot = party == null ? 0 : Math.Max(0, party.Members.IndexOf((ulong)c.Usn));
                 info[0] = c.Usn; info[1] = slot; info[2] ??= Mp.S(Mp.At(a, 3));
                 PartyPlayers[room + "/" + c.Usn] = info;
-                PartyMeta.TryAdd(room, ((long)(party?.Leader ?? (ulong)c.Usn), true));
                 Join(c, room);
                 await ToOthers(c, "OnJoin", (object)info);
                 return PartyData(room);
@@ -135,15 +134,15 @@ public static class CoopHubs
             case "ChangeLeader":
             {
                 long leader = Mp.L(a);
-                PartyMeta.AddOrUpdate(c.Room, (leader, true), (_, m) => (leader, m.isPublic));
-                if (PartyManager.Get(c.Room) is { } p) p.Leader = (ulong)leader;
-                await ToAll(c, "OnChangeLeader", leader); return null;
+                if (leader > 0 && PartyManager.SetLeader(c.Room, (ulong)c.Usn, (ulong)leader))
+                    await ToAll(c, "OnChangeLeader", leader);
+                return null;
             }
             case "ChangePublicOption":
             {
-                bool pub = Mp.B(a);
-                PartyMeta.AddOrUpdate(c.Room, (c.Usn, pub), (_, m) => (m.leader, pub));
-                await ToAll(c, "OnChangePublicOption", pub); return null;
+                if ((Mp.At(a, 0) ?? a) is bool isPublic && PartyManager.SetPublic(c.Room, (ulong)c.Usn, isPublic))
+                    await ToAll(c, "OnChangePublicOption", isPublic);
+                return null;
             }
             case "KickUserAsync": await ToAll(c, "OnKicked", Mp.L(Mp.At(a, 0))); return null;
             case "AnnounceEventEnded": await ToAll(c, "OnAnnouncedEventEnded"); return null;

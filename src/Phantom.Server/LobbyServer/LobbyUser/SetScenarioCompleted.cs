@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Liberate;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.LobbyUser;
@@ -17,15 +18,18 @@ public class SetScenarioCompleted : LobbyMessage
             Reward = new NetRewardData()
         };
 
-        if (!user.CompletedScenarios.Contains(req.ScenarioId))
-            user.CompletedScenarios.Add(req.ScenarioId);
-
-        if (GameData.Instance.ScenarioRewards.TryGetValue(req.ScenarioId, out ScenarioRewardsRecord? record))
+        lock (user)
         {
-            response.Reward = RewardUtils.RegisterRewardsForUser(user, record.RewardId);
-        }
+            if (!user.CompletedScenarios.Contains(req.ScenarioId) &&
+                LiberateHelper.CanCompleteEpisode(user, req.ScenarioId))
+            {
+                user.CompletedScenarios.Add(req.ScenarioId);
+                if (GameData.Instance.ScenarioRewards.TryGetValue(req.ScenarioId, out var record))
+                    response.Reward = RewardUtils.RegisterRewardsForUser(user, record.RewardId);
 
-        JsonDb.Save();
+                JsonDb.Save();
+            }
+        }
 
         await WriteDataAsync(response);
     }

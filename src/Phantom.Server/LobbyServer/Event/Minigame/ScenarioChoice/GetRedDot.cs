@@ -1,20 +1,24 @@
-namespace Phantom.Server.LobbyServer.Event.Minigame.ScenarioChoiceis;
+using Phantom.Server.Database;
+
+namespace Phantom.Server.LobbyServer.Event.Minigame.ScenarioChoice;
 
 [GameRequest("/event/minigame/scenariochoice/reddot")]
 public class GetRedDot : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqExistScenarioChoiceRedDotData req = await ReadData<ReqExistScenarioChoiceRedDotData>();
-        User user = GetUser();
-
-        ResExistScenarioChoiceRedDotData response = new()
+        var req = await ReadData<ReqExistScenarioChoiceRedDotData>();
+        var user = GetUser();
+        ResExistScenarioChoiceRedDotData response;
+        lock (user)
         {
+            var state = ScenarioChoiceMain.State(user, req.ScenarioChoiceManagerTableId);
 
-        };
-
-        // TODO implement properly
-
+            response = new ResExistScenarioChoiceRedDotData { HasScenarioChoiceEntered = state.HasEntered,
+                HasRedDot = !state.HasEntered || state.Items.Values.Any(x => x) || state.Albums.Values.Any(x => x) ||
+                    Phantom.Server.Data.GameData.Instance.ScenarioChoiceProgressRewardTable.Keys.Any(id => ScenarioChoiceMain.HasProgressReward(user, req.ScenarioChoiceManagerTableId, id)) };
+            JsonDb.Save();
+        }
         await WriteDataAsync(response);
     }
 }

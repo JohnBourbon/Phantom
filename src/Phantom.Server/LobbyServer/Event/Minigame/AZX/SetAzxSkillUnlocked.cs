@@ -16,7 +16,7 @@ public class SetAzxSkillUnlocked : LobbyMessage
         ResSetMiniGameAzxSkillUnlocked response = new();
 
         if (req.SkillId > 0 && req.AzxId > 0)
-            AzxHelper.SetSkillUnlocked(user, req.AzxId, req.SkillId);
+            lock (user) { AzxHelper.SetSkillUnlocked(user, req.AzxId, req.SkillId); }
 
         JsonDb.Save();
         await WriteDataAsync(response);

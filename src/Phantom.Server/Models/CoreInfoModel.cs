@@ -15,6 +15,12 @@ public class CoreInfo
     public int CoopEventId { get; set; }
     /// <summary>Which day of the co-op event is running (its daily rules change by day).</summary>
     public int CoopEventDay { get; set; } = 1;
+    // Union Raid progress per union, keyed by union number.
+    public Dictionary<int, Phantom.Server.Services.UnionRaidGuildState> UnionRaids { get; set; } = [];
+    // Last season tier of each union (UnionRaidRankingTierTable id), keyed by union number.
+    public Dictionary<int, int> UnionRaidTiers { get; set; } = [];
+    // Boss HP the client reported while practicing, keyed by UnionRaidPresetTable id.
+    public Dictionary<int, long> UnionRaidBossHp { get; set; } = [];
 
     // General configuration will stay here
     public byte[] LauncherTokenKey { get; set; } = [];

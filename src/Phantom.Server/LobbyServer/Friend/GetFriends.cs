@@ -1,5 +1,6 @@
 using Google.Protobuf;
 using Phantom.Server.Database;
+using Phantom.Server.Services;
 
 namespace Phantom.Server.LobbyServer.Friend;
 
@@ -11,10 +12,11 @@ public abstract class FriendMessage<TRequest, TResponse> : LobbyMessage
     {
         var request = await ReadData<TRequest>();
         var user = GetUser();
+        var guildNames = GuildService.MemberNames();
         TResponse response;
         lock (user)
         {
-            response = JsonDb.ReadFriends(context => Handle(new FriendService(user, context), request));
+            response = JsonDb.ReadFriends(context => Handle(new FriendService(user, context, guildNames), request));
         }
         await WriteDataAsync(response);
     }

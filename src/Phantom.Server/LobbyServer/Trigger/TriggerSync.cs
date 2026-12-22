@@ -8,7 +8,7 @@ namespace Phantom.Server.LobbyServer.TriggerController;
 [GameRequest("/trigger/sync")]
 public class TriggerSync : LobbyMessage
 {
-    private const int CurrentTriggerHistoryVersion = 2;
+    private const int CurrentTriggerHistoryVersion = 3;
     // Store mission workarounds separately from Alice Diary and real Arena activity.
     private const int RookieArenaDailyMissionId = 10018;
     private const int RookieArenaWeeklyMissionId = 20016;
@@ -80,7 +80,7 @@ public class TriggerSync : LobbyMessage
                 // Lifetime totals have no pull dates. Keep them outside the week
                 // in which they were imported so they never count as new pulls.
                 var importedAt = new DateTime(trigger.CreatedAt, DateTimeKind.Utc);
-                trigger.CreatedAt = User.GetWeeklyResetTime(importedAt).Ticks - 1;
+                trigger.CreatedAt = User.GetWeeklyMissionResetTime(importedAt).Ticks - 1;
             }
 
             triggerCount++;
@@ -118,7 +118,7 @@ public class TriggerSync : LobbyMessage
             FillRookieArenaMission(user, RookieArenaDailyMissionId, HandlerType.MissionDaily,
                 RookieArenaDailyCredit, dayStart);
             FillRookieArenaMission(user, RookieArenaWeeklyMissionId, HandlerType.MissionWeekly,
-                RookieArenaWeeklyCredit, User.GetWeeklyResetTime(now));
+                RookieArenaWeeklyCredit, User.GetWeeklyMissionResetTime(now));
         }
     }
 

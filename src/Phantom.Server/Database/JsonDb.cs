@@ -3,12 +3,13 @@ using Phantom.Server.Models;
 using Phantom.Server.Data;
 using Phantom.Server.Utils;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 using Paseto;
 using Paseto.Builder;
 
 namespace Phantom.Server.Database;
 
-internal class JsonDb
+internal partial class JsonDb
 {
     public static CoreInfo Instance { get; internal set; }
 
@@ -17,6 +18,24 @@ internal class JsonDb
     public static byte[] ServerPublicKey = Convert.FromBase64String("04hFDd1e/BOEF2h4b0MdkX2h6W5REeqyW+0r9+eSeh0=");
 
     private const string CoreStateKey = "core";
+    private static readonly JsonSerializerSettings SaveReadSettings = new()
+    {
+        ContractResolver = new SaveReadContractResolver()
+    };
+
+    private sealed class SaveReadContractResolver : DefaultContractResolver
+    {
+        protected override JsonProperty CreateProperty(System.Reflection.MemberInfo member, MemberSerialization memberSerialization)
+        {
+            var property = base.CreateProperty(member, memberSerialization);
+            // Shared-ticket saves can contain null for the former separate balance.
+            if (member.DeclaringType == typeof(InterceptionAttemptState) &&
+                member.Name == nameof(InterceptionAttemptState.AnomalousTickets))
+                property.NullValueHandling = NullValueHandling.Ignore;
+
+            return property;
+        }
+    }
     private static readonly object SaveLock = new();
     // Last JSON written per user / for the core state, so Save() only writes what changed.
     private static readonly Dictionary<ulong, string> SavedUserJson = [];
@@ -76,7 +95,7 @@ internal class JsonDb
         info.Users = [];
         foreach (var row in context.UserGameData.AsNoTracking().AsEnumerable().OrderBy(x => x.UserId))
         {
-            var user = JsonConvert.DeserializeObject<User>(row.Data);
+            var user = JsonConvert.DeserializeObject<User>(row.Data, SaveReadSettings);
             if (user == null)
             {
                 Logging.Warn($"Could not read the game save of user {row.UserId}; skipping it.");
@@ -107,7 +126,7 @@ internal class JsonDb
             text = text.Replace("Char_Select_02_Ticket", "CharSelect02Ticket");
         }
 
-        var info = JsonConvert.DeserializeObject<CoreInfo>(text)
+        var info = JsonConvert.DeserializeObject<CoreInfo>(text, SaveReadSettings)
             ?? throw new Exception("Failed to read db.json");
 
         Logging.WriteLine($"Moving db.json ({info.Users.Count} users) into the database...");
@@ -205,6 +224,50 @@ internal class JsonDb
         }
     }
 
+    internal static ResSetNicknameByItem RenameWithItem(GameContext context, User user, string nickname)
+    {
+        lock (user)
+        lock (SaveLock)
+        {
+            var account = context.Users.Find(user.ID);
+            var failure = new ResSetNicknameByItem
+            {
+                Result = SetNicknameResult.Inappropriate,
+                Nickname = account?.Nickname ?? ""
+            };
+            if (account == null || string.IsNullOrWhiteSpace(nickname))
+                return failure;
+
+            var materials = GameData.Instance.itemMaterialTable;
+            var item = user.Items.FirstOrDefault(item => item.Count > 0 &&
+                materials.TryGetValue(item.ItemType, out var material) &&
+                material.ItemSubType == ItemSubType.SetNickNameMaterial);
+            if (item == null)
+                return failure;
+
+            var previousNickname = account.Nickname;
+            account.Nickname = nickname;
+            item.Count--;
+            try
+            {
+                WriteChanges(context, Instance);
+            }
+            catch
+            {
+                item.Count++;
+                account.Nickname = previousNickname;
+                throw;
+            }
+
+            return new ResSetNicknameByItem
+            {
+                Result = SetNicknameResult.Okay,
+                Nickname = nickname,
+                Item = NetUtils.ToNet(item)
+            };
+        }
+    }
+
     // Serialize friend changes with regular saves and commit the balance and mission
     // triggers in the same SQLite transaction as the relationship and gift state.
     internal static T ReadFriends<T>(Func<GameContext, T> read)
@@ -240,6 +303,47 @@ internal class JsonDb
             throw;
         }
     }
+
+    internal static void SaveInterception(User user, InterceptionAttemptState attempts, int sharedTickets,
+        User? rewardInventory = null, TriggerModelNew[]? triggers = null,
+        InterceptionClearHistory[]? history = null)
+    {
+        lock (SaveLock)
+        {
+            using var context = GameContext.CreateNew();
+            var previousAttempts = user.ResetableData.InterceptionAttempts;
+            var previousTickets = user.ResetableData.InterceptionTickets;
+            var previousItems = user.Items;
+            var previousCurrency = user.Currency;
+            var previousHistory = user.InterceptionHistory;
+            user.ResetableData.InterceptionAttempts = attempts;
+            user.ResetableData.InterceptionTickets = sharedTickets;
+            if (history is not null)
+                user.InterceptionHistory = history;
+            if (rewardInventory is not null)
+            {
+                user.Items = rewardInventory.Items;
+                user.Currency = rewardInventory.Currency;
+            }
+            try
+            {
+                if (triggers is not null)
+                    context.Triggers.AddRange(triggers);
+                WriteChanges(context, Instance);
+            }
+            catch
+            {
+                user.ResetableData.InterceptionAttempts = previousAttempts;
+                user.ResetableData.InterceptionTickets = previousTickets;
+                user.Items = previousItems;
+                user.Currency = previousCurrency;
+                user.InterceptionHistory = previousHistory;
+                throw;
+            }
+        }
+    }
+
+    internal static void SaveGuildState(GameContext context) => WriteChanges(context, Instance);
 
     private static void WriteChanges(GameContext context, CoreInfo info)
     {
@@ -297,7 +401,8 @@ internal class JsonDb
             if (row != null) context.UserGameData.Remove(row);
         }
 
-        if (coreJson == SavedCoreJson && written.Count == 0 && removed.Count == 0)
+        if (coreJson == SavedCoreJson && written.Count == 0 && removed.Count == 0 &&
+            !context.ChangeTracker.HasChanges())
             return;
 
         context.SaveChanges();

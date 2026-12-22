@@ -42,7 +42,7 @@ public class Get : LobbyMessage
             {
                 isLandData.CharacterStatistics.TryAdd(item.Id, new()
                 {
-                    CharacterId = item.Id                    
+                    CharacterId = item.Id
                 });
             }
 
@@ -71,13 +71,14 @@ public class Get : LobbyMessage
         }
 
         int day = user.GetDateDay();
-        if (day != isLandData.ActiveDate) 
+        if (day != isLandData.ActiveDate)
         {
             isLandData.ActiveDate = day;
             isLandData.DailyScore = new() { IsDailyRewarded = false, Score = 0 };
         }
 
         response = isLandData.ToNet();
+
 
         // TODO
         JsonDb.Save();

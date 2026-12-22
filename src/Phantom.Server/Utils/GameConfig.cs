@@ -22,6 +22,12 @@ public class GameConfigRoot
     /// this is only for displaying the target version in admin console or cli
     /// </summary>
     public string TargetVersion { get; set; } = "";
+    /// <summary>
+    /// Public address of this server, for players who reach it through a tunnel (frp, a VPS).
+    /// Co-op rooms are handed this address when the connection arrives through the tunnel;
+    /// players on the same network still get the LAN address. Empty: LAN address only.
+    /// </summary>
+    public string PublicRoomHost { get; set; } = "";
 }
 
 public class StaticData

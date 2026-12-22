@@ -10,7 +10,7 @@ public class SetWallpaper : LobbyMessage
         ReqSetWallpaper req = await ReadData<ReqSetWallpaper>();
         ResSetWallpaper response = new();
         User user = GetUser();
-        user.WallpaperList = [.. req.WallpaperList];
+        user.WallpaperList = [.. req.WallpaperList.Where(wallpaper => LobbyWallpaperAccess.CanUse(user, wallpaper))];
         user.WallpaperBackground = [.. req.WallpaperBackgroundList];
         user.WallpaperFavoriteList = [.. req.WallpaperFavoriteList];
         user.WallpaperPlaylistList = [.. req.WallpaperPlaylistList];

@@ -215,6 +215,41 @@ pub fn install_ca_in_windows() -> Result<(), String> {
     Ok(())
 }
 
+/// Trusts a remote server's CA (imported in Step 1) in Windows too. The game checks some
+/// connections against the Windows Root store rather than its own bundle, so without this a
+/// remote server signed by another PC's CA fails with "not trusted" (System Error at 3/7).
+#[cfg(windows)]
+pub fn install_remote_ca_in_windows(pem: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let pem = pem.trim();
+    if pem.is_empty() {
+        return Ok(());
+    }
+    let path = std::env::temp_dir().join("phantom_remote_ca.pem");
+    std::fs::write(&path, format!("{pem}\n"))
+        .map_err(|e| format!("No se pudo preparar el certificado remoto: {e}"))?;
+    let ok = Command::new("certutil")
+        .args(["-f", "-addstore", "Root", &path.display().to_string()])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let _ = std::fs::remove_file(&path);
+    if !ok {
+        return Err("No se pudo instalar el certificado del servidor remoto (ejecuta como Administrador).".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+pub fn install_remote_ca_in_windows(_pem: &str) -> Result<(), String> {
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

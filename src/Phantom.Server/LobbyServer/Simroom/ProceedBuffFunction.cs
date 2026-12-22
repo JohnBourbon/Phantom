@@ -1,5 +1,5 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Simroom;
 
@@ -8,34 +8,84 @@ public class ProceedBuffFunction : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        // { "location": { "chapter": 3, "stage": 6, "order": 1 }, "event": 22116, "selectionNumber": 2, "selectionGroupElementId": 221162, "buffToDelete": 2030608 }
-        ReqProceedSimRoomBuffFunction req = await ReadData<ReqProceedSimRoomBuffFunction>();
-        // ReqProceedSimRoomBuffFunction Field NetSimRoomEventLocationInfo location, int event, int selectionNumber, int selectionGroupElementId, int buffToDelete
-        User user = GetUser();
-
-        // ReqProceedSimRoomBuffFunction Field SimRoomResult Result, RepeatedField<int> AcquiredBuff, RepeatedField<int> DeletedBuff
-        ResProceedSimRoomBuffFunction response = new()
-        {
-            Result = SimRoomResult.Success
-        };
-        if (req.BuffToDelete > 0)
-        {
-            response.DeletedBuff.Add(req.BuffToDelete);
-        }
-
-        // Update 
-        var location = req.Location;
-        // Check
-        var events = user.ResetableData.SimRoomData.Events;
-        var simRoomEventIndex = events.FindIndex(x => x.Location.Chapter == location.Chapter && x.Location.Stage == location.Stage && x.Location.Order == location.Order);
-        if (simRoomEventIndex < 0)
-        {
-            Logging.Warn("Not Fond UserSimRoomEvent");
-            await WriteDataAsync(response);
-        }
-        SimRoomHelper.UpdateUserSimRoomEvent(user, index: simRoomEventIndex, events: events, selectionNumber: req.SelectionNumber, isDone: true);
-
-        JsonDb.Save();
+        var request = await ReadData<ReqProceedSimRoomBuffFunction>();
+        var user = GetUser();
+        ResProceedSimRoomBuffFunction response;
+        lock (user)
+            response = Apply(user, request);
         await WriteDataAsync(response);
+    }
+
+    private static ResProceedSimRoomBuffFunction Apply(User user, ReqProceedSimRoomBuffFunction request)
+    {
+        user.ResetDataIfNeeded();
+        var response = new ResProceedSimRoomBuffFunction { Result = SimRoomResult.Reset };
+        var choice = SimRoomRun.FindChoice(user, request.Location, request.Event, request.SelectionNumber,
+            request.SelectionGroupElementId, out var roomEvent);
+        var data = GameData.Instance;
+        if (choice is null || roomEvent is null ||
+            !data.SimulationRoomSelectionGroupTable.TryGetValue(choice.Id, out var config) ||
+            config.EventFunctionType is not (SimulationRoomEventFunctionType.DeleteBuff or SimulationRoomEventFunctionType.ChangeBuff
+                or SimulationRoomEventFunctionType.UpgradeBuff or SimulationRoomEventFunctionType.ChangeBubble))
+            return response;
+
+        var room = user.ResetableData.SimRoomData;
+        if (!choice.IsDone)
+        {
+            var eligible = room.Buffs.Where(data.SimulationRoomBuffTable.ContainsKey).ToArray();
+            int selected = config.EventFunctionTargetType switch
+            {
+                SimulationRoomEventfunctionTargetType.Random when eligible.Length > 0 => eligible[Random.Shared.Next(eligible.Length)],
+                SimulationRoomEventfunctionTargetType.Select when eligible.Contains(request.BuffToDelete) => request.BuffToDelete,
+                _ => 0
+            };
+            var targets = config.EventFunctionTargetType == SimulationRoomEventfunctionTargetType.All
+                ? eligible : selected > 0 ? new[] { selected } : Array.Empty<int>();
+
+            if (targets.Length == 0 && eligible.Length > 0 && config.EventFunctionTargetType == SimulationRoomEventfunctionTargetType.Select)
+                return response;
+
+            foreach (int id in targets)
+            {
+                var current = data.SimulationRoomBuffTable[id];
+                var replacements = data.SimulationRoomBuffTable.Values.Where(buff => buff.Id != id &&
+                    !room.Buffs.Contains(buff.Id) && !room.LegacyBuffs.Contains(buff.Id));
+                int replacement = config.EventFunctionType switch
+                {
+                    SimulationRoomEventFunctionType.UpgradeBuff => replacements
+                        .Where(buff => buff.GroupId == current.GroupId && buff.BubbleType == current.BubbleType &&
+                            (int)buff.Grade > (int)current.Grade)
+                        .OrderBy(buff => buff.Grade).ThenBy(buff => buff.Id).Select(buff => buff.Id).FirstOrDefault(),
+                    SimulationRoomEventFunctionType.ChangeBubble => replacements
+                        .Where(buff => buff.GroupId == current.GroupId && buff.Grade == current.Grade &&
+                            buff.BubbleType != current.BubbleType &&
+                            (config.EventFunctionValueType != SimulationRoomEventfunctionValueType.BubbleType ||
+                                (int)buff.BubbleType == config.EventFunctionValue))
+                        .OrderBy(_ => Random.Shared.Next()).Select(buff => buff.Id).FirstOrDefault(),
+                    SimulationRoomEventFunctionType.ChangeBuff => replacements
+                        .Where(buff => buff.Grade == current.Grade)
+                        .OrderBy(_ => Random.Shared.Next()).Select(buff => buff.Id).FirstOrDefault(),
+                    _ => 0
+                };
+
+                if (replacement > 0 || config.EventFunctionType == SimulationRoomEventFunctionType.DeleteBuff)
+                {
+                    room.Buffs.Remove(id);
+                    choice.DeletedBuffs.Add(id);
+                }
+                if (replacement > 0)
+                {
+                    room.Buffs.Add(replacement);
+                    choice.AcquiredBuffs.Add(replacement);
+                }
+            }
+            SimRoomRun.CompleteChoice(user, roomEvent, choice);
+            JsonDb.Save();
+        }
+
+        response.DeletedBuff.AddRange(choice.DeletedBuffs);
+        response.AcquiredBuff.AddRange(choice.AcquiredBuffs);
+        response.Result = SimRoomResult.Success;
+        return response;
     }
 }

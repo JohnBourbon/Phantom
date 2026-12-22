@@ -8,47 +8,52 @@ public class SynchroLevelUp : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqSynchroLevelUp req = await ReadData<ReqSynchroLevelUp>();
+        await ReadData<ReqSynchroLevelUp>();
         User user = GetUser();
-
         ResSynchroLevelUp response = new();
-        Dictionary<int, CharacterLevelRecord> data = GameData.Instance.GetCharacterLevelUpData();
 
-
-        int requiredCredit = 0;
-        int requiredBattleData = 0;
-        int requiredCoreDust = 0;
-        if (!data.TryGetValue(user.SynchroDeviceLevel + 1, out var levelUpData)) return;
-        requiredCredit += levelUpData.Gold;
-        requiredBattleData += levelUpData.CharacterExp;
-        requiredCoreDust += levelUpData.CharacterExp2;
-
-        if (user.CanSubtractCurrency(CurrencyType.Gold, requiredCredit) &&
-            user.CanSubtractCurrency(CurrencyType.CharacterExp, requiredBattleData) &&
-            user.CanSubtractCurrency(CurrencyType.CharacterExp2, requiredCoreDust))
+        lock (user)
         {
-            user.SubtractCurrency(CurrencyType.Gold, requiredCredit);
-            user.SubtractCurrency(CurrencyType.CharacterExp, requiredBattleData);
-            user.SubtractCurrency(CurrencyType.CharacterExp2, requiredCoreDust);
-            user.SynchroDeviceLevel++;
-        }
-        else
-        {
-            // TOOD: log this
-            Console.WriteLine("ERROR: Not enough currency for upgrade");
-            return;
+            Upgrade(user, user.SynchroDeviceLevel + 1);
+            response.SynchroLv = user.GetSynchroLevel();
+            foreach (var currency in user.Currency)
+                response.Currencies.Add(new NetUserCurrencyData { Type = (int)currency.Key, Value = currency.Value });
         }
 
-
-        foreach (KeyValuePair<CurrencyType, long> currency in user.Currency)
-        {
-            response.Currencies.Add(new NetUserCurrencyData() { Type = (int)currency.Key, Value = currency.Value });
-        }
-        response.SynchroLv = user.SynchroDeviceLevel;
-
-        user.AddTrigger(Trigger.CharacterLevelUpCount, 1);
-
-        JsonDb.Save();
         await WriteDataAsync(response);
+    }
+
+    internal static void Upgrade(User user, int requestedLevel)
+    {
+        if (!user.SynchroDeviceUpgraded)
+            return;
+
+        int startingLevel = user.SynchroDeviceLevel;
+        int target = Math.Min(requestedLevel, user.GetSynchroMaxLevel());
+        var levels = GameData.Instance.GetCharacterLevelUpData();
+        long gold = 0;
+        long battleData = 0;
+        long coreDust = 0;
+        int current = startingLevel;
+        while (current < target && levels.TryGetValue(current + 1, out var cost))
+        {
+            gold += cost.Gold;
+            battleData += cost.CharacterExp;
+            coreDust += cost.CharacterExp2;
+            current++;
+        }
+
+        if (current == startingLevel ||
+            !user.CanSubtractCurrency(CurrencyType.Gold, gold) ||
+            !user.CanSubtractCurrency(CurrencyType.CharacterExp, battleData) ||
+            !user.CanSubtractCurrency(CurrencyType.CharacterExp2, coreDust))
+            return;
+
+        user.SubtractCurrency(CurrencyType.Gold, gold);
+        user.SubtractCurrency(CurrencyType.CharacterExp, battleData);
+        user.SubtractCurrency(CurrencyType.CharacterExp2, coreDust);
+        user.SynchroDeviceLevel = current;
+        user.AddTrigger(Trigger.CharacterLevelUpCount, current - startingLevel);
+        JsonDb.Save();
     }
 }

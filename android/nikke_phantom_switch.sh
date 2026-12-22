@@ -45,6 +45,7 @@ turn_on() {
 turn_off() {
   pkill -f "00_nikke_phantom_route/service.sh"
   pkill -f "busybox dnsd"
+  pkill -f "nkdns /data/local/nk_dnsd.conf"
   S=$(grep -o '^SERVER=[0-9.]*' "$MOD/service.sh" | cut -d= -f2)
   R=$(grep -o '^REMOTE=[0-9.]*' "$MOD/service.sh" | cut -d= -f2)
   iptables -t nat -S OUTPUT | grep -F -e "${S:-x.x}" -e "${R:-x.x}" -e "127.0.0.1:5300" | sed 's/^-A/-D/' |

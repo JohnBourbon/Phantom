@@ -187,6 +187,8 @@ public class PacketDecryption
             Diag.Save(ctx, raw, decryptionToken, nonce, cipherBytes, matched, null, key, rx, tx, contents);
             ctx.Request.Body = new MemoryStream(contents);
             ctx.Items["UserID"] = key.UserId;
+            // Retries of the same encrypted packet retain the nonce. Fresh requests get a new one.
+            ctx.Items["AuthenticatedPacketNonce"] = Convert.ToHexString(nonce);
             return new PacketDecryptResponse() { Contents = contents, UserId = key.UserId, UsedAuthToken = decryptionToken };
         }
 

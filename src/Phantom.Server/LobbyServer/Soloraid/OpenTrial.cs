@@ -17,16 +17,23 @@ public class OpenTrial : LobbyMessage
             RaidOpenCount = 1,
         };
 
-        try
+        lock (user)
         {
-            response.RaidOpenCount = SoloRaidHelper.OpenSoloRaid(user, 0, req.RaidLevel, type: SoloRaidType.Trial);
-        }
-        catch (Exception ex)
-        {
-            Logging.WriteLine($"OpenSoloRaid error: {ex.Message}", LogType.Error);
+            try
+            {
+                int openCount = SoloRaidHelper.OpenSoloRaid(user, 0, req.RaidLevel, type: SoloRaidType.Trial);
+                response.RaidOpenCount = Math.Max(0, openCount);
+                if (openCount < 0) response.PeriodResult = SoloRaidPeriodResult.Failure;
+            }
+            catch (Exception ex)
+            {
+                response.PeriodResult = SoloRaidPeriodResult.Failure;
+                Logging.WriteLine($"OpenSoloRaid error: {ex.Message}", LogType.Error);
+            }
+
+            JsonDb.Save();
         }
 
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

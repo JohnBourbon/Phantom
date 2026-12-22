@@ -1,6 +1,5 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Event.Minigame.IsLandBreaker;
 
@@ -9,24 +8,29 @@ public class BuffUpgrade : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqUpgradeMiniGameIslandBreakerBuff req = await ReadData<ReqUpgradeMiniGameIslandBreakerBuff>();
-        User user = GetUser();
-        ResUpgradeMiniGameIslandBreakerBuff response = new();
-
-        if (user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var isLandData))
+        var req = await ReadData<ReqUpgradeMiniGameIslandBreakerBuff>();
+        var user = GetUser();
+        var response = new ResUpgradeMiniGameIslandBreakerBuff();
+        lock (user)
         {
-            isLandData.Buffs.AddUnique(req.UpgradeBuffId);           
-
-            EventIslandBreakerBuffRecord_Raw? buff = GameData.Instance.EventIslandBreakerBuffTable.Values
-               .Where(x => x.Id== req.UpgradeBuffId)
-               .FirstOrDefault();
-            isLandData.Currencies[2].CurrentAmount -= buff.BuffCurrencyCount;
-            response.NewBuffId = req.UpgradeBuffId;
-            response.NewBuffCurrencyAmount = isLandData.Currencies[2].CurrentAmount;
+            var buff = GameData.Instance.EventIslandBreakerBuffTable.GetValueOrDefault(req.UpgradeBuffId);
+            if (buff != null && user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var state) &&
+                state.Currencies.TryGetValue(2, out var balance))
+            {
+                var current = GameData.Instance.EventIslandBreakerBuffTable.Values
+                    .Where(x => state.Buffs.Contains(x.Id) && x.BuffGroup == buff.BuffGroup)
+                    .OrderByDescending(x => x.BuffLevel).FirstOrDefault();
+                if (!state.Buffs.Contains(buff.Id) && buff.BuffLevel == (current?.BuffLevel ?? -1) + 1 &&
+                    buff.BuffCurrencyCount >= 0 && balance.CurrentAmount >= buff.BuffCurrencyCount)
+                {
+                    state.Buffs.Add(buff.Id);
+                    balance.CurrentAmount -= buff.BuffCurrencyCount;
+                }
+                response.NewBuffId = state.Buffs.Contains(buff.Id) ? buff.Id : current?.Id ?? 0;
+                response.NewBuffCurrencyAmount = balance.CurrentAmount;
+                JsonDb.Save();
+            }
         }
-
-        // TODO
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

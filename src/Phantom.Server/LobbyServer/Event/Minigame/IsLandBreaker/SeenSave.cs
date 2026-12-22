@@ -14,8 +14,8 @@ public class SeenSave : LobbyMessage
 
         if (user.IsLandBreakerDatas.TryGetValue(req.IslandBreakerId, out var isLandData))
         {
-            isLandData.SeenCharacterIds.AddRangeUnique(req.SeenCharacterIds);
-            isLandData.SeenImageIds.AddRangeUnique(req.SeenImageIds);
+            isLandData.SeenCharacterIds.AddRangeUnique(req.SeenCharacterIds.Where(id => isLandData.CharacterStatistics.ContainsKey(id)).ToList());
+            isLandData.SeenImageIds.AddRangeUnique(req.SeenImageIds.Where(id => isLandData.Album.ContainsKey(id)).ToList());
         }
 
         // TODO

@@ -17,7 +17,12 @@ public class ObtainDispatchReward : LobbyMessage
         NetRewardData rewardData = new();
         List<NetUserDispatchData> dispatchDatas = user.UserDispatchData.dispatchDatas;
 
-        foreach (var item in req.TidList)
+        // Single claims share this route with Claim All, which unlocks at Core stage 1.
+        var requestedIds = req.TidList.Distinct().ToArray();
+        if (requestedIds.Length > 1 && user.InfraCoreLvl < 1)
+            requestedIds = [];
+
+        foreach (var item in requestedIds)
         {
             DispatchRecord? dispatch = GameData.Instance.DispatchTable.Values.Where(c => c.Id == item).FirstOrDefault();
             int rewardid = dispatch.RewardId;
