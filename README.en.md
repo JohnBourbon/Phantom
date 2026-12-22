@@ -118,6 +118,7 @@ You can control it from Termux with these commands:
 | `phantom iniciar` | Starts the phone's server |
 | `phantom cerrar` | Stops the phone's server |
 | `phantom estado` | Shows which server NIKKE uses |
+| `phantom actualizar` | Updates the server (on Wi-Fi it also updates by itself) |
 | `phantom termux` | Play on this phone's server |
 | `phantom remoto` | Play on another server (your PC or a friend's) |
 | `phantom oficial` | Play on the official server |

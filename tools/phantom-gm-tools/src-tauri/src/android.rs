@@ -821,7 +821,7 @@ pub fn uninstall_module(custom_adb: Option<&str>, serial: &str) -> Result<String
         &adb,
         serial,
         &format!(
-            "N=$(pidof netd | cut -d' ' -f1); nsenter -t $N -m -- grep -q nk_hosts /proc/self/mountinfo && nsenter -t $N -m -- umount /system/etc/hosts; ip link del eth77 2>/dev/null; pkill -f '[u]dhcpd /data/local/nk_net'; [ -f /data/local/nk_net/ns ] && kill $(cat /data/local/nk_net/ns); rm -rf /data/local/nk_net /data/adb/phantom_cmd.sh /data/adb/phantom_remote.conf /data/data/com.termux/files/usr/bin/phantom {m} /data/adb/service.d/nikke_phantom_switch.sh /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
+            "N=$(pidof netd | cut -d' ' -f1); nsenter -t $N -m -- grep -q nk_hosts /proc/self/mountinfo && nsenter -t $N -m -- umount /system/etc/hosts; ip link del eth77 2>/dev/null; pkill -f '[u]dhcpd /data/local/nk_net'; [ -f /data/local/nk_net/ns ] && kill $(cat /data/local/nk_net/ns); rm -rf /data/local/nk_net /data/adb/phantom_cmd.sh /data/adb/phantom_remote.conf /data/adb/phantom_server_bad /data/adb/phantom_update_checked /data/data/com.termux/files/usr/bin/phantom {m} /data/adb/service.d/nikke_phantom_switch.sh /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
             m = MODULE_DIR
         ),
     )
@@ -881,7 +881,10 @@ const KEEPALIVE_SH: &str = r#"#!/system/bin/sh
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
 sleep 30
 H=/data/data/com.termux/files/home
+C=/data/adb/phantom_cmd.sh
 while true; do
+  # phantom actualizar has the server closed while it changes the files.
+  if [ -f $C ] && sh $C actualizando; then sleep 10; continue; fi
   if [ ! -f /data/adb/phantom_server_off ] && [ -f $H/phantom_start.sh ] && ! pgrep -f '[r]un_phantom.sh' >/dev/null; then
     am start-foreground-service --user 0 -n com.termux/com.termux.app.RunCommandService -a com.termux.RUN_COMMAND \
       --es com.termux.RUN_COMMAND_PATH /data/data/com.termux/files/usr/bin/bash \
@@ -889,6 +892,9 @@ while true; do
       --es com.termux.RUN_COMMAND_WORKDIR $H --ez com.termux.RUN_COMMAND_BACKGROUND true >/dev/null 2>&1
   fi
   sleep 60
+  # New server version: only on Wi-Fi, with nobody playing, every 6 hours.
+  [ -f $C ] && sh $C actualizar auto </dev/null >/data/local/tmp/phantom_update.tmp 2>&1
+  [ -s /data/local/tmp/phantom_update.tmp ] && { date; cat /data/local/tmp/phantom_update.tmp; } > /data/local/tmp/phantom_update.log
 done
 "#;
 
@@ -1038,6 +1044,11 @@ pub fn setup_phone_server(
     put_text(&adb, serial, PHANTOM_START_SH, &format!("{TERMUX_HOME}/phantom_start.sh"), "700", true)?;
 
     install_phantom_cmd(&adb, serial)?;
+    // Which version this is, for "phantom actualizar" on the phone.
+    let version = fs::read_to_string(build_dir.join("version.txt")).unwrap_or_default();
+    if !version.trim().is_empty() {
+        put_text(&adb, serial, &version, "/data/adb/phantom_server_version", "600", false)?;
+    }
 
     // 4) Start it, and keep it running after reboots.
     log("• Arrancando el servidor en el teléfono...".into());
