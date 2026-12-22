@@ -101,6 +101,49 @@ pub fn remove_forward() {
     let _ = netsh(&["interface", "portproxy", "delete", "v4tov4", "listenaddress=127.0.0.1", "listenport=443"]);
 }
 
+/// Where Windows forwards 127.0.0.1:443, as (address, port), if it does.
+fn current_forward() -> Option<(String, u16)> {
+    let out = netsh(&["interface", "portproxy", "show", "v4tov4"]).ok()?;
+    parse_forward(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn parse_forward(table: &str) -> Option<(String, u16)> {
+    table.lines().find_map(|line| {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        match cols[..] {
+            ["127.0.0.1", "443", ip, port] => Some((ip.to_string(), port.parse().ok()?)),
+            _ => None,
+        }
+    })
+}
+
+/// Applies the saved settings if the PC is still set up for something else, e.g. the fields were
+/// changed from a remote server to 127.0.0.1 without pressing Activate.
+pub fn ensure_applied() -> Result<(), String> {
+    let settings = load_settings();
+    let wanted_forward = uses_forward(&settings)
+        .then(|| (settings.server_ip.trim().to_string(), settings.server_port));
+    let entries = build_hosts_entries(&connect_host(&settings), settings.offline_mode);
+    let hosts = fs::read_to_string(hosts_file_path()).unwrap_or_default();
+    let hosts_ok = hosts.replace("\r\n", "\n").contains(&entries.replace("\r\n", "\n"));
+    let sodium_ok = resolve_nikke_paths(&settings.game_root)
+        .ok()
+        .and_then(|p| fs::read(p.sodium_path).ok())
+        .map(|b| is_phantom_sodium(&b))
+        .unwrap_or(false);
+    if hosts_ok && sodium_ok && current_forward() == wanted_forward {
+        return Ok(());
+    }
+    apply_switch(
+        false,
+        settings.game_root.clone(),
+        settings.server_ip.clone(),
+        settings.offline_mode,
+        settings.server_port,
+    )
+    .map(|_| ())
+}
+
 /// Forwards 127.0.0.1:443 to the remote server (Windows' built-in portproxy, kept across reboots).
 fn add_forward(ip: &str, port: u16) -> Result<(), String> {
     remove_forward();
@@ -663,6 +706,11 @@ pub fn start_local_server(exe_path: &str, state: &ServerProcessState) -> Result<
         return Err("Phantom está activado con un servidor remoto. Para usar el servidor local, pon 127.0.0.1 y el puerto 443 en el Paso 1 y pulsa Activar Phantom.".to_string());
     }
 
+    // A forward left from a remote server would take 127.0.0.1:443 away from the local one.
+    if current_forward().is_some() {
+        remove_forward();
+    }
+
     if let Ok(mut logs) = state.logs.lock() {
         logs.clear();
         logs.push(format!("[Phantom GM] Iniciando {}...", exe.display()));
@@ -752,6 +800,13 @@ mod offline_tests {
         assert!(s.ready && s.version == "659" && s.missing.is_empty());
         let ui = serde_json::to_value(&s).unwrap();
         assert_eq!(ui["ready"], true);
+    }
+
+    #[test]
+    fn finds_the_port_forward() {
+        let table = "\r\nDireccion Puerto Direccion Puerto\r\n--------- ------\r\n127.0.0.1       443         10.0.0.5  8443\r\n";
+        assert_eq!(parse_forward(table), Some(("10.0.0.5".to_string(), 8443)));
+        assert_eq!(parse_forward("127.0.0.1  80  10.0.0.5  8443"), None);
     }
 
     #[test]
