@@ -216,6 +216,26 @@ public class RewardUtils
         }
         else if (rewardType == RewardType.Item || rewardType.ToString().StartsWith("Equipment"))
         {
+            if (GameData.Instance.ItemHarmonyCubeTable.ContainsKey(rewardId))
+            {
+                lock (user)
+                {
+                    if (rewardCount <= 0 || user.Items.Any(item => item.ItemType == rewardId && item.Count > 0))
+                        return;
+
+                    var cube = new DbItemData
+                    {
+                        ItemType = rewardId,
+                        Isn = user.GenerateUniqueItemId(),
+                        Level = 1,
+                        Count = 1
+                    };
+                    user.Items.Add(cube);
+                    ret.Item.Add(new NetItemData { Tid = rewardId, Count = 1 });
+                    ret.UserItems.Add(NetUtils.ToNet(cube));
+                }
+                return;
+            }
 
             int corpId = 0; // Default to 0 (None)
 
@@ -272,19 +292,10 @@ public class RewardUtils
 
                 Console.WriteLine($"[UseBundleBox] װ����Ʒ Id{rewardId} ��������װ����");
 
-                int level = 0; // Default to 0
-                ItemSubType itemSubType = GameData.Instance.GetItemSubType(rewardId);
-
-                // Check if Harmony Cube set level to 1
-                if (itemSubType == ItemSubType.HarmonyCube)
-                {
-                    level = 1;
-                }
-
                 for (int i = 0; i < rewardCount; i++)
                 {
                     int id = user.GenerateUniqueItemId();
-                    var newItem = new DbItemData() { ItemType = rewardId, Isn = id, Level = level, Exp = 0, Count = 1, Corp = corpId };
+                    var newItem = new DbItemData() { ItemType = rewardId, Isn = id, Count = 1, Corp = corpId };
                     user.Items.Add(newItem);
 
                     ret.Item.Add(new NetItemData()
@@ -302,15 +313,7 @@ public class RewardUtils
             else
             {
                 int id = user.GenerateUniqueItemId();
-                int level = 0; // Default to 0
-                ItemSubType itemSubType = GameData.Instance.GetItemSubType(rewardId);
-
-                // Check if Harmony Cube set level to 1
-                if (itemSubType == ItemSubType.HarmonyCube)
-                {
-                    level = 1;
-                }
-                var newItem = new DbItemData() { ItemType = rewardId, Isn = id, Level = level, Exp = 0, Count = rewardCount, Corp = corpId };
+                var newItem = new DbItemData() { ItemType = rewardId, Isn = id, Count = rewardCount, Corp = corpId };
                 user.Items.Add(newItem);
 
                 ret.Item.Add(new NetItemData()
