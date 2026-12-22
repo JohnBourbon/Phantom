@@ -88,6 +88,9 @@ internal class Program
             Console.WriteLine("Initializing database");
             JsonDb.Save();
 
+            // While there is internet, save what the PC client needs to start without it.
+            _ = Task.Run(OfflineResources.PrepareInstalledAsync);
+
             Logging.WriteLine("Register handlers");
             LobbyHandler.Init();
 

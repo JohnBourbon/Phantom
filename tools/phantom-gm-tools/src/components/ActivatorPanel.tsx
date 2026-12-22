@@ -21,6 +21,7 @@ type ActivatorStatus = {
   launcherExists: boolean;
   integrity: string;
   serverRunning: boolean;
+  offline: { ready: boolean; version: string; missing: string[] };
   settings: ActivatorSettings;
 };
 
@@ -378,7 +379,14 @@ export default function ActivatorPanel(props: {
           </p>
         </Show>
         <Show when={upd()?.checkError}>
-          <p class="text-xs text-red-300">{upd()!.checkError}</p>
+          <Show
+            when={status()?.offlineMode}
+            fallback={<p class="text-xs text-red-300">{upd()!.checkError}</p>}
+          >
+            <p class="text-xs text-ice-300">
+              {tr('Sin conexión: no se buscan actualizaciones. Puedes jugar igual en modo offline.')}
+            </p>
+          </Show>
         </Show>
         <Show when={upd()?.serverInstalled && !upd()?.hasGameKey}>
           <p class="text-xs text-gold-300">
@@ -518,8 +526,15 @@ export default function ActivatorPanel(props: {
                 onChange={(e) => setOfflineMode(e.currentTarget.checked)}
                 class="accent-[#e5b94c] w-4 h-4"
               />
-              {tr('Activar modo offline (redirige cloud.nikke-kr.com)')}
+              {tr('Modo offline: jugar sin internet (servidor en este PC)')}
             </label>
+            <Show when={offlineMode()}>
+              <p class={`text-[11px] ${status()?.offline.ready ? 'text-emerald-300' : 'text-gold-300'}`}>
+                {status()?.offline.ready
+                  ? `${tr('Listo para jugar sin internet. Datos del juego:')} ${status()!.offline.version}`
+                  : tr('Falta prepararlo: con internet, abre NIKKE para que descargue todo, inicia el servidor (Paso 2) y espera a que aquí diga que está listo.')}
+              </p>
+            </Show>
           </div>
 
           <div class="flex flex-wrap gap-2 pt-2 border-t border-white/[0.06]">

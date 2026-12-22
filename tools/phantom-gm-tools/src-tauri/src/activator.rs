@@ -172,7 +172,26 @@ pub struct ActivatorStatus {
     pub launcher_exists: bool,
     pub integrity: String,
     pub server_running: bool,
+    pub offline: OfflineStatus,
     pub settings: ActivatorSettings,
+}
+
+/// What the local server has saved for playing without internet. The server writes it to
+/// cache/offline-status.json every time it starts.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all(serialize = "camelCase", deserialize = "PascalCase"), default)]
+pub struct OfflineStatus {
+    pub ready: bool,
+    pub version: String,
+    pub missing: Vec<String>,
+}
+
+fn offline_status(settings: &ActivatorSettings) -> OfflineStatus {
+    Path::new(settings.server_exe_path.trim())
+        .parent()
+        .and_then(|dir| fs::read(dir.join("cache").join("offline-status.json")).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
 }
 
 pub struct ServerProcessState {
@@ -463,6 +482,7 @@ pub fn check_status(state: &ServerProcessState) -> ActivatorStatus {
         running = !server_pids().is_empty();
     }
 
+    let offline_state = offline_status(&settings);
     match resolve_nikke_paths(&settings.game_root) {
         Ok(paths) => {
             let integrity = if !using_local {
@@ -496,6 +516,7 @@ pub fn check_status(state: &ServerProcessState) -> ActivatorStatus {
                 launcher_exists: paths.launcher_exe.is_some(),
                 integrity,
                 server_running: running,
+                offline: offline_state,
                 settings,
             }
         }
@@ -507,6 +528,7 @@ pub fn check_status(state: &ServerProcessState) -> ActivatorStatus {
             launcher_exists: false,
             integrity: "Game path not configured".to_string(),
             server_running: running,
+            offline: offline_state,
             settings,
         },
     }
@@ -553,6 +575,9 @@ pub fn apply_switch(
     } else {
         if settings.server_ip.is_empty() {
             return Err("Debes ingresar una IP de servidor válida.".to_string());
+        }
+        if offline_mode && !is_loopback(&settings.server_ip) {
+            return Err("El modo offline necesita el servidor en este PC: pon 127.0.0.1 y el puerto 443.".to_string());
         }
         if uses_forward(&settings) {
             if !server_pids().is_empty() {
@@ -649,6 +674,8 @@ pub fn start_local_server(exe_path: &str, state: &ServerProcessState) -> Result<
     let mut cmd = Command::new(exe);
     cmd.arg("--headless")
         .current_dir(exe.parent().unwrap_or_else(|| Path::new(".")))
+        // Lets the server read the installed game's version and save what offline mode needs.
+        .env("PHANTOM_GAME_ROOT", load_settings().game_root.trim())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(windows)]
@@ -712,4 +739,24 @@ pub fn stop_local_server(state: &ServerProcessState) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod offline_tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_status_the_server_writes() {
+        let s: OfflineStatus =
+            serde_json::from_str(r#"{"Ready":true,"Version":"659","Missing":[]}"#).unwrap();
+        assert!(s.ready && s.version == "659" && s.missing.is_empty());
+        let ui = serde_json::to_value(&s).unwrap();
+        assert_eq!(ui["ready"], true);
+    }
+
+    #[test]
+    fn offline_mode_redirects_the_resource_cdn() {
+        assert!(build_hosts_entries("127.0.0.1", true).contains("127.0.0.1 cloud.nikke-kr.com"));
+        assert!(!build_hosts_entries("127.0.0.1", false).contains("cloud.nikke-kr.com"));
+    }
 }
