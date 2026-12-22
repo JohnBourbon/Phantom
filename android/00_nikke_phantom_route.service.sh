@@ -87,19 +87,60 @@ update_dns() {
 }
 update_dns
 
-# Playing with no internet, with the server on this same phone. With no network Android asks no
-# DNS at all, but its resolver (netd) still reads the hosts file: give it NIKKE's names there.
-# That includes the resource CDN, whose version list and catalogs the server keeps a copy of.
-# With internet the file is taken away and everything works as usual.
+# Playing with no internet, with the server on this same phone:
+# - With no network Android asks no DNS at all, but its resolver (netd) still reads the hosts
+#   file: give it NIKKE's names there. That includes the resource CDN, whose version list and
+#   catalogs the server keeps a copy of.
+# - NIKKE asks Android whether there is a network before talking to the server. Android's own
+#   Ethernet service turns any eth* interface into a network, so with no Wi-Fi or data it gets a
+#   virtual cable (eth77) to a tiny DHCP server in its own namespace. It leads nowhere.
+# When a real network is back, both are taken away and everything works as usual.
+NET=/data/local/nk_net
 netd_ns() { nsenter -t "$(pidof netd | cut -d' ' -f1)" -m -- "$@" 2>/dev/null; }
+net_down() {
+  ip link del eth77 2>/dev/null
+  pkill -f "udhcpd $NET/dhcp.conf"
+  [ -f $NET/ns ] && kill "$(cat $NET/ns)" 2>/dev/null
+  rm -rf $NET
+}
+net_up() {
+  net_down; mkdir -p $NET; : > $NET/leases
+  BB=/data/adb/magisk/busybox; [ -x $BB ] || BB=/data/adb/ksu/bin/busybox
+  printf '%s\n' "start 10.77.253.2" "end 10.77.253.2" "max_leases 1" "interface nkpeer" \
+    "lease_file $NET/leases" "pidfile $NET/pid" "opt subnet 255.255.255.252" \
+    "opt router 10.77.253.1" "opt dns 10.77.253.1" "opt lease 8640000" > $NET/dhcp.conf
+  setsid $BB unshare -n $BB sh -c "echo \$\$ > $NET/ns; exec sleep 2000000000" </dev/null >/dev/null 2>&1 &
+  sleep 0.5; N=$(cat $NET/ns 2>/dev/null); [ -n "$N" ] || return 1
+  ip link add nkpeer type veth peer name eth77 && ip link set nkpeer netns "$N" || return 1
+  nsenter -t "$N" -n -- ip addr add 10.77.253.1/30 dev nkpeer
+  nsenter -t "$N" -n -- ip link set nkpeer up
+  nsenter -t "$N" -n -- $BB udhcpd $NET/dhcp.conf >/dev/null 2>&1
+  ip link set eth77 up
+}
 OFFLINE=0
+LAST_DEV=""
+NO_NET=0
 update_offline() {
   [ "$SERVER" = "127.0.0.1" ] || return
+  DEV=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
   NOW_OFF=0
-  if ! ip route get 1.1.1.1 >/dev/null 2>&1; then NOW_OFF=1
-  elif [ $((TICK % 100)) != 0 ]; then return
-  # Connected to a Wi-Fi without internet.
-  elif ! ping -c1 -W2 1.1.1.1 >/dev/null 2>&1 && ! ping -c1 -W2 8.8.8.8 >/dev/null 2>&1; then NOW_OFF=1; fi
+  if [ -z "$DEV" ]; then
+    # Two checks in a row (~6 s): a Wi-Fi blip is not being offline.
+    NO_NET=$((NO_NET+1)); [ $NO_NET -lt 2 ] && return
+    NOW_OFF=1
+    # Up already but Android has not taken it yet: wait before starting over.
+    if [ ! -d /sys/class/net/eth77 ] || [ $((NO_NET % 20)) = 0 ]; then net_up; fi
+  else
+    NO_NET=0
+    if [ "$DEV" = eth77 ]; then NOW_OFF=1
+    else
+      [ -d /sys/class/net/eth77 ] && net_down
+      # A Wi-Fi without internet. Checked when the network changes and then every minute or so.
+      [ "$DEV" = "$LAST_DEV" ] && [ $((TICK % 200)) != 0 ] && return
+      ping -c1 -W1 1.1.1.1 >/dev/null 2>&1 || ping -c1 -W1 8.8.8.8 >/dev/null 2>&1 || NOW_OFF=1
+    fi
+  fi
+  LAST_DEV=$DEV
   [ "$NOW_OFF" = "$OFFLINE" ] && return
   if [ "$NOW_OFF" = 1 ]; then
     netd_ns grep -q nk_hosts /proc/self/mountinfo || netd_ns mount --bind /data/local/nk_hosts /system/etc/hosts || return
@@ -109,8 +150,9 @@ update_offline() {
   OFFLINE=$NOW_OFF
   echo "$(date) offline mode: $OFFLINE" >> /data/local/tmp/nikke_phantom_route.log
 }
-# A previous run of this script may have left the file in place.
+# A previous run of this script may have left these in place.
 netd_ns grep -q nk_hosts /proc/self/mountinfo && netd_ns umount /system/etc/hosts
+net_down
 
 # drop names already cached with the official addresses
 for n in $(seq 99 200); do

@@ -25,7 +25,7 @@ put_lib() {  # $1 = file to install as NIKKE's libsodium.so (never rm first)
 # so after a switch the active network is reconnected (a few seconds) to drop old addresses.
 reconnect() {
   if [ "$(settings get global wifi_on)" = 1 ]; then svc wifi disable; sleep 2; svc wifi enable
-  else svc data disable; sleep 2; svc data enable; fi
+  elif [ "$(settings get global mobile_data)" = 1 ]; then svc data disable; sleep 2; svc data enable; fi
 }
 
 turn_on() {
@@ -54,6 +54,8 @@ turn_off() {
     while read -r r; do eval ip6tables $r; done
   N=$(pidof netd | cut -d' ' -f1)
   nsenter -t "$N" -m -- grep -q nk_hosts /proc/self/mountinfo 2>/dev/null && nsenter -t "$N" -m -- umount /system/etc/hosts
+  ip link del eth77 2>/dev/null; pkill -f "udhcpd /data/local/nk_net/dhcp.conf"
+  [ -f /data/local/nk_net/ns ] && kill "$(cat /data/local/nk_net/ns)" 2>/dev/null; rm -rf /data/local/nk_net
   D=$(libdir); [ "$(sha "$D/libsodium.so")" = "$(sha $SOD/libsodium_phantom.so)" ] && put_lib $SOD/libsodium_orig.so
   [ -n "$STATE" ] && reconnect
   echo "$(date) Phantom OFF (official)" >> $LOG

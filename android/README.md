@@ -69,6 +69,16 @@ NIKKE oficial, **sin modificar el APK**, entra en un servidor Phantom que corre 
    adb shell "su -c 'setsid sh /data/adb/modules/00_nikke_phantom_route/service.sh </dev/null >/dev/null 2>&1 &'"
    ```
 
+## Jugar sin internet
+
+Con el servidor en el mismo teléfono (`SERVER=127.0.0.1`) se puede jugar con el wifi y los datos apagados:
+
+1. Descarga antes todo el juego, incluidas las voces.
+2. Entra una vez con internet y el servidor en marcha, y espera un minuto: el servidor guarda la lista de versiones y los catálogos que NIKKE pide al arrancar. En GM Tools, la pestaña **Android** dice cuándo está listo. Repítelo cuando el juego se actualice.
+3. Apaga el wifi y los datos, espera unos 15 segundos y abre NIKKE.
+
+Sin red, el módulo da a Android los nombres de NIKKE con el archivo hosts y conecta una red Ethernet virtual (`eth77`) que no lleva a ningún sitio, porque el juego comprueba que haya una red antes de hablar con el servidor. Al volver el wifi o los datos, el módulo quita las dos cosas.
+
 ## Pasar entre Phantom y el oficial
 
 En Magisk → Módulos, activa o desactiva **NIKKE → Phantom**. No hace falta reiniciar: en unos segundos el interruptor cambia la `libsodium` y la ruta, y reconecta el wifi o los datos un momento. Después cierra NIKKE del todo y ábrelo. El registro queda en `/data/local/tmp/nikke_phantom_switch.log`.

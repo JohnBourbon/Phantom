@@ -814,7 +814,7 @@ pub fn uninstall_module(custom_adb: Option<&str>, serial: &str) -> Result<String
         &adb,
         serial,
         &format!(
-            "rm -rf {m} /data/adb/service.d/nikke_phantom_switch.sh /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
+            "N=$(pidof netd | cut -d' ' -f1); nsenter -t $N -m -- grep -q nk_hosts /proc/self/mountinfo && nsenter -t $N -m -- umount /system/etc/hosts; ip link del eth77 2>/dev/null; pkill -f '[u]dhcpd /data/local/nk_net'; [ -f /data/local/nk_net/ns ] && kill $(cat /data/local/nk_net/ns); rm -rf /data/local/nk_net {m} /data/adb/service.d/nikke_phantom_switch.sh /data/local/nk_hosts /data/local/nk_cacerts /data/local/nk_dnsd.conf",
             m = MODULE_DIR
         ),
     )
