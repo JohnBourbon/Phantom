@@ -84,7 +84,7 @@ public class QuickCounsel : LobbyMessage
         user.AddTrigger(Trigger.CharacterCounsel, 1);
         JsonDb.Save();
 
-        response.Attractive = response.Attractive.Clone();
+        response.Attractive = AttractiveSnapshot.Create(user, response.Attractive);
         return response;
     }
 

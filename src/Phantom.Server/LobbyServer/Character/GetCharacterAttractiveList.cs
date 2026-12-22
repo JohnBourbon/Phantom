@@ -15,11 +15,7 @@ public class GetCharacterAttractiveList : LobbyMessage
             response.CounselAvailableCount = user.GetDailyCounselCount();
 
             foreach (var item in user.BondInfo)
-            {
-                var snapshot = item.Clone();
-                snapshot.CanCounselToday = user.CanCounselToday(item.NameCode);
-                response.Attractives.Add(snapshot);
-            }
+                response.Attractives.Add(AttractiveSnapshot.Create(user, item));
         }
 
         await WriteDataAsync(response);
