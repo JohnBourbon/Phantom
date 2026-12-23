@@ -135,6 +135,12 @@ pub fn ensure_applied() -> Result<(), String> {
     if hosts_ok && sodium_ok && network_ok && current_forward() == wanted_forward {
         return Ok(());
     }
+    reapply()
+}
+
+/// Applies the saved settings again, e.g. after an update replaced the patched game files.
+pub fn reapply() -> Result<(), String> {
+    let settings = load_settings();
     apply_switch(
         false,
         settings.game_root.clone(),
@@ -417,8 +423,12 @@ fn build_hosts_entries(ip: &str, offline_mode: bool) -> String {
 
 /// Process IDs of every running Phantom.Server.exe, including ones GM Tools did not start
 /// (left running by an earlier GM Tools session, an update, or started by hand).
-#[cfg(windows)]
 pub fn server_pids() -> Vec<u32> {
+    pids_of("Phantom.Server.exe")
+}
+
+#[cfg(windows)]
+pub fn pids_of(exe: &str) -> Vec<u32> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
@@ -435,7 +445,7 @@ pub fn server_pids() -> Vec<u32> {
         while ok {
             let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
             let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
-            if name.eq_ignore_ascii_case("Phantom.Server.exe") {
+            if name.eq_ignore_ascii_case(exe) {
                 pids.push(entry.th32ProcessID);
             }
             ok = Process32NextW(snap, &mut entry) != 0;
@@ -446,7 +456,7 @@ pub fn server_pids() -> Vec<u32> {
 }
 
 #[cfg(not(windows))]
-pub fn server_pids() -> Vec<u32> {
+pub fn pids_of(_exe: &str) -> Vec<u32> {
     Vec::new()
 }
 
@@ -465,6 +475,10 @@ fn kill_pid(pid: u32) {
 
 #[cfg(not(windows))]
 fn kill_pid(_pid: u32) {}
+
+pub fn hosts_redirects(host: &str) -> bool {
+    fs::read_to_string(hosts_file_path()).map(|t| t.contains(host)).unwrap_or(false)
+}
 
 fn hosts_points_to_phantom() -> bool {
     fs::read_to_string(hosts_file_path())

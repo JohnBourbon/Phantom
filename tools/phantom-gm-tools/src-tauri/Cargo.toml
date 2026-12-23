@@ -26,6 +26,10 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 rcgen = { version = "0.13", features = ["x509-parser"] }
 rsa = { version = "0.9", features = ["pem"] }
 rand = "0.8"
+aes = "0.8"
+zstd = "0.13"
+twox-hash = { version = "2", default-features = false, features = ["std", "xxhash64"] }
+tokio = { version = "1", features = ["time"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [

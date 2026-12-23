@@ -25,6 +25,13 @@ type ActivatorStatus = {
   settings: ActivatorSettings;
 };
 
+interface GameUpdate {
+  version: string;
+  stage: 'check' | 'download' | 'install';
+  done: number;
+  total: number;
+}
+
 export default function ActivatorPanel(props: {
   onNotify: (msg: string, isError?: boolean) => void;
   onSyncApiUrl: (url: string) => void;
@@ -122,6 +129,7 @@ export default function ActivatorPanel(props: {
   const [remember, setRemember] = createSignal(true);
   const [hasSavedPassword, setHasSavedPassword] = createSignal(false);
   const [playing, setPlaying] = createSignal(false);
+  const [gameUpdate, setGameUpdate] = createSignal<GameUpdate | null>(null);
 
   async function refreshStatus(manual = false) {
     try {
@@ -268,8 +276,22 @@ export default function ActivatorPanel(props: {
     }
   }
 
+  function updateText() {
+    const p = gameUpdate();
+    if (!p) return '';
+    const mb = (n: number) => Math.round(n / 1048576);
+    if (p.stage === 'download') return tr('Descargando NIKKE {v}: {done} de {total} MB', { v: p.version, done: mb(p.done), total: mb(p.total) });
+    if (p.stage === 'install') return tr('Instalando NIKKE {v}...', { v: p.version });
+    return tr('Comprobando los archivos de NIKKE {v}...', { v: p.version });
+  }
+
   async function play() {
     setPlaying(true);
+    const timer = setInterval(async () => {
+      try {
+        setGameUpdate(await invoke<GameUpdate | null>('game_update_progress'));
+      } catch {}
+    }, 400);
     try {
       await saveSettingsOnly(gameRoot(), serverIp(), offlineMode(), serverExe());
       const msg = await invoke<string>('launcher_play', {
@@ -286,7 +308,10 @@ export default function ActivatorPanel(props: {
     } catch (err) {
       props.onNotify(String(err), true);
     } finally {
+      clearInterval(timer);
+      setGameUpdate(null);
       setPlaying(false);
+      await refreshStatus();
     }
   }
 
@@ -654,9 +679,23 @@ export default function ActivatorPanel(props: {
           {tr('Recordar cuenta en este equipo')}
         </label>
 
+        <Show when={gameUpdate()}>
+          {(p) => (
+            <div class="space-y-1.5">
+              <p class="text-xs text-ice-300">{updateText()}</p>
+              <div class="h-1.5 rounded bg-white/10 overflow-hidden">
+                <div
+                  class="h-full bg-[#e5b94c] transition-all"
+                  style={{ width: `${p().total ? Math.round((p().done / p().total) * 100) : 0}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </Show>
+
         <div class="flex flex-wrap gap-2 pt-2 border-t border-white/[0.06]">
           <button class="primary-button" disabled={playing() || !email()} onClick={play}>
-            <Play size={14} /> {playing() ? tr('Conectando...') : tr('Jugar')}
+            <Play size={14} /> {playing() ? (gameUpdate() ? tr('Actualizando...') : tr('Conectando...')) : tr('Jugar')}
           </button>
           <button class="secondary-button" disabled={playing() || !email() || !password()} onClick={createAccount}>
             <UserPlus size={14} /> {tr('Crear cuenta')}

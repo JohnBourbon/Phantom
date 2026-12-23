@@ -376,7 +376,7 @@ pub fn forget_account() -> Result<(), String> {
     Ok(())
 }
 
-fn data_dir() -> PathBuf {
+pub fn data_dir() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)

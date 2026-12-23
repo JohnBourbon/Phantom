@@ -56,7 +56,7 @@ def main():
 
     path, found = folder / "gameversion.json", fetch(base, "gameversion.json")
     info, old = found["version_info"], read(path)["version_info"]
-    if version(info["version_name"]) > version(old["version_name"]):
+    if (version(info["version_name"]), int(info["build_id"])) > (version(old["version_name"]), int(old["build_id"])):
         # The launcher runs what it downloads: no address in the file may point anywhere else.
         text = json.dumps(found).replace("\\", "")
         if not all(repo["cdn_root"].startswith(CDN) for repo in json.loads(info["cos_repo_files"])) or \

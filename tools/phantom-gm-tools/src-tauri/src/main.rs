@@ -8,6 +8,7 @@ use url::Url;
 mod activator;
 mod android;
 mod cert_bundle;
+mod gamepatch;
 mod launcher;
 mod offline_net;
 mod updater;
@@ -352,11 +353,22 @@ async fn launcher_play(
 ) -> Result<String, String> {
     let hash = resolve_password_md5(&email, &password)?;
     activator::ensure_applied()?;
-    let (session, info) = launcher::login(&server_ip, &email, &hash).await?;
+    let (mut session, mut info) = launcher::login(&server_ip, &email, &hash).await?;
     remember_account(&email, &hash, remember)?;
+    if gamepatch::update_if_needed(&game_root).await?.is_some() {
+        activator::reapply()?;
+        // The download can outlast the session.
+        (session, info) = launcher::login(&server_ip, &email, &hash).await?;
+    }
     launcher::launch(&game_root, &session)?;
     let name = if info.user_name.is_empty() { info.email.clone() } else { info.user_name.clone() };
     Ok(format!("Sesión iniciada como {name}. Abriendo NIKKE..."))
+}
+
+/// Progress of the game update started by `launcher_play`, if there is one.
+#[tauri::command]
+fn game_update_progress() -> Option<gamepatch::Progress> {
+    gamepatch::progress()
 }
 
 #[tauri::command]
@@ -601,6 +613,7 @@ fn main() {
             launcher_forget_account,
             launcher_register,
             launcher_play,
+            game_update_progress,
             launcher_admin_login,
             updater_status,
             updater_update,
