@@ -16,25 +16,39 @@ public class PersonalResearchLevelUp : LobbyMessage
 
         lock (user)
         {
-            if (user.ResearchProgress.TryGetValue(researchId, out var progress) &&
-                GameData.Instance.RecycleResearchStats.TryGetValue(researchId, out var research))
+            if (req.LevelUpCount <= 0 || !user.ResearchProgress.TryGetValue(researchId, out var progress) ||
+                !GameData.Instance.RecycleResearchStats.TryGetValue(researchId, out var research))
             {
-                DbItemData? updatedItem = null;
-                for (int i = 0; i < req.LevelUpCount; i++)
-                {
-                    var item = ResearchProgression.TryLevelUp(user, research, progress, updatedItem);
-                    if (item == null)
-                        break;
-                    updatedItem = item;
-                }
-
-                response.Recycle = new() { Tid = researchId, Lv = progress.Level };
-                if (updatedItem != null)
-                {
-                    response.Item = NetUtils.UserItemDataToNet(updatedItem);
-                    JsonDb.Save();
-                }
+                ResearchProgression.Reject(ctx!, "General Research: invalid upgrade count or research has not started.");
+                return;
             }
+
+            if (ResearchProgression.CheckResearchAccess(user, research) is { } reason)
+            {
+                ResearchProgression.Reject(ctx!, reason);
+                return;
+            }
+
+            DbItemData? updatedItem = null;
+            for (int i = 0; i < req.LevelUpCount; i++)
+            {
+                var item = ResearchProgression.TryLevelUp(user, research, progress, out var failure, updatedItem);
+                if (item == null)
+                {
+                    if (updatedItem == null)
+                    {
+                        ResearchProgression.Reject(ctx!, failure);
+                        return;
+                    }
+                    Logging.WriteLine($"[recycling-room] {failure}", LogType.Info);
+                    break;
+                }
+                updatedItem = item;
+            }
+
+            response.Recycle = new() { Tid = researchId, Lv = progress.Level };
+            response.Item = NetUtils.UserItemDataToNet(updatedItem!);
+            JsonDb.Save();
         }
 
         await WriteDataAsync(response);
