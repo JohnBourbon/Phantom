@@ -345,6 +345,9 @@ const T: Record<string, [string, string, string]> = {
 };
 
 Object.assign(T, {
+  "No hay Nikkes disponibles.": ["No available Nikkes.", "追加できるニケがいません。", "没有可添加的妮姬。"],
+  "Nikkes seleccionadas ({count})": ["Selected Nikkes ({count})", "選択したニケ（{count}体）", "已选妮姬（{count}）"],
+  "Añade Nikkes para editar sus probabilidades.": ["Add Nikkes to edit their rates.", "ニケを追加すると確率を編集できます。", "添加妮姬后即可编辑其概率。"],
   "Reclutamiento ordinario": ["Ordinary Recruit","一般募集","普通招募"],
   "Reclutamiento ordinario personalizado": ["Custom Ordinary Recruit","一般募集のカスタマイズ","自定义普通招募"],
   "Selecciona una cuenta para editar probabilidades, ver la lista o cambiar de ajuste preestablecido.": ["Choose an account to edit rates, preview the pool or switch presets.","アカウントを選び、確率の編集、募集対象の確認、プリセットの切り替えを行います。","选择账号以编辑概率、预览招募名单或切换预设。"],
