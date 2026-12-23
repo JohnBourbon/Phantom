@@ -12,7 +12,8 @@ type DraftTier = { percent: string; equalize: boolean; characters: { characterId
 type Draft = Record<Rarity, DraftTier>;
 type Candidate = { id: number; name: string; rarity: 'SSR' | 'SR' | 'R' };
 type Account = { id: number; nickname: string; playerName: string };
-type BannerData = { config: Config; enabled: boolean; presets: Record<string, Config>; candidates: Candidate[]; supportsSelectedOnly?: boolean };
+type PresetList = { presets: Record<string, Config> };
+type BannerData = PresetList & { config: Config; enabled: boolean; candidates: Candidate[]; supportsSelectedOnly?: boolean };
 type AdminApi = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
 const numberLocales = { es: 'es', en: 'en', ja: 'ja', zh: 'zh-CN' };
@@ -129,11 +130,16 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
   const [rarity, setRarity] = createSignal<Rarity>('ssr');
   const [query, setQuery] = createSignal('');
   const [preset, setPreset] = createSignal('');
+  const [presetName, setPresetName] = createSignal('');
   const [status, setStatus] = createSignal('');
   const [failed, setFailed] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const endpoint = `/adminapi/users/${props.accountId}/ordinary-recruit`;
   const localized = () => `${endpoint}?lang=${encodeURIComponent(props.language)}`;
+  const presets = () => data()?.presets ?? {};
+  const presetNames = createMemo(() => Object.keys(presets()).sort((left, right) => left.localeCompare(right)));
+  const canApply = () => valid() && !!data()?.supportsSelectedOnly;
+  const canSavePreset = () => canApply() && !!presetName().trim();
   const byId = createMemo(() => new Map(data()?.candidates.map(row => [row.id, row])));
   const tierInfo = createMemo(() => {
     const current = draft();
@@ -181,7 +187,14 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
     setStatus('');
   }
 
+  function selectPreset(name: string) {
+    setPreset(name);
+    setPresetName(name);
+    loadDraft(name ? presets()[name] : data()!.config);
+  }
+
   async function run(action: () => Promise<void>) {
+    if (busy()) return;
     setBusy(true);
     setStatus('');
     setFailed(false);
@@ -190,22 +203,45 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
     finally { setBusy(false); }
   }
 
-  function load() {
+  function load(showStatus = false) {
     return run(async () => {
       const result = await props.api<BannerData>('GET', localized());
       setData(result);
-      setDraft(draftFrom(result.config));
+      selectPreset('');
+      if (showStatus) setStatus("Probabilidades guardadas de la cuenta recargadas.");
     });
   }
 
   function applyPreset() {
     return run(async () => {
-      if (!valid() || !data()?.supportsSelectedOnly) return;
+      if (!canApply()) return;
       const result = await props.api<BannerData>('PUT', localized(), configFrom(draft()!));
       setData(result);
-      loadDraft(result.config);
-      setPreset('');
+      selectPreset('');
       setStatus("Reclutamiento de la cuenta guardado.");
+    });
+  }
+
+  function savePreset() {
+    return run(async () => {
+      if (!canSavePreset()) return;
+      const name = presetName().trim();
+      const result = await props.api<PresetList>('PUT', `${endpoint}/presets`, { name, config: configFrom(draft()!) });
+      setData(current => current && { ...current, presets: result.presets });
+      selectPreset(name);
+      setStatus("Ajuste guardado correctamente.");
+    });
+  }
+
+  function deletePreset() {
+    const name = preset();
+    if (!name || !window.confirm(tr("¿Eliminar el ajuste «{name}»?", { name }))) return;
+    return run(async () => {
+      const result = await props.api<PresetList>('DELETE', `${endpoint}/presets?name=${encodeURIComponent(name)}`);
+      setData(current => current && { ...current, presets: result.presets });
+      setPreset('');
+      setPresetName('');
+      setStatus("Ajuste eliminado.");
     });
   }
 
@@ -220,6 +256,7 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
       catch { throw new Error(tr("El archivo no es un ajuste válido.")); }
       loadDraft(readPreset(value));
       setPreset('');
+      setPresetName('');
       setStatus("Ajuste importado. Pulsa Aplicar para guardarlo en la cuenta.");
     });
   }
@@ -242,10 +279,15 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
       <section class="surface-card space-y-4 p-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="section-title">{props.nickname}</h3>
-          <Show when={data()}><span class="tiny-chip">{data()!.enabled ? tr("Personalización activa") : tr("Personalización inactiva")}</span></Show>
+          <div class="flex flex-wrap items-center gap-2">
+            <Show when={data()}><span class="tiny-chip">{data()!.enabled ? tr("Personalización activa") : tr("Personalización inactiva")}</span></Show>
+            <button type="button" class="secondary-button" disabled={busy()} onClick={() => void load(true)}>
+              {data() ? tr("Volver a cargar probabilidades guardadas") : tr("Cargar probabilidades")}
+            </button>
+          </div>
         </div>
         <p class="text-xs text-ice-500">{tr("Activa el reclutamiento ordinario personalizado en las opciones de juego de esta cuenta. Mientras esté activo, tiene prioridad sobre la lista de deseos y Sick Pulls.")}</p>
-        <Show when={draft() && data()} fallback={<button type="button" class="secondary-button" disabled={busy()} onClick={load}>{tr("Cargar probabilidades")}</button>}>
+        <Show when={draft() && data()}>
           <fieldset class="space-y-4" disabled={busy()}>
             <div class="grid gap-3 sm:grid-cols-3">
               <For each={rarities}>{key => (
@@ -270,22 +312,29 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
               <p class="text-xs text-gold-300">{tr("Al aplicar, el reclutamiento personalizado usará solo las Nikkes seleccionadas.")}</p>
             </Show>
             <div class="flex flex-wrap gap-2">
-              <button type="button" class="primary-button" disabled={!valid() || !data()?.supportsSelectedOnly} onClick={applyPreset}>{tr("Aplicar")}</button>
+              <button type="button" class="primary-button" disabled={!canApply()} onClick={applyPreset}>{tr("Aplicar")}</button>
               <button type="button" class="secondary-button" onClick={() => presetFile?.click()}>{tr("Importar JSON")}</button>
               <button type="button" class="secondary-button" disabled={!valid()} onClick={exportPreset}>{tr("Exportar JSON")}</button>
               <input ref={presetFile} type="file" accept=".json,.txt,application/json,text/plain" hidden
                 onChange={event => void importPreset(event.currentTarget)} />
             </div>
-            <Show when={Object.keys(data()?.presets ?? {}).length}>
-              <select class="input-field" aria-label={tr("Ajuste guardado")} value={preset()} onChange={event => {
-                const name = event.currentTarget.value;
-                setPreset(name);
-                loadDraft(name ? data()!.presets[name] : data()!.config);
-              }}>
-                <option value="">{tr("Selecciona un ajuste")}</option>
-                <For each={Object.keys(data()!.presets).sort()}>{name => <option value={name}>{name}</option>}</For>
-              </select>
-            </Show>
+            <div class="space-y-2 border-t border-white/10 pt-3">
+              <h4 class="font-bold">{tr("Ajustes preestablecidos")}</h4>
+              <div class="flex flex-wrap items-center gap-2">
+                <Show when={presetNames().length}>
+                  <select class="input-field max-w-full" aria-label={tr("Ajuste guardado")} onChange={event => selectPreset(event.currentTarget.value)}>
+                    <option value="" selected={!preset()}>{tr("Selecciona un ajuste")}</option>
+                    <For each={presetNames()}>{name => <option value={name} selected={preset() === name}>{name}</option>}</For>
+                  </select>
+                  <button type="button" class="secondary-button" disabled={!preset()} onClick={deletePreset}>{tr("Eliminar ajuste")}</button>
+                </Show>
+                <input class="input-field min-w-0" aria-label={tr("Nombre del ajuste")} placeholder={tr("Nombre del ajuste")} maxlength={60}
+                  value={presetName()} onInput={event => setPresetName(event.currentTarget.value)} />
+                <button type="button" class="secondary-button" disabled={!canSavePreset()} onClick={savePreset}>
+                  {Object.hasOwn(presets(), presetName().trim()) ? tr("Actualizar ajuste") : tr("Guardar borrador como ajuste")}
+                </button>
+              </div>
+            </div>
           </fieldset>
         </Show>
         <Show when={status()}><p role={failed() ? 'alert' : 'status'} class={failed() ? 'text-red-300' : 'text-ice-300'}>{failed() ? status() : tr(status())}</p></Show>
