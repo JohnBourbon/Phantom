@@ -13,15 +13,29 @@ internal static class OrdinaryRecruitRates
     internal sealed record Entry(CharacterRecord Character, decimal Percent);
     private sealed record Catalog(Entry[] Baseline, Dictionary<int, CharacterRecord> Candidates,
         OrdinaryRecruitConfig Defaults);
-    private static readonly Lazy<Catalog> CatalogData = new(ReadCatalog);
+    private static (GameData Source, Catalog Catalog)? cached;
 
-    internal static Entry[] Baseline => CatalogData.Value.Baseline;
-    internal static IEnumerable<CharacterRecord> Candidates => CatalogData.Value.Candidates.Values;
-    internal static OrdinaryRecruitConfig Defaults => CatalogData.Value.Defaults;
-
-    private static Catalog ReadCatalog()
+    /// <summary>Read again when new game data is installed while the server runs.</summary>
+    private static Catalog Current
     {
-        var data = GameData.Instance;
+        get
+        {
+            GameData data = GameData.Instance;
+            lock (typeof(OrdinaryRecruitRates))
+            {
+                if (cached is not { } known || !ReferenceEquals(known.Source, data))
+                    cached = (data, ReadCatalog(data));
+                return cached.Value.Catalog;
+            }
+        }
+    }
+
+    internal static Entry[] Baseline => Current.Baseline;
+    internal static IEnumerable<CharacterRecord> Candidates => Current.Candidates.Values;
+    internal static OrdinaryRecruitConfig Defaults => Current.Defaults;
+
+    private static Catalog ReadCatalog(GameData data)
+    {
         if (!data.gachaTypes.TryGetValue(BannerId, out var banner) || banner.Type != GachaPremiumType.GachaPremium)
             throw new InvalidOperationException("Ordinary Recruit is unavailable in the game data.");
 
@@ -72,7 +86,7 @@ internal static class OrdinaryRecruitRates
             tiers.Sum(entry => entry.Item2.Percent) != 100m)
             throw new ArgumentException("SSR, SR and R rates must add up to exactly 100%.");
 
-        var catalog = CatalogData.Value;
+        var catalog = Current;
         var result = new List<Entry>();
         foreach (var (rarity, tier) in tiers)
         {
