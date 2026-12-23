@@ -14,6 +14,7 @@ H=/data/data/com.termux/files/home
 VER=/data/adb/phantom_server_version    # commit and its date (UTC) of the installed server
 BAD=/data/adb/phantom_server_bad        # release that did not start here: not tried again by itself
 CHECKED=/data/adb/phantom_update_checked
+WANT=/data/local/nk_net_wanted          # the module may set up its offline network (10 minutes)
 LOCK=/dev/phantom_update.pid            # /dev is emptied on reboot
 REPO=jhon1466/Phantom
 [ -f $MOD/service.sh ] || { echo "El módulo de NIKKE no está instalado. Instálalo desde GM Tools."; exit 1; }
@@ -37,7 +38,7 @@ server_start() {
   echo "Servidor de Termux encendido."
 }
 server_stop() {
-  touch $OFF
+  touch $OFF; rm -f $WANT
   pkill -f '[r]un_phantom.sh'; pkill -f '[P]hantom.Server --HttpsPort'
   echo "Servidor de Termux cerrado."
 }
@@ -160,6 +161,7 @@ status() {
 case "$1" in
   termux|local)
     server_start || exit 1
+    touch $WANT
     route 127.0.0.1 8443 "" && echo "Listo: NIKKE usa el servidor de este teléfono. Ya puedes abrirlo.";;
   remoto)
     if [ -n "$2" ]; then
@@ -173,7 +175,11 @@ case "$1" in
     am force-stop com.proximabeta.nikke; touch $MOD/disable
     i=0; while pgrep -f '[0]0_nikke_phantom_route/service.sh' >/dev/null && [ $i -lt 15 ]; do i=$((i+1)); sleep 1; done
     sleep 6; echo "Listo: NIKKE usa el servidor oficial. Para volver: phantom termux o phantom remoto";;
-  iniciar) server_start;;
+  iniciar)
+    server_start || exit 1
+    if [ "$(value SERVER $MOD/service.sh)" = 127.0.0.1 ]; then
+      touch $WANT; ip route get 1.1.1.1 >/dev/null 2>&1 || echo "Sin internet: espera unos segundos y abre NIKKE (tienes 10 minutos)."
+    fi;;
   cerrar) server_stop;;
   estado) status;;
   actualizar) update "$2";;
