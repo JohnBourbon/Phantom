@@ -58,7 +58,7 @@ Tu partida se conserva, y antes de cambiar nada se guarda una copia en `backups/
 | NIKKE no entra | Escribe `phantom iniciar`, luego `phantom estado`, y vuelve a abrir el juego |
 | Sin internet sale "Failed to load" | Espera unos 15 segundos y pulsa **Restart**. Si sigue, entra una vez con internet |
 
-**Cómo funciona sin red:** el módulo da a Android los nombres de NIKKE con el archivo hosts y conecta una red Ethernet virtual (`eth77`) que no lleva a ningún sitio, porque el juego comprueba que haya una red antes de hablar con el servidor. La red virtual solo existe mientras NIKKE está abierto y no hay otra red: se quita sola al cerrar el juego o en cuanto se conecta el wifi o los datos, aunque ese wifi no tenga internet.
+**Cómo funciona sin red:** el módulo da a Android los nombres de NIKKE con el archivo hosts y conecta una red Ethernet virtual (`eth77`) que no lleva a ningún sitio, porque el juego comprueba que haya una red antes de hablar con el servidor. La red virtual solo se enciende si el servidor del teléfono está encendido y no hay otra red: al escribir `phantom iniciar` o al abrir NIKKE. Se apaga sola al cerrar el juego, al cerrar el servidor, si pasan 10 minutos sin abrir NIKKE, o en cuanto se conecta el wifi o los datos, aunque ese wifi no tenga internet.
 
 ---
 
