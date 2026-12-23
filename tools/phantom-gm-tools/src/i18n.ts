@@ -371,7 +371,6 @@ Object.assign(T, {
   "Personalización inactiva": ["Override inactive","カスタマイズ無効","自定义未启用"],
   "Activa el reclutamiento ordinario personalizado en las opciones de juego de esta cuenta. Mientras esté activo, tiene prioridad sobre la lista de deseos y Sick Pulls.": ["Turn on Custom Ordinary Recruit in this account’s Gameplay Options. While active, this pool takes priority over the Wishlist and Sick Pulls.","このアカウントのゲーム設定で一般募集のカスタマイズを有効にしてください。有効な間は、ウィッシュリストや Sick Pulls よりこの設定が優先されます。","请在此账号的游戏选项中启用自定义普通招募。启用期间，此名单优先于愿望单和 Sick Pulls。"],
   "Cargar probabilidades": ["Load rates","確率を読み込む","加载概率"],
-  "Igualar {tier}": ["Equalize {tier}","{tier}の確率を均等にする","均分 {tier} 概率"],
   "Total de {tier} (%)": ["{tier} total (%)","{tier}の合計（%）","{tier} 总概率（%）"],
   "Usar la distribución original": ["Use base weights","元の配分を使用","使用原始权重"],
   "Total": ["Total","合計","总计"],

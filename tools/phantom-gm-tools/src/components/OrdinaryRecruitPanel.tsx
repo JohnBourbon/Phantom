@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
+import { CircleAlert } from 'lucide-solid';
 import englishNames from '../assets/ordinary-recruit-names.en.json';
 import { lang, tr } from '../i18n';
 
@@ -295,10 +296,9 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
                   <label class="block" for={`ordinary-${key}`}>{tr("Total de {tier} (%)", { tier: key.toUpperCase() })}</label>
                   <input id={`ordinary-${key}`} class="input-field w-full" type="number" min="0" max="100" step="any"
                     value={draft()![key].percent} onInput={event => changeTier(key, row => ({ ...row, percent: event.currentTarget.value }))} />
-                  <button type="button" class="secondary-button w-full" onClick={() => changeTier(key, row => ({
-                    ...row, equalize: true, characters: row.characters.map(character => ({ ...character, percent: '' })),
-                  }))}>{tr("Igualar {tier}", { tier: key.toUpperCase() })}</button>
-                  <Show when={tierInfo()?.[key].error}>{error => <p class="text-xs text-red-300" role="alert">{error()}</p>}</Show>
+                  <Show when={tierInfo()?.[key].error}>{error => (
+                    <p id={`ordinary-${key}-error`} class="text-xs text-red-300" role="alert">{error()}</p>
+                  )}</Show>
                 </div>
               )}</For>
             </div>
@@ -345,10 +345,16 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
           <h3 class="section-title">{tr("Información de probabilidades")}</h3>
           <p class="text-xs text-ice-500">{tr("Solo pueden salir las Nikkes seleccionadas. Deja campos vacíos para repartir la probabilidad restante entre ellas.")}</p>
           <fieldset class="space-y-3" disabled={busy()}>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
               <For each={rarities}>{key => <button type="button" class={rarity() === key ? 'primary-button' : 'secondary-button'}
-                classList={{ 'text-red-300': !!tierInfo()?.[key].error }}
-                onClick={() => { setRarity(key); setQuery(''); }}>{key.toUpperCase()}</button>}</For>
+                aria-pressed={rarity() === key}
+                aria-describedby={tierInfo()?.[key].error ? `ordinary-${key}-error` : undefined}
+                onClick={() => { setRarity(key); setQuery(''); }}>
+                {key.toUpperCase()}
+                <Show when={tierInfo()?.[key].error}>
+                  <CircleAlert class="size-5 shrink-0 rounded-full bg-red-950 p-0.5 text-red-200" aria-hidden="true" />
+                </Show>
+              </button>}</For>
             </div>
             <h4 class="font-bold">{tr("Nikkes seleccionadas ({count})", { count: selectedRates().length })}</h4>
             <div class="h-[23rem] space-y-2 overflow-auto [scrollbar-gutter:stable]">
