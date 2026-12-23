@@ -41,6 +41,9 @@ public class User
     [Obsolete]
     public bool IsAdmin { get; set; } = false;
     public bool sickpulls { get; set; } = false;
+    public bool OrdinaryRecruitEnabled { get; set; }
+    public OrdinaryRecruitConfig? OrdinaryRecruit { get; set; }
+    public Dictionary<string, OrdinaryRecruitConfig> OrdinaryRecruitPresets { get; set; } = [];
     public bool UnlimitedAdvise { get; set; }
     public bool FixedSocialPointsOnBatchReceive { get; set; }
     public bool CompleteOutpostConstructionOnLoad { get; set; }
