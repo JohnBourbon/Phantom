@@ -20,7 +20,7 @@ Ya puedes desconectar el teléfono del PC.
 
 ### 2. Jugar
 
-Abre NIKKE. El servidor se queda encendido en segundo plano y se enciende solo al reiniciar el teléfono. No necesita internet: puedes apagar el wifi y los datos. Si los acabas de apagar, espera unos 15 segundos antes de abrir el juego.
+Abre NIKKE. El servidor se queda encendido en segundo plano y se enciende solo al reiniciar el teléfono. No necesita internet: puedes apagar el wifi y los datos.
 
 Solo hace falta internet otra vez cuando NIKKE se actualiza: descarga la actualización y entra una vez.
 
@@ -58,7 +58,7 @@ Tu partida se conserva, y antes de cambiar nada se guarda una copia en `backups/
 | NIKKE no entra | Escribe `phantom iniciar`, luego `phantom estado`, y vuelve a abrir el juego |
 | Sin internet sale "Failed to load" | Espera unos 15 segundos y pulsa **Restart**. Si sigue, entra una vez con internet |
 
-**Cómo funciona sin red:** el módulo da a Android los nombres de NIKKE con el archivo hosts y conecta una red Ethernet virtual (`eth77`) que no lleva a ningún sitio, porque el juego comprueba que haya una red antes de hablar con el servidor. Al volver el wifi o los datos, quita las dos cosas.
+**Cómo funciona sin red:** el módulo da a Android los nombres de NIKKE con el archivo hosts y conecta una red Ethernet virtual (`eth77`) que no lleva a ningún sitio, porque el juego comprueba que haya una red antes de hablar con el servidor. La red virtual solo existe mientras NIKKE está abierto y no hay otra red: se quita sola al cerrar el juego o en cuanto se conecta el wifi o los datos, aunque ese wifi no tenga internet.
 
 ---
 
