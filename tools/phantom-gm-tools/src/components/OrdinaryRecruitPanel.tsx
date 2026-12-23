@@ -236,7 +236,7 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
                 onClick={() => { setRarity(key); setQuery(''); }}>{key.toUpperCase()}</button>}</For>
             </div>
             <h4 class="font-bold">{tr("Nikkes seleccionadas ({count})", { count: selectedRates().length })}</h4>
-            <div class="h-36 space-y-2 overflow-auto [scrollbar-gutter:stable]">
+            <div class="h-[23rem] space-y-2 overflow-auto [scrollbar-gutter:stable]">
               <For each={selectedRates().map(row => row.characterId)} fallback={<p class="text-xs text-ice-500">{tr("Añade Nikkes para editar sus probabilidades.")}</p>}>{id => (
                 <div class="flex flex-wrap items-center gap-2">
                   <label for={`ordinary-character-${id}`} class="min-w-32 flex-1">{byId().has(id) ? displayName(byId().get(id)!) : nameFallback[String(id)] ?? `Nikke #${id}`}</label>
