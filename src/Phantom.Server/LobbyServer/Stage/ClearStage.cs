@@ -17,15 +17,20 @@ public class ClearStage : LobbyMessage
 
         Console.WriteLine($"Stage " + req.StageId + " completed, result is " + req.BattleResult);
 
-        // Same as EnterStage: the clear result also reports the used team, so record it here too
-        // in case the player finished a stage that was entered before this build.
-        if (req.TeamNumber >= 1)
-            user.SetLastContentsTeamNumber(1, req.TeamNumber);
-
-        // TODO: check if user has already cleared this stage
-        if (req.BattleResult == 1)
+        lock (user)
         {
-            response = CompleteStage(user, req.StageId);
+            if (!GameData.Instance.StageDataRecords.TryGetValue(req.StageId, out var stage) ||
+                !CampaignStoryProgress.MeetsStageEntryCondition(user, stage))
+            {
+                ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            if (req.TeamNumber >= 1)
+                user.SetLastContentsTeamNumber(1, req.TeamNumber);
+
+            if (req.BattleResult == 1)
+                response = CompleteStage(user, req.StageId);
         }
 
         await WriteDataAsync(response);
@@ -111,7 +116,7 @@ public class ClearStage : LobbyMessage
             }
             else if (clearedStage.ChapterMod == ChapterMod.Normal)
             {
-                if (StageId > user.LastNormalStageCleared)
+                if (clearedStage.StageType == StageType.Main && StageId > user.LastNormalStageCleared)
                     user.LastNormalStageCleared = StageId;
             }
             else throw new NotImplementedException();
@@ -300,75 +305,42 @@ public class ClearStage : LobbyMessage
 
     public static void ReconcileMainQuests(User user, bool logToConsole = true)
     {
-        if (user.LastNormalStageCleared == 0)
-            return;
+        var data = GameData.Instance;
+        var clearedStages = user.FieldInfoNew.Values.SelectMany(field => field.CompletedStages).ToHashSet();
+        user.LastNormalStageCleared = clearedStages
+            .Where(id => data.StageDataRecords.TryGetValue(id, out var stage) &&
+                stage.ChapterMod == ChapterMod.Normal && stage.StageType == StageType.Main)
+            .DefaultIfEmpty(0)
+            .Max();
 
-        List<int> validQuests = GetCompletedQuestsForStage(user.LastNormalStageCleared);
-        if (validQuests.Count == 0)
-            return;
-
-        HashSet<int> validSet = [.. validQuests];
-
-        // Also allow sequential intermediate quests (e.g. scenarios, outpost visits) that the user completed
-        // after the last cleared stage along the chain, until an uncleared stage requirement is reached.
-        if (validQuests.Count > 0)
-        {
-            int lastQuestId = validQuests[^1];
-            if (GameData.Instance.QuestDataRecords.TryGetValue(lastQuestId, out var lastQuest))
-            {
-                int currentId = lastQuest.NextMainQuestId;
-                while (currentId != 0 && currentId != 9999)
-                {
-                    if (!GameData.Instance.QuestDataRecords.TryGetValue(currentId, out var quest))
-                        break;
-
-                    if (quest.Category == Category.CampaignClear)
-                        break;
-
-                    if (user.MainQuestData.ContainsKey(currentId))
-                    {
-                        validSet.Add(currentId);
-                        currentId = quest.NextMainQuestId;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-            }
-        }
-
-        // Remove any quests that are beyond the user's progress
-        List<int> toRemove = user.MainQuestData.Keys.Where(k => !validSet.Contains(k)).ToList();
-        foreach (int k in toRemove)
-        {
-            user.MainQuestData.Remove(k);
-        }
-
-        // Reconstruct progress only up to the next unwatched post-chapter dialogue.
+        var chain = CampaignStoryProgress.GetVerifiedQuestChain(user, requireWatchedDialogue: false).ToList();
+        int lastBattle = chain.FindLastIndex(quest => quest.Category == Category.CampaignClear);
         var watchedEpisodes = user.CompletedScenarios.ToHashSet(StringComparer.Ordinal);
-        foreach (int questId in validQuests)
+        foreach (var quest in chain.Take(lastBattle + 1))
         {
-            if (GameData.Instance.QuestDataRecords.TryGetValue(questId, out var quest) &&
-                CampaignStoryProgress.HasPendingPostChapterDialogue(quest, watchedEpisodes))
+            if (CampaignStoryProgress.HasPendingPostChapterDialogue(quest, watchedEpisodes))
                 break;
-
-            user.MainQuestData.TryAdd(questId, false);
+            user.MainQuestData.TryAdd(quest.Id, false);
         }
 
-        // Clean up any stale MainQuestClear triggers in database
+        // Keep reward flags for existing saves. Visibility and reward claims check the stage records.
+        // Remove obsolete clear triggers so the next sync can replace the client's cached progress.
         try
         {
-            using (GameContext context = GameContext.CreateNew())
+            using var context = GameContext.CreateNew();
+            var badTriggers = context.Triggers
+                .Where(t => t.UserId == user.ID && (t.Type == Trigger.MainQuestClear || t.Type == Trigger.CampaignClear))
+                .AsEnumerable()
+                .Where(t => t.Type == Trigger.MainQuestClear
+                    ? data.QuestDataRecords.TryGetValue(t.ConditionId, out var quest) &&
+                      quest.Category == Category.CampaignClear &&
+                      !CampaignStoryProgress.HasClearedQuestStage(quest, clearedStages)
+                    : data.StageDataRecords.ContainsKey(t.ConditionId) && !clearedStages.Contains(t.ConditionId))
+                .ToList();
+            if (badTriggers.Count > 0)
             {
-                var badTriggers = context.Triggers
-                    .Where(t => t.UserId == user.ID && t.Type == Trigger.MainQuestClear && t.ConditionId <= 9999 && !validSet.Contains(t.ConditionId))
-                    .ToList();
-                if (badTriggers.Count > 0)
-                {
-                    context.Triggers.RemoveRange(badTriggers);
-                    context.SaveChanges();
-                }
+                context.Triggers.RemoveRange(badTriggers);
+                context.SaveChanges();
             }
         }
         catch (Exception ex)

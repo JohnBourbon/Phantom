@@ -14,24 +14,40 @@ internal static class CampaignStoryProgress
 
     internal static IEnumerable<KeyValuePair<int, bool>> GetVisibleMainQuests(User user)
     {
-        var quests = GameData.Instance.QuestDataRecords;
+        var visibleIds = GetVerifiedQuestChain(user).Select(quest => quest.Id).ToHashSet();
+        return user.MainQuestData.Where(entry => visibleIds.Contains(entry.Key));
+    }
+
+    internal static IEnumerable<MainQuestRecord> GetVerifiedQuestChain(User user, bool requireWatchedDialogue = true)
+    {
+        var data = GameData.Instance;
         var watchedEpisodes = user.CompletedScenarios.ToHashSet(StringComparer.Ordinal);
-        var earlierQuests = new HashSet<int>();
+        var clearedStages = user.FieldInfoNew.Values.SelectMany(field => field.CompletedStages).ToHashSet();
+        var visited = new HashSet<int>();
         int questId = 1;
 
-        while (questId is not (0 or 9999) && quests.TryGetValue(questId, out var quest))
+        while (questId is not (0 or 9999) && visited.Add(questId) &&
+               data.QuestDataRecords.TryGetValue(questId, out var quest))
         {
-            // Later completions can move the client's active quest past an unwatched episode.
-            // Keep the stored reward flags and expose that progress again after the episode plays.
-            if (HasPendingPostChapterDialogue(quest, watchedEpisodes))
-                return user.MainQuestData.Where(entry => earlierQuests.Contains(entry.Key));
+            if ((quest.Category == Category.CampaignClear && !HasClearedQuestStage(quest, clearedStages)) ||
+                (requireWatchedDialogue && HasPendingPostChapterDialogue(quest, watchedEpisodes)))
+                yield break;
 
-            if (!earlierQuests.Add(questId))
-                break;
-
+            yield return quest;
             questId = quest.NextMainQuestId;
         }
+    }
 
-        return user.MainQuestData;
+    internal static bool HasClearedQuestStage(MainQuestRecord quest, HashSet<int> clearedStages) =>
+        quest.ConditionId?.Any(condition => condition.ConditionId > 0 &&
+            clearedStages.Contains(condition.ConditionId)) == true;
+
+    internal static bool MeetsStageEntryCondition(User user, CampaignStageRecord stage)
+    {
+        if (stage.EnterCondition <= 0)
+            return true;
+
+        return GetVerifiedQuestChain(user).Any(quest => quest.Id == stage.EnterCondition &&
+            (quest.Category == Category.CampaignClear || user.MainQuestData.ContainsKey(quest.Id)));
     }
 }

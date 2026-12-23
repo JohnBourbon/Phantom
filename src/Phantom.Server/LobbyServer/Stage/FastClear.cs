@@ -1,3 +1,6 @@
+using Phantom.Server.Data;
+using Phantom.Server.LobbyServer.TriggerController;
+
 namespace Phantom.Server.LobbyServer.Stage;
 
 [GameRequest("/stage/fastclearstage")]
@@ -9,9 +12,18 @@ public class FastClear : LobbyMessage
 
         User user = GetUser();
 
-        Console.WriteLine($"Stage " + req.CampaignStageId + " completed using quick battle");
+        ResClearStage rsp;
+        lock (user)
+        {
+            if (!GameData.Instance.StageDataRecords.TryGetValue(req.CampaignStageId, out var stage) ||
+                !CampaignStoryProgress.MeetsStageEntryCondition(user, stage))
+            {
+                ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
 
-        ResClearStage rsp = ClearStage.CompleteStage(user, req.CampaignStageId);
+            rsp = ClearStage.CompleteStage(user, req.CampaignStageId);
+        }
 
         ResFastClearCampaignStage response = new()
         {
