@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
+import { invoke } from '@tauri-apps/api/core';
 import englishNames from '../assets/ordinary-recruit-names.en.json';
 import { lang, tr } from '../i18n';
 
@@ -6,16 +7,17 @@ const rarities = ['ssr', 'sr', 'r'] as const;
 type Rarity = typeof rarities[number];
 type CharacterRate = { characterId: number; percent: number | null };
 type Tier = { percent: number; equalize: boolean; characters: CharacterRate[] };
-type Config = Record<Rarity, Tier>;
+type Config = Record<Rarity, Tier> & { selectedOnly?: boolean };
 type DraftTier = { percent: string; equalize: boolean; characters: { characterId: number; percent: string }[] };
 type Draft = Record<Rarity, DraftTier>;
-type Candidate = { id: number; name: string; rarity: 'SSR' | 'SR' | 'R'; basePercent: number; effectivePercent: number };
+type Candidate = { id: number; name: string; rarity: 'SSR' | 'SR' | 'R' };
 type Account = { id: number; nickname: string; playerName: string };
-type BannerData = { config: Config; defaults: Config; enabled: boolean; presets: Record<string, Config>; candidates: Candidate[]; warning?: string };
+type BannerData = { config: Config; enabled: boolean; presets: Record<string, Config>; candidates: Candidate[]; supportsSelectedOnly?: boolean };
 type AdminApi = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
 const numberLocales = { es: 'es', en: 'en', ja: 'ja', zh: 'zh-CN' };
 const format = (value: number) => new Intl.NumberFormat(numberLocales[lang()], { maximumFractionDigits: 8 }).format(value);
+const inputRate = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 20 });
 const nameFallback: Record<string, string> = englishNames;
 
 function displayName(row: Candidate): string {
@@ -27,9 +29,11 @@ function displayName(row: Candidate): string {
 
 function draftFrom(config: Config): Draft {
   const tier = (key: Rarity): DraftTier => ({
-    percent: String(config[key].percent),
+    percent: inputRate.format(config[key].percent),
     equalize: config[key].equalize,
-    characters: config[key].characters.map(row => ({ characterId: row.characterId, percent: String(row.percent ?? '') })),
+    characters: config[key].characters.map(row => ({
+      characterId: row.characterId, percent: row.percent === null ? '' : inputRate.format(row.percent),
+    })),
   });
   return { ssr: tier('ssr'), sr: tier('sr'), r: tier('r') };
 }
@@ -47,7 +51,64 @@ function configFrom(draft: Draft): Config {
       })),
     };
   };
-  return { ssr: tier('ssr'), sr: tier('sr'), r: tier('r') };
+  return { ssr: tier('ssr'), sr: tier('sr'), r: tier('r'), selectedOnly: true };
+}
+
+function readPreset(value: unknown): Config {
+  if (!value || typeof value !== 'object') throw new Error(tr("El archivo no es un ajuste válido."));
+  const config = value as Partial<Config>;
+  for (const key of rarities) {
+    const tier = config[key];
+    if (!tier || typeof tier.percent !== 'number' || typeof tier.equalize !== 'boolean' ||
+      !Array.isArray(tier.characters) || tier.characters.some(row => !row || !Number.isSafeInteger(row.characterId) ||
+        (row.percent !== null && typeof row.percent !== 'number'))) {
+      throw new Error(tr("El archivo no es un ajuste válido."));
+    }
+  }
+  return config as Config;
+}
+
+const rateScale = 100_000_000;
+
+function rateUnits(text: string): number | undefined {
+  if (!/^(?:\d+(?:\.\d{0,8})?|\.\d{1,8})$/.test(text)) return;
+  const value = Number(text);
+  if (value <= 100) return Math.round(value * rateScale);
+}
+
+function inspectTier(key: Rarity, tier: DraftTier, candidates: ReadonlyMap<number, Candidate>) {
+  const name = key.toUpperCase();
+  const total = rateUnits(tier.percent);
+  const rates = new Map<number, number>();
+  const result = { total, rates };
+  if (total === undefined) return { ...result, error: tr("Introduce un total válido para {tier}.", { tier: name }) };
+
+  const seen = new Set<number>();
+  const automatic: number[] = [];
+  let fixed = 0;
+  for (const row of tier.characters) {
+    if (seen.has(row.characterId) || candidates.get(row.characterId)?.rarity !== name)
+      return { ...result, error: tr("Hay Nikkes repetidas o no disponibles en {tier}.", { tier: name }) };
+    seen.add(row.characterId);
+    if (row.percent === '') {
+      automatic.push(row.characterId);
+      continue;
+    }
+    const units = rateUnits(row.percent);
+    if (units === undefined) return { ...result, error: tr("Introduce probabilidades válidas para {tier}.", { tier: name }) };
+    rates.set(row.characterId, units / rateScale);
+    fixed += units;
+  }
+
+  if (fixed > total)
+    return { ...result, error: tr("Las probabilidades de {tier} superan su total.", { tier: name }) };
+  if (!seen.size && total > 0)
+    return { ...result, error: tr("Añade al menos una Nikke de {tier} o pon el total en 0%.", { tier: name }) };
+  if (fixed < total && !automatic.length)
+    return { ...result, error: tr("Completa el total de {tier} o deja un campo vacío para repartir el resto.", { tier: name }) };
+
+  for (const id of automatic) rates.set(id, (total - fixed) / rateScale / automatic.length);
+  return { ...result, error: undefined };
 }
 
 export default function OrdinaryRecruitPanel(props: {
@@ -67,26 +128,34 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
   const [draft, setDraft] = createSignal<Draft>();
   const [rarity, setRarity] = createSignal<Rarity>('ssr');
   const [query, setQuery] = createSignal('');
-  const [presetName, setPresetName] = createSignal('');
   const [preset, setPreset] = createSignal('');
   const [status, setStatus] = createSignal('');
   const [failed, setFailed] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
-  const [stale, setStale] = createSignal(false);
   const endpoint = `/adminapi/users/${props.accountId}/ordinary-recruit`;
-  const localized = (path = '') => `${endpoint}${path}?lang=${encodeURIComponent(props.language)}`;
+  const localized = () => `${endpoint}?lang=${encodeURIComponent(props.language)}`;
   const byId = createMemo(() => new Map(data()?.candidates.map(row => [row.id, row])));
-  const total = createMemo(() => rarities.reduce((sum, key) => sum + Number(draft()?.[key].percent ?? 0), 0));
+  const tierInfo = createMemo(() => {
+    const current = draft();
+    if (!current) return;
+    return {
+      ssr: inspectTier('ssr', current.ssr, byId()),
+      sr: inspectTier('sr', current.sr, byId()),
+      r: inspectTier('r', current.r, byId()),
+    };
+  });
+  const total = createMemo(() => rarities.reduce((sum, key) => sum + (tierInfo()?.[key].total ?? 0), 0));
+  const valid = () => !!tierInfo() && total() === 100 * rateScale && rarities.every(key => !tierInfo()?.[key].error);
   const selectedRates = createMemo(() => draft()?.[rarity()].characters ?? []);
   const selectedIds = createMemo(() => new Set(selectedRates().map(row => row.characterId)));
   let nikkeSearch: HTMLInputElement | undefined;
+  let presetFile: HTMLInputElement | undefined;
   const tierRows = createMemo(() => {
     const term = query().trim().toLowerCase();
     return data()?.candidates.filter(row => row.rarity === rarity().toUpperCase() &&
       !selectedIds().has(row.id) &&
-      (row.basePercent > 0 || row.effectivePercent > 0 || term !== '') &&
       `${displayName(row)} ${row.id}`.toLowerCase().includes(term))
-      .sort((left, right) => right.effectivePercent - left.effectivePercent || displayName(left).localeCompare(displayName(right))) ?? [];
+      .sort((left, right) => displayName(left).localeCompare(displayName(right))) ?? [];
   });
 
   function addNikke(id: number, button: HTMLButtonElement) {
@@ -104,13 +173,11 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
 
   function changeTier(key: Rarity, update: (tier: DraftTier) => DraftTier) {
     setDraft(current => current && ({ ...current, [key]: update(current[key]) }));
-    setStale(true);
     setStatus('');
   }
 
   function loadDraft(config: Config) {
     setDraft(draftFrom(config));
-    setStale(true);
     setStatus('');
   }
 
@@ -128,44 +195,43 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
       const result = await props.api<BannerData>('GET', localized());
       setData(result);
       setDraft(draftFrom(result.config));
-      setStale(!!result.warning);
-      if (result.warning) {
-        setFailed(true);
-        setStatus(result.warning);
-      }
     });
   }
 
-  function showRates(save: boolean, fromPreset?: Config) {
+  function applyPreset() {
     return run(async () => {
-      const config = fromPreset ?? configFrom(draft()!);
-      const result = await props.api<BannerData>(save ? 'PUT' : 'POST', localized(save ? '' : '/preview'), config);
+      if (!valid() || !data()?.supportsSelectedOnly) return;
+      const result = await props.api<BannerData>('PUT', localized(), configFrom(draft()!));
       setData(result);
-      if (save) setDraft(draftFrom(result.config));
-      setStale(false);
-      setStatus(save ? "Reclutamiento de la cuenta guardado." : "Vista previa actualizada.");
-    });
-  }
-
-  function savePreset() {
-    return run(async () => {
-      const name = presetName().trim();
-      const result = await props.api<Pick<BannerData, 'presets'>>('PUT', `${endpoint}/presets`, {
-        name, config: configFrom(draft()!),
-      });
-      setData(previous => previous && ({ ...previous, presets: result.presets }));
-      setPreset(name);
-      setStatus("Ajuste guardado correctamente.");
-    });
-  }
-
-  function deletePreset() {
-    return run(async () => {
-      const result = await props.api<Pick<BannerData, 'presets'>>('DELETE',
-        `${endpoint}/presets?name=${encodeURIComponent(preset())}`);
-      setData(previous => previous && ({ ...previous, presets: result.presets }));
+      loadDraft(result.config);
       setPreset('');
-      setStatus("Ajuste eliminado.");
+      setStatus("Reclutamiento de la cuenta guardado.");
+    });
+  }
+
+  function importPreset(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    return run(async () => {
+      if (file.size > 128_000) throw new Error(tr("El archivo no es un ajuste válido."));
+      let value: unknown;
+      try { value = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); }
+      catch { throw new Error(tr("El archivo no es un ajuste válido.")); }
+      loadDraft(readPreset(value));
+      setPreset('');
+      setStatus("Ajuste importado. Pulsa Aplicar para guardarlo en la cuenta.");
+    });
+  }
+
+  function exportPreset() {
+    return run(async () => {
+      if (!valid()) return;
+      const saved = await invoke<boolean>('save_ordinary_recruit_preset', {
+        json: JSON.stringify(configFrom(draft()!), null, 2),
+        title: tr("Exportar JSON"),
+      });
+      if (saved) setStatus("Ajuste exportado.");
     });
   }
 
@@ -190,49 +256,49 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
                   <button type="button" class="secondary-button w-full" onClick={() => changeTier(key, row => ({
                     ...row, equalize: true, characters: row.characters.map(character => ({ ...character, percent: '' })),
                   }))}>{tr("Igualar {tier}", { tier: key.toUpperCase() })}</button>
-                  <Show when={draft()![key].equalize}>
-                    <button type="button" class="quiet-button" onClick={() => changeTier(key, row => ({ ...row, equalize: false }))}>{tr("Usar la distribución original")}</button>
-                  </Show>
+                  <Show when={tierInfo()?.[key].error}>{error => <p class="text-xs text-red-300" role="alert">{error()}</p>}</Show>
                 </div>
               )}</For>
             </div>
-            <p>{tr("Total")} <strong>{format(total())}% / 100%</strong></p>
+            <p classList={{ 'text-red-300': total() !== 100 * rateScale }}>
+              {tr("Total")} <strong>{format(total() / rateScale)}% / 100%</strong>
+            </p>
+            <Show when={!data()?.supportsSelectedOnly}>
+              <p class="text-xs text-red-300" role="alert">{tr("Actualiza el servidor para aplicar este ajuste.")}</p>
+            </Show>
+            <Show when={data()?.config.selectedOnly === false && rarities.some(key => data()!.config[key].characters.length)}>
+              <p class="text-xs text-gold-300">{tr("Al aplicar, el reclutamiento personalizado usará solo las Nikkes seleccionadas.")}</p>
+            </Show>
             <div class="flex flex-wrap gap-2">
-              <button type="button" class="primary-button" onClick={() => void showRates(true)}>{tr("Guardar probabilidades de la cuenta")}</button>
-              <button type="button" class="secondary-button" onClick={() => void showRates(false)}>{tr("Vista previa")}</button>
-              <button type="button" class="secondary-button" onClick={load}>{tr("Volver a cargar probabilidades guardadas")}</button>
-              <button type="button" class="secondary-button" onClick={() => loadDraft(data()!.defaults)}>{tr("Cargar probabilidades predeterminadas")}</button>
+              <button type="button" class="primary-button" disabled={!valid() || !data()?.supportsSelectedOnly} onClick={applyPreset}>{tr("Aplicar")}</button>
+              <button type="button" class="secondary-button" onClick={() => presetFile?.click()}>{tr("Importar JSON")}</button>
+              <button type="button" class="secondary-button" disabled={!valid()} onClick={exportPreset}>{tr("Exportar JSON")}</button>
+              <input ref={presetFile} type="file" accept=".json,.txt,application/json,text/plain" hidden
+                onChange={event => void importPreset(event.currentTarget)} />
             </div>
-            <div class="space-y-2 border-t border-white/[0.06] pt-3">
-              <h4 class="font-bold">{tr("Ajustes preestablecidos")}</h4>
-              <div class="flex flex-wrap gap-2">
-                <input class="input-field flex-1" aria-label={tr("Nombre del ajuste")} placeholder={tr("Nombre del ajuste")} maxLength={60}
-                  value={presetName()} onInput={event => setPresetName(event.currentTarget.value)} />
-                <button type="button" class="secondary-button" disabled={!presetName().trim()} onClick={savePreset}>{tr("Guardar borrador como ajuste")}</button>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <select class="input-field flex-1" aria-label={tr("Ajuste guardado")} value={preset()}
-                  onChange={event => { setPreset(event.currentTarget.value); setPresetName(event.currentTarget.value); }}>
-                  <option value="">{tr("Selecciona un ajuste")}</option>
-                  <For each={Object.keys(data()!.presets).sort()}>{name => <option value={name}>{name}</option>}</For>
-                </select>
-                <button type="button" class="secondary-button" disabled={!preset()} onClick={() => loadDraft(data()!.presets[preset()])}>{tr("Cargar en el editor")}</button>
-                <button type="button" class="primary-button" disabled={!preset()} onClick={() => void showRates(true, data()!.presets[preset()])}>{tr("Aplicar ajuste")}</button>
-                <button type="button" class="danger-button" disabled={!preset()} onClick={deletePreset}>{tr("Eliminar ajuste")}</button>
-              </div>
-            </div>
+            <Show when={Object.keys(data()?.presets ?? {}).length}>
+              <select class="input-field" aria-label={tr("Ajuste guardado")} value={preset()} onChange={event => {
+                const name = event.currentTarget.value;
+                setPreset(name);
+                loadDraft(name ? data()!.presets[name] : data()!.config);
+              }}>
+                <option value="">{tr("Selecciona un ajuste")}</option>
+                <For each={Object.keys(data()!.presets).sort()}>{name => <option value={name}>{name}</option>}</For>
+              </select>
+            </Show>
           </fieldset>
         </Show>
-        <Show when={status()}><p role={failed() ? 'alert' : 'status'} class={failed() ? 'text-red-300' : 'text-ice-300'}>{failed() ? `${tr("El servidor no pudo completar la solicitud.")} ${status()}` : tr(status())}</p></Show>
+        <Show when={status()}><p role={failed() ? 'alert' : 'status'} class={failed() ? 'text-red-300' : 'text-ice-300'}>{failed() ? status() : tr(status())}</p></Show>
       </section>
 
       <Show when={draft() && data()}>
         <section class="surface-card space-y-3 p-5">
           <h3 class="section-title">{tr("Información de probabilidades")}</h3>
-          <p class="text-xs text-ice-500">{tr("Los porcentajes se aplican a cada reclutamiento. Las probabilidades fijas consumen parte del total de su rareza. El resto se reparte entre las entradas automáticas. El juego muestra las probabilidades de sus tablas originales.")}</p>
+          <p class="text-xs text-ice-500">{tr("Solo pueden salir las Nikkes seleccionadas. Deja campos vacíos para repartir la probabilidad restante entre ellas.")}</p>
           <fieldset class="space-y-3" disabled={busy()}>
             <div class="flex gap-2">
               <For each={rarities}>{key => <button type="button" class={rarity() === key ? 'primary-button' : 'secondary-button'}
+                classList={{ 'text-red-300': !!tierInfo()?.[key].error }}
                 onClick={() => { setRarity(key); setQuery(''); }}>{key.toUpperCase()}</button>}</For>
             </div>
             <h4 class="font-bold">{tr("Nikkes seleccionadas ({count})", { count: selectedRates().length })}</h4>
@@ -240,14 +306,14 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
               <For each={selectedRates().map(row => row.characterId)} fallback={<p class="text-xs text-ice-500">{tr("Añade Nikkes para editar sus probabilidades.")}</p>}>{id => (
                 <div class="flex flex-wrap items-center gap-2">
                   <label for={`ordinary-character-${id}`} class="min-w-32 flex-1">{byId().has(id) ? displayName(byId().get(id)!) : nameFallback[String(id)] ?? `Nikke #${id}`}</label>
-                  <input id={`ordinary-character-${id}`} class="input-field w-28" type="number" min="0" max="100" step="any"
-                    placeholder={tr("Automático")} value={selectedRates().find(row => row.characterId === id)?.percent ?? ''}
+                  <input id={`ordinary-character-${id}`} class="input-field w-32" type="number" min="0" max="100" step="any"
+                    classList={{ '!border-red-400': !!tierInfo()?.[rarity()].error }}
+                    aria-invalid={!!tierInfo()?.[rarity()].error}
+                    placeholder={tierInfo()?.[rarity()].error ? '' : format(tierInfo()?.[rarity()].rates.get(id) ?? 0)}
+                    value={selectedRates().find(row => row.characterId === id)?.percent ?? ''}
                     onInput={event => changeTier(rarity(), row => ({ ...row, characters: row.characters.map(character =>
                       character.characterId === id ? { ...character, percent: event.currentTarget.value } : character) }))} />
                   <span>%</span>
-                  <Show when={!stale()}>
-                    <small class="text-ice-500">{tr("Probabilidad efectiva: {rate}%", { rate: format(byId().get(id)?.effectivePercent ?? 0) })}</small>
-                  </Show>
                   <button type="button" class="secondary-button" onClick={() => changeTier(rarity(), row => ({
                     ...row, characters: row.characters.filter(character => character.characterId !== id),
                   }))}>{tr("Quitar")}</button>
@@ -256,7 +322,6 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
             </div>
             <input ref={nikkeSearch} class="input-field w-full" aria-label={tr("Buscar una Nikke")} placeholder={tr("Busca por nombre o ID entre todas las Nikkes reclutables")}
               value={query()} onInput={event => setQuery(event.currentTarget.value)} />
-            <p class="text-xs text-gold-300" classList={{ invisible: !stale() }}>{tr("Abre la vista previa del borrador para actualizar las probabilidades.")}</p>
             <div class="h-72 overflow-auto [overflow-anchor:none] [scrollbar-gutter:stable]">
               <table class="w-full table-fixed text-left text-xs">
                 <thead><tr><th scope="col">{tr("Nikke")}</th><th scope="col" class="w-24"><span class="sr-only">{tr("Añadir al editor")}</span></th></tr></thead>

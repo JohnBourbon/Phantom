@@ -429,6 +429,21 @@ fn pick_server_exe(title: String) -> Option<String> {
 }
 
 #[tauri::command]
+fn save_ordinary_recruit_preset(json: String, title: String) -> Result<bool, String> {
+    let Some(path) = rfd::FileDialog::new()
+        .set_title(&title)
+        .add_filter("JSON", &["json"])
+        .set_file_name("ordinary-recruit.json")
+        .save_file()
+    else {
+        return Ok(false);
+    };
+
+    std::fs::write(path, json).map_err(|error| error.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command]
 fn pick_json_file(title: String) -> Option<String> {
     rfd::FileDialog::new()
         .set_title(&title)
@@ -611,6 +626,7 @@ fn main() {
             get_server_logs,
             pick_folder,
             pick_server_exe,
+            save_ordinary_recruit_preset,
             pick_json_file,
             pick_remote_ca,
             clear_remote_ca,

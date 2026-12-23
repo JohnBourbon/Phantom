@@ -18,12 +18,17 @@ public partial class AdminApiController
 
     [HttpPost("users/{id}/ordinary-recruit/preview")]
     public IActionResult PreviewOrdinaryRecruit(ulong id, [FromBody] OrdinaryRecruitConfig config, [FromQuery] string? lang) =>
-        WithOrdinaryRecruitUser(id, lang, user => DescribeOrdinaryRecruit(user, config, OrdinaryRecruitRates.BuildPool(config)));
+        WithOrdinaryRecruitUser(id, lang, user =>
+        {
+            config = config with { SelectedOnly = true };
+            return DescribeOrdinaryRecruit(user, config, OrdinaryRecruitRates.BuildPool(config));
+        });
 
     [HttpPut("users/{id}/ordinary-recruit")]
     public IActionResult SaveOrdinaryRecruit(ulong id, [FromBody] OrdinaryRecruitConfig config, [FromQuery] string? lang) =>
         WithOrdinaryRecruitUser(id, lang, user =>
         {
+            config = config with { SelectedOnly = true };
             var response = DescribeOrdinaryRecruit(user, config, OrdinaryRecruitRates.BuildPool(config));
             var previous = user.OrdinaryRecruit;
             user.OrdinaryRecruit = config;
@@ -90,7 +95,7 @@ public partial class AdminApiController
         }).OrderBy(row => row.name).ThenBy(row => row.id).ToArray();
 
         return Ok(new { config, defaults = OrdinaryRecruitRates.Defaults, enabled = user.OrdinaryRecruitEnabled,
-            presets = user.OrdinaryRecruitPresets, candidates, warning });
+            presets = user.OrdinaryRecruitPresets, candidates, warning, supportsSelectedOnly = true });
     }
 
     private IActionResult SaveOrdinaryRecruitPresets(User user, Dictionary<string, OrdinaryRecruitConfig> presets)

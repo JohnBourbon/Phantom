@@ -4,7 +4,8 @@ namespace Phantom.Server.Utils;
 
 public sealed record OrdinaryRecruitCharacterRate(int CharacterId, decimal? Percent);
 public sealed record OrdinaryRecruitTier(decimal Percent, bool Equalize, OrdinaryRecruitCharacterRate[] Characters);
-public sealed record OrdinaryRecruitConfig(OrdinaryRecruitTier Ssr, OrdinaryRecruitTier Sr, OrdinaryRecruitTier R);
+public sealed record OrdinaryRecruitConfig(OrdinaryRecruitTier Ssr, OrdinaryRecruitTier Sr, OrdinaryRecruitTier R,
+    bool SelectedOnly = false);
 
 internal static class OrdinaryRecruitRates
 {
@@ -91,11 +92,22 @@ internal static class OrdinaryRecruitRates
             if (remainder < 0)
                 throw new ArgumentException($"The fixed {rarity} rates exceed the {tier.Percent:G29}% rarity rate.");
 
-            var weights = catalog.Baseline.Where(entry => entry.Character.OriginalRare == rarity)
-                .ToDictionary(entry => entry.Character.Id, entry => entry.Percent);
-            decimal addedWeight = weights.Values.Average();
-            foreach (int id in overrides.Keys)
-                weights.TryAdd(id, addedWeight);
+            if (config.SelectedOnly && tier.Percent > 0 && overrides.Count == 0)
+                throw new ArgumentException($"Select at least one {rarity} Nikke or set the rarity rate to 0%.");
+
+            Dictionary<int, decimal> weights;
+            if (config.SelectedOnly)
+            {
+                weights = overrides.Keys.ToDictionary(id => id, _ => 1m);
+            }
+            else
+            {
+                weights = catalog.Baseline.Where(entry => entry.Character.OriginalRare == rarity)
+                    .ToDictionary(entry => entry.Character.Id, entry => entry.Percent);
+                decimal addedWeight = weights.Values.Average();
+                foreach (int id in overrides.Keys)
+                    weights.TryAdd(id, addedWeight);
+            }
 
             var automatic = weights.Where(entry => overrides.GetValueOrDefault(entry.Key) == null).ToArray();
             if (remainder > 0 && automatic.Length == 0)
