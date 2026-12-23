@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import englishNames from '../assets/ordinary-recruit-names.en.json';
+import { lang, tr } from '../i18n';
 
 const rarities = ['ssr', 'sr', 'r'] as const;
 type Rarity = typeof rarities[number];
@@ -13,15 +14,15 @@ type Account = { id: number; nickname: string; playerName: string; email: string
 type BannerData = { config: Config; defaults: Config; enabled: boolean; presets: Record<string, Config>; candidates: Candidate[]; warning?: string };
 type AdminApi = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
-const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
-const format = (value: number) => formatter.format(value);
+const numberLocales = { es: 'es', en: 'en', ja: 'ja', zh: 'zh-CN' };
+const format = (value: number) => new Intl.NumberFormat(numberLocales[lang()], { maximumFractionDigits: 8 }).format(value);
 const nameFallback: Record<string, string> = englishNames;
 
 function displayName(row: Candidate): string {
   const name = row.name?.trim();
   if (name && !/^(?:Nikke\s*#?\s*|Character[:_ ]+)?\d+$/i.test(name) && !name.startsWith('Locale_'))
     return name;
-  return nameFallback[String(row.id)] ?? 'Unknown Nikke';
+  return nameFallback[String(row.id)] ?? tr("Nikke desconocida");
 }
 
 function draftFrom(config: Config): Draft {
@@ -36,7 +37,7 @@ function draftFrom(config: Config): Draft {
 function configFrom(draft: Draft): Config {
   const tier = (key: Rarity): Tier => {
     const row = draft[key];
-    if (row.percent === '') throw new Error(`Enter the ${key.toUpperCase()} total.`);
+    if (row.percent === '') throw new Error(tr("Introduce el total de {tier}.", { tier: key.toUpperCase() }));
     return {
       percent: Number(row.percent),
       equalize: row.equalize,
@@ -64,15 +65,15 @@ export default function OrdinaryRecruitPanel(props: {
     <div class="space-y-4">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <h2 class="section-title">Ordinary Recruit</h2>
-          <p class="section-subtitle">Choose an account to edit rates, preview the pool or switch presets.</p>
+          <h2 class="section-title">{tr("Reclutamiento ordinario")}</h2>
+          <p class="section-subtitle">{tr("Selecciona una cuenta para editar probabilidades, ver la lista o cambiar de ajuste preestablecido.")}</p>
         </div>
-        <button type="button" class="quiet-button" onClick={props.refreshAccounts}>Refresh accounts</button>
+        <button type="button" class="quiet-button" onClick={props.refreshAccounts}>{tr("Actualizar cuentas")}</button>
       </div>
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(210px,0.65fr)_minmax(0,1.8fr)]">
         <section class="surface-card overflow-hidden">
           <div class="border-b border-white/[0.06] p-4">
-            <input class="input-field w-full" aria-label="Search accounts" placeholder="Search by nickname, email or UID"
+            <input class="input-field w-full" aria-label={tr("Buscar cuentas")} placeholder={tr("Buscar por apodo, correo o UID")}
               value={accountSearch()} onInput={event => setAccountSearch(event.currentTarget.value)} />
           </div>
           <div class="max-h-[600px] overflow-auto">
@@ -84,12 +85,12 @@ export default function OrdinaryRecruitPanel(props: {
                   <b class="block truncate text-xs">{account.nickname || account.playerName}</b>
                   <small class="block truncate text-[10px] text-ice-500">{account.email} · UID {account.id}</small>
                 </span>
-                <small class="text-ice-500">{account.characterCount} Nikkes</small>
+                <small class="text-ice-500">{tr("{count} Nikkes", { count: account.characterCount })}</small>
               </button>
             )}</For>
           </div>
         </section>
-        <Show when={selected()?.id} keyed fallback={<p class="surface-card p-5">No account selected.</p>}>
+        <Show when={selected()?.id} keyed fallback={<p class="surface-card p-5">{tr("No hay ninguna cuenta seleccionada.")}</p>}>
           {id => <BannerEditor api={props.api} accountId={id} nickname={selected()?.nickname || selected()?.playerName || String(id)}
             language={props.language} />}
         </Show>
@@ -162,7 +163,7 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
       setData(result);
       if (save) setDraft(draftFrom(result.config));
       setStale(false);
-      setStatus(save ? 'Account banner saved.' : 'Preview updated.');
+      setStatus(save ? "Reclutamiento de la cuenta guardado." : "Vista previa actualizada.");
     });
   }
 
@@ -174,7 +175,7 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
       });
       setData(previous => previous && ({ ...previous, presets: result.presets }));
       setPreset(name);
-      setStatus('Preset saved.');
+      setStatus("Ajuste guardado correctamente.");
     });
   }
 
@@ -184,7 +185,7 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
         `${endpoint}/presets?name=${encodeURIComponent(preset())}`);
       setData(previous => previous && ({ ...previous, presets: result.presets }));
       setPreset('');
-      setStatus('Preset deleted.');
+      setStatus("Ajuste eliminado.");
     });
   }
 
@@ -195,60 +196,60 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
       <section class="surface-card space-y-4 p-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="section-title">{props.nickname}</h3>
-          <Show when={data()}><span class="tiny-chip">Override {data()!.enabled ? 'active' : 'inactive'}</span></Show>
+          <Show when={data()}><span class="tiny-chip">{data()!.enabled ? tr("Personalización activa") : tr("Personalización inactiva")}</span></Show>
         </div>
-        <p class="text-xs text-ice-500">Turn on Custom Ordinary Recruit in this account’s Gameplay Options. While active, this pool takes priority over the Wishlist and Sick Pulls.</p>
-        <Show when={draft() && data()} fallback={<button type="button" class="secondary-button" disabled={busy()} onClick={load}>Load rates</button>}>
+        <p class="text-xs text-ice-500">{tr("Activa el reclutamiento ordinario personalizado en las opciones de juego de esta cuenta. Mientras esté activo, tiene prioridad sobre la lista de deseos y Sick Pulls.")}</p>
+        <Show when={draft() && data()} fallback={<button type="button" class="secondary-button" disabled={busy()} onClick={load}>{tr("Cargar probabilidades")}</button>}>
           <fieldset class="space-y-4" disabled={busy()}>
             <div class="grid gap-3 sm:grid-cols-3">
               <For each={rarities}>{key => (
                 <div class="space-y-2">
-                  <label class="block" for={`ordinary-${key}`}>{key.toUpperCase()} total (%)</label>
+                  <label class="block" for={`ordinary-${key}`}>{tr("Total de {tier} (%)", { tier: key.toUpperCase() })}</label>
                   <input id={`ordinary-${key}`} class="input-field w-full" type="number" min="0" max="100" step="any"
                     value={draft()![key].percent} onInput={event => changeTier(key, row => ({ ...row, percent: event.currentTarget.value }))} />
                   <button type="button" class="secondary-button w-full" onClick={() => changeTier(key, row => ({
                     ...row, equalize: true, characters: row.characters.map(character => ({ ...character, percent: '' })),
-                  }))}>Equalize {key.toUpperCase()}</button>
+                  }))}>{tr("Igualar {tier}", { tier: key.toUpperCase() })}</button>
                   <Show when={draft()![key].equalize}>
-                    <button type="button" class="quiet-button" onClick={() => changeTier(key, row => ({ ...row, equalize: false }))}>Use base weights</button>
+                    <button type="button" class="quiet-button" onClick={() => changeTier(key, row => ({ ...row, equalize: false }))}>{tr("Usar la distribución original")}</button>
                   </Show>
                 </div>
               )}</For>
             </div>
-            <p>Total <strong>{format(total())}% / 100%</strong></p>
+            <p>{tr("Total")} <strong>{format(total())}% / 100%</strong></p>
             <div class="flex flex-wrap gap-2">
-              <button type="button" class="primary-button" onClick={() => void showRates(true)}>Save account rates</button>
-              <button type="button" class="secondary-button" onClick={() => void showRates(false)}>Preview</button>
-              <button type="button" class="secondary-button" onClick={load}>Reload saved rates</button>
-              <button type="button" class="secondary-button" onClick={() => loadDraft(data()!.defaults)}>Load default rates</button>
+              <button type="button" class="primary-button" onClick={() => void showRates(true)}>{tr("Guardar probabilidades de la cuenta")}</button>
+              <button type="button" class="secondary-button" onClick={() => void showRates(false)}>{tr("Vista previa")}</button>
+              <button type="button" class="secondary-button" onClick={load}>{tr("Volver a cargar probabilidades guardadas")}</button>
+              <button type="button" class="secondary-button" onClick={() => loadDraft(data()!.defaults)}>{tr("Cargar probabilidades predeterminadas")}</button>
             </div>
             <div class="space-y-2 border-t border-white/[0.06] pt-3">
-              <h4 class="font-bold">Presets</h4>
+              <h4 class="font-bold">{tr("Ajustes preestablecidos")}</h4>
               <div class="flex flex-wrap gap-2">
-                <input class="input-field flex-1" aria-label="Preset name" placeholder="Preset name" maxLength={60}
+                <input class="input-field flex-1" aria-label={tr("Nombre del ajuste")} placeholder={tr("Nombre del ajuste")} maxLength={60}
                   value={presetName()} onInput={event => setPresetName(event.currentTarget.value)} />
-                <button type="button" class="secondary-button" disabled={!presetName().trim()} onClick={savePreset}>Save draft as preset</button>
+                <button type="button" class="secondary-button" disabled={!presetName().trim()} onClick={savePreset}>{tr("Guardar borrador como ajuste")}</button>
               </div>
               <div class="flex flex-wrap gap-2">
-                <select class="input-field flex-1" aria-label="Saved preset" value={preset()}
+                <select class="input-field flex-1" aria-label={tr("Ajuste guardado")} value={preset()}
                   onChange={event => { setPreset(event.currentTarget.value); setPresetName(event.currentTarget.value); }}>
-                  <option value="">Select a preset</option>
+                  <option value="">{tr("Selecciona un ajuste")}</option>
                   <For each={Object.keys(data()!.presets).sort()}>{name => <option value={name}>{name}</option>}</For>
                 </select>
-                <button type="button" class="secondary-button" disabled={!preset()} onClick={() => loadDraft(data()!.presets[preset()])}>Load into editor</button>
-                <button type="button" class="primary-button" disabled={!preset()} onClick={() => void showRates(true, data()!.presets[preset()])}>Apply preset</button>
-                <button type="button" class="danger-button" disabled={!preset()} onClick={deletePreset}>Delete preset</button>
+                <button type="button" class="secondary-button" disabled={!preset()} onClick={() => loadDraft(data()!.presets[preset()])}>{tr("Cargar en el editor")}</button>
+                <button type="button" class="primary-button" disabled={!preset()} onClick={() => void showRates(true, data()!.presets[preset()])}>{tr("Aplicar ajuste")}</button>
+                <button type="button" class="danger-button" disabled={!preset()} onClick={deletePreset}>{tr("Eliminar ajuste")}</button>
               </div>
             </div>
           </fieldset>
         </Show>
-        <Show when={status()}><p role={failed() ? 'alert' : 'status'} class={failed() ? 'text-red-300' : 'text-ice-300'}>{status()}</p></Show>
+        <Show when={status()}><p role={failed() ? 'alert' : 'status'} class={failed() ? 'text-red-300' : 'text-ice-300'}>{failed() ? `${tr("El servidor no pudo completar la solicitud.")} ${status()}` : tr(status())}</p></Show>
       </section>
 
       <Show when={draft() && data()}>
         <section class="surface-card space-y-3 p-5">
-          <h3 class="section-title">Probability Info</h3>
-          <p class="text-xs text-ice-500">Rates are percentages per pull. Fixed character rates use part of the rarity total. The rest is distributed among automatic entries. The game’s own Probability Info uses its original tables.</p>
+          <h3 class="section-title">{tr("Información de probabilidades")}</h3>
+          <p class="text-xs text-ice-500">{tr("Los porcentajes se aplican a cada reclutamiento. Las probabilidades fijas consumen parte del total de su rareza. El resto se reparte entre las entradas automáticas. El juego muestra las probabilidades de sus tablas originales.")}</p>
           <fieldset class="space-y-3" disabled={busy()}>
             <div class="flex gap-2">
               <For each={rarities}>{key => <button type="button" class={rarity() === key ? 'primary-button' : 'secondary-button'}
@@ -258,21 +259,21 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
               <div class="flex flex-wrap items-center gap-2">
                 <label for={`ordinary-character-${id}`} class="min-w-32 flex-1">{byId().get(id) ?? nameFallback[String(id)] ?? `Nikke #${id}`}</label>
                 <input id={`ordinary-character-${id}`} class="input-field w-28" type="number" min="0" max="100" step="any"
-                  placeholder="Automatic" value={draft()![rarity()].characters.find(row => row.characterId === id)?.percent ?? ''}
+                  placeholder={tr("Automático")} value={draft()![rarity()].characters.find(row => row.characterId === id)?.percent ?? ''}
                   onInput={event => changeTier(rarity(), row => ({ ...row, characters: row.characters.map(character =>
                     character.characterId === id ? { ...character, percent: event.currentTarget.value } : character) }))} />
                 <span>%</span>
                 <button type="button" class="secondary-button" onClick={() => changeTier(rarity(), row => ({
                   ...row, characters: row.characters.filter(character => character.characterId !== id),
-                }))}>Remove</button>
+                }))}>{tr("Quitar")}</button>
               </div>
             )}</For>
-            <input class="input-field w-full" aria-label="Search for a Nikke" placeholder="Search all recruitable Nikkes by name or ID"
+            <input class="input-field w-full" aria-label={tr("Buscar una Nikke")} placeholder={tr("Busca por nombre o ID entre todas las Nikkes reclutables")}
               value={query()} onInput={event => setQuery(event.currentTarget.value)} />
-            <Show when={stale()}><p class="text-xs text-gold-300">Preview the draft to refresh these rates.</p></Show>
+            <Show when={stale()}><p class="text-xs text-gold-300">{tr("Abre la vista previa del borrador para actualizar las probabilidades.")}</p></Show>
             <div class="max-h-[420px] overflow-auto">
               <table class="w-full text-left text-xs">
-                <thead><tr><th scope="col">Nikke</th><th scope="col">Base</th><th scope="col">Custom</th><th scope="col"><span class="sr-only">Add to editor</span></th></tr></thead>
+                <thead><tr><th scope="col">{tr("Nikke")}</th><th scope="col">{tr("Original")}</th><th scope="col">{tr("Personalizada")}</th><th scope="col"><span class="sr-only">{tr("Añadir al editor")}</span></th></tr></thead>
                 <tbody><For each={tierRows()}>{row => (
                   <tr class="border-b border-white/[0.06]">
                     <td class="py-2 pr-2">{displayName(row)} <small class="text-ice-500">#{row.id}</small></td>
@@ -280,8 +281,8 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
                     <td>{format(row.effectivePercent)}%</td>
                     <td class="text-right"><button type="button" class="quiet-button"
                       disabled={draft()![rarity()].characters.some(character => character.characterId === row.id)}
-                      aria-label={`Add ${displayName(row)} to the rate editor`}
-                      onClick={() => changeTier(rarity(), tier => ({ ...tier, characters: [...tier.characters, { characterId: row.id, percent: '' }] }))}>ADD</button></td>
+                      aria-label={tr("Añadir a {name} al editor de probabilidades", { name: displayName(row) })}
+                      onClick={() => changeTier(rarity(), tier => ({ ...tier, characters: [...tier.characters, { characterId: row.id, percent: '' }] }))}>{tr("AÑADIR")}</button></td>
                   </tr>
                 )}</For></tbody>
               </table>

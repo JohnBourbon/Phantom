@@ -720,7 +720,7 @@ export default function GMApp() {
     { id: 'overview', label: () => t('navOverview'), icon: LayoutDashboard },
     { id: 'accounts', label: () => t('navAccounts'), icon: Users },
     { id: 'characters', label: () => t('navCharacters'), icon: Swords },
-    { id: 'ordinary-recruit', label: () => 'Ordinary Recruit', icon: Sparkles },
+    { id: 'ordinary-recruit', label: () => tr("Reclutamiento ordinario"), icon: Sparkles },
     { id: 'operations', label: () => t('navOperations'), icon: Boxes },
     { id: 'events', label: () => t('navEvents'), icon: CalendarDays },
     { id: 'messenger', label: () => t('navMessenger'), icon: MessageSquare },
@@ -1037,7 +1037,7 @@ export default function GMApp() {
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
                           <input type="checkbox" class="accent-[#e5b94c]" checked={editOrdinaryRecruit()}
-                            onChange={event => setEditOrdinaryRecruit(event.currentTarget.checked)} /> Custom Ordinary Recruit
+                            onChange={event => setEditOrdinaryRecruit(event.currentTarget.checked)} /> {tr("Reclutamiento ordinario personalizado")}
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
                           <input type="checkbox" class="accent-[#e5b94c]" checked={editUnlimitedAdvise()} onChange={(e) => setEditUnlimitedAdvise(e.currentTarget.checked)} /> {tr('Consultas ilimitadas')}
