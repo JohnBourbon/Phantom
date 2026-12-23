@@ -716,7 +716,7 @@ export default function GMApp() {
 
   const navItems: { id: Tab; label: () => string; icon: any }[] = [
     { id: 'activator', label: () => t('navActivator'), icon: Server },
-    { id: 'android', label: () => 'Android (Root / ADB)', icon: Smartphone },
+    { id: 'android', label: () => tr('Android (Root / ADB)'), icon: Smartphone },
     { id: 'overview', label: () => t('navOverview'), icon: LayoutDashboard },
     { id: 'accounts', label: () => t('navAccounts'), icon: Users },
     { id: 'characters', label: () => t('navCharacters'), icon: Swords },
@@ -805,7 +805,7 @@ export default function GMApp() {
         <div class="mx-1 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
           <div class="flex items-center gap-2 text-xs font-semibold">
             <span class={`status-dot ${connected() ? 'online' : ''}`} />
-            {connected() ? 'Phantom conectado' : t('disconnected')}
+            {connected() ? tr('Phantom conectado') : t('disconnected')}
           </div>
           <div class="mt-1.5 truncate pl-4 text-[11px] font-mono text-ice-500">
             {baseUrl().replace(/^https?:\/\//, '')}
@@ -965,8 +965,7 @@ export default function GMApp() {
 
           {/* Accounts & Currencies */}
           <Show when={tab() === 'ordinary-recruit' && connected()}>
-            <OrdinaryRecruitPanel api={api} accounts={users()} initialAccountId={selectedUserId()}
-              language={gameLang()} refreshAccounts={refreshUsers} />
+            <OrdinaryRecruitPanel api={api} account={selectedUser()} language={gameLang()} />
           </Show>
 
           <Show when={tab() === 'accounts' && connected()}>
@@ -987,7 +986,7 @@ export default function GMApp() {
                     value={userSearch()}
                     onInput={(e) => setUserSearch(e.currentTarget.value)}
                   />
-                  <div class="mt-2 text-[10px] text-ice-500">{filteredUsers().length} cuentas</div>
+                  <div class="mt-2 text-[10px] text-ice-500">{tr('{count} cuentas', { count: filteredUsers().length })}</div>
                 </div>
                 <div class="max-h-[540px] overflow-auto">
                   <For each={filteredUsers()}>

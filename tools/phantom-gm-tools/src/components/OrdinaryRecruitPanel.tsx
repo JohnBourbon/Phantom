@@ -10,7 +10,7 @@ type Config = Record<Rarity, Tier>;
 type DraftTier = { percent: string; equalize: boolean; characters: { characterId: number; percent: string }[] };
 type Draft = Record<Rarity, DraftTier>;
 type Candidate = { id: number; name: string; rarity: 'SSR' | 'SR' | 'R'; basePercent: number; effectivePercent: number };
-type Account = { id: number; nickname: string; playerName: string; email: string; characterCount: number };
+type Account = { id: number; nickname: string; playerName: string };
 type BannerData = { config: Config; defaults: Config; enabled: boolean; presets: Record<string, Config>; candidates: Candidate[]; warning?: string };
 type AdminApi = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
@@ -51,51 +51,14 @@ function configFrom(draft: Draft): Config {
 }
 
 export default function OrdinaryRecruitPanel(props: {
-  api: AdminApi; accounts: Account[]; initialAccountId: number | null; language: string; refreshAccounts: () => void;
+  api: AdminApi; account: Account | null; language: string;
 }) {
-  const [selectedId, setSelectedId] = createSignal(props.initialAccountId);
-  const [accountSearch, setAccountSearch] = createSignal('');
-  const selected = createMemo(() => props.accounts.find(account => account.id === selectedId()) ?? props.accounts[0]);
-  const accounts = createMemo(() => {
-    const query = accountSearch().trim().toLowerCase();
-    return props.accounts.filter(account => `${account.nickname} ${account.playerName} ${account.email} ${account.id}`.toLowerCase().includes(query));
-  });
-
   return (
-    <div class="space-y-4">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <h2 class="section-title">{tr("Reclutamiento ordinario")}</h2>
-          <p class="section-subtitle">{tr("Selecciona una cuenta para editar probabilidades, ver la lista o cambiar de ajuste preestablecido.")}</p>
-        </div>
-        <button type="button" class="quiet-button" onClick={props.refreshAccounts}>{tr("Actualizar cuentas")}</button>
-      </div>
-      <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(210px,0.65fr)_minmax(0,1.8fr)]">
-        <section class="surface-card overflow-hidden">
-          <div class="border-b border-white/[0.06] p-4">
-            <input class="input-field w-full" aria-label={tr("Buscar cuentas")} placeholder={tr("Buscar por apodo, correo o UID")}
-              value={accountSearch()} onInput={event => setAccountSearch(event.currentTarget.value)} />
-          </div>
-          <div class="max-h-[600px] overflow-auto">
-            <For each={accounts()}>{account => (
-              <button type="button" class={`account-row ${selected()?.id === account.id ? 'selected' : ''}`}
-                onClick={() => setSelectedId(account.id)}>
-                <span class="avatar">{String(account.id).slice(-2)}</span>
-                <span class="min-w-0 flex-1">
-                  <b class="block truncate text-xs">{account.nickname || account.playerName}</b>
-                  <small class="block truncate text-[10px] text-ice-500">{account.email} · UID {account.id}</small>
-                </span>
-                <small class="text-ice-500">{tr("{count} Nikkes", { count: account.characterCount })}</small>
-              </button>
-            )}</For>
-          </div>
-        </section>
-        <Show when={selected()?.id} keyed fallback={<p class="surface-card p-5">{tr("No hay ninguna cuenta seleccionada.")}</p>}>
-          {id => <BannerEditor api={props.api} accountId={id} nickname={selected()?.nickname || selected()?.playerName || String(id)}
-            language={props.language} />}
-        </Show>
-      </div>
-    </div>
+    <Show when={props.account?.id} keyed
+      fallback={<p class="surface-card p-5">{tr("Selecciona una cuenta en \"Cuentas y Monedas\"")}</p>}>
+      {id => <BannerEditor api={props.api} accountId={id}
+        nickname={props.account?.nickname || props.account?.playerName || String(id)} language={props.language} />}
+    </Show>
   );
 }
 
@@ -112,7 +75,7 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
   const [stale, setStale] = createSignal(false);
   const endpoint = `/adminapi/users/${props.accountId}/ordinary-recruit`;
   const localized = (path = '') => `${endpoint}${path}?lang=${encodeURIComponent(props.language)}`;
-  const byId = createMemo(() => new Map(data()?.candidates.map(row => [row.id, displayName(row)])));
+  const byId = createMemo(() => new Map(data()?.candidates.map(row => [row.id, row])));
   const total = createMemo(() => rarities.reduce((sum, key) => sum + Number(draft()?.[key].percent ?? 0), 0));
   const selectedRates = createMemo(() => draft()?.[rarity()].characters ?? []);
   const selectedIds = createMemo(() => new Set(selectedRates().map(row => row.characterId)));
@@ -272,39 +235,40 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
               <For each={rarities}>{key => <button type="button" class={rarity() === key ? 'primary-button' : 'secondary-button'}
                 onClick={() => { setRarity(key); setQuery(''); }}>{key.toUpperCase()}</button>}</For>
             </div>
+            <h4 class="font-bold">{tr("Nikkes seleccionadas ({count})", { count: selectedRates().length })}</h4>
+            <div class="h-36 space-y-2 overflow-auto [scrollbar-gutter:stable]">
+              <For each={selectedRates().map(row => row.characterId)} fallback={<p class="text-xs text-ice-500">{tr("Añade Nikkes para editar sus probabilidades.")}</p>}>{id => (
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for={`ordinary-character-${id}`} class="min-w-32 flex-1">{byId().has(id) ? displayName(byId().get(id)!) : nameFallback[String(id)] ?? `Nikke #${id}`}</label>
+                  <input id={`ordinary-character-${id}`} class="input-field w-28" type="number" min="0" max="100" step="any"
+                    placeholder={tr("Automático")} value={selectedRates().find(row => row.characterId === id)?.percent ?? ''}
+                    onInput={event => changeTier(rarity(), row => ({ ...row, characters: row.characters.map(character =>
+                      character.characterId === id ? { ...character, percent: event.currentTarget.value } : character) }))} />
+                  <span>%</span>
+                  <Show when={!stale()}>
+                    <small class="text-ice-500">{tr("Probabilidad efectiva: {rate}%", { rate: format(byId().get(id)?.effectivePercent ?? 0) })}</small>
+                  </Show>
+                  <button type="button" class="secondary-button" onClick={() => changeTier(rarity(), row => ({
+                    ...row, characters: row.characters.filter(character => character.characterId !== id),
+                  }))}>{tr("Quitar")}</button>
+                </div>
+              )}</For>
+            </div>
             <input ref={nikkeSearch} class="input-field w-full" aria-label={tr("Buscar una Nikke")} placeholder={tr("Busca por nombre o ID entre todas las Nikkes reclutables")}
               value={query()} onInput={event => setQuery(event.currentTarget.value)} />
             <p class="text-xs text-gold-300" classList={{ invisible: !stale() }}>{tr("Abre la vista previa del borrador para actualizar las probabilidades.")}</p>
             <div class="h-72 overflow-auto [overflow-anchor:none] [scrollbar-gutter:stable]">
               <table class="w-full table-fixed text-left text-xs">
-                <thead><tr><th scope="col">{tr("Nikke")}</th><th scope="col" class="w-[18%]">{tr("Original")}</th><th scope="col" class="w-[21%]">{tr("Personalizada")}</th><th scope="col" class="w-24"><span class="sr-only">{tr("Añadir al editor")}</span></th></tr></thead>
-                <tbody><For each={tierRows()} fallback={<tr><td colspan="4" class="py-3 text-ice-500">{tr("No hay Nikkes disponibles.")}</td></tr>}>{row => (
+                <thead><tr><th scope="col">{tr("Nikke")}</th><th scope="col" class="w-24"><span class="sr-only">{tr("Añadir al editor")}</span></th></tr></thead>
+                <tbody><For each={tierRows()} fallback={<tr><td colspan="2" class="py-3 text-ice-500">{tr("No hay Nikkes disponibles.")}</td></tr>}>{row => (
                   <tr class="border-b border-white/[0.06]">
                     <td class="truncate py-2 pr-2" title={displayName(row)}>{displayName(row)} <small class="text-ice-500">#{row.id}</small></td>
-                    <td>{format(row.basePercent)}%</td>
-                    <td>{format(row.effectivePercent)}%</td>
                     <td class="text-right"><button type="button" class="quiet-button" id={`ordinary-add-${row.id}`}
                       aria-label={tr("Añadir a {name} al editor de probabilidades", { name: displayName(row) })}
                       onClick={event => addNikke(row.id, event.currentTarget)}>{tr("AÑADIR")}</button></td>
                   </tr>
                 )}</For></tbody>
               </table>
-            </div>
-            <h4 class="border-t border-white/[0.06] pt-3 font-bold">{tr("Nikkes seleccionadas ({count})", { count: selectedRates().length })}</h4>
-            <div class="max-h-48 space-y-2 overflow-auto [scrollbar-gutter:stable]">
-              <For each={selectedRates().map(row => row.characterId)} fallback={<p class="text-xs text-ice-500">{tr("Añade Nikkes para editar sus probabilidades.")}</p>}>{id => (
-                <div class="flex flex-wrap items-center gap-2">
-                  <label for={`ordinary-character-${id}`} class="min-w-32 flex-1">{byId().get(id) ?? nameFallback[String(id)] ?? `Nikke #${id}`}</label>
-                  <input id={`ordinary-character-${id}`} class="input-field w-28" type="number" min="0" max="100" step="any"
-                    placeholder={tr("Automático")} value={selectedRates().find(row => row.characterId === id)?.percent ?? ''}
-                    onInput={event => changeTier(rarity(), row => ({ ...row, characters: row.characters.map(character =>
-                      character.characterId === id ? { ...character, percent: event.currentTarget.value } : character) }))} />
-                  <span>%</span>
-                  <button type="button" class="secondary-button" onClick={() => changeTier(rarity(), row => ({
-                    ...row, characters: row.characters.filter(character => character.characterId !== id),
-                  }))}>{tr("Quitar")}</button>
-                </div>
-              )}</For>
             </div>
           </fieldset>
         </section>

@@ -398,7 +398,58 @@ Object.assign(T, {
   "El servidor no pudo completar la solicitud.": ["The server could not complete the request.","サーバーがリクエストを処理できませんでした。","服务器无法完成请求。"],
 });
 
+Object.assign(T, {
+  "Android (Root / ADB)": ["Android (Root / ADB)","Android（root / ADB）","Android（Root / ADB）"],
+  "Android Root (ADB + Módulo + Termux)": ["Android Root (ADB + Module + Termux)","Android root（ADB・モジュール・Termux）","Android Root（ADB + 模块 + Termux）"],
+  "Detectar USB": ["Detect USB","USBを検出","检测 USB"],
+  "Módulo de conexión": ["Connection module", "接続モジュール", "连接模块"],
+  "Paso 1 · Configuración de la conexión": ["Step 1 · Connection setup", "ステップ1 · 接続設定", "第 1 步 · 连接设置"],
+  "Configura la conexión del teléfono por USB.": ["Set up the phone connection over USB.", "USBで端末の接続を設定します。", "通过 USB 设置手机连接。"],
+  "Instalar módulo": ["Install module", "モジュールをインストール", "安装模块"],
+  "Solo libsodium": ["libsodium only", "libsodiumのみ", "仅 libsodium"],
+  "Selecciona adb.exe": ["Select adb.exe","adb.exeを選択","选择 adb.exe"],
+  "Elegir adb.exe": ["Choose adb.exe","adb.exeを選ぶ","选取 adb.exe"],
+  "Sin teléfono conectado por USB (activa Depuración USB)": ["No phone connected over USB (enable USB debugging)","USB接続された端末がありません（USBデバッグを有効にしてください）","未通过 USB 连接手机（请启用 USB 调试）"],
+  "adb.exe no encontrado": ["adb.exe not found","adb.exeが見つかりません","找不到 adb.exe"],
+  "Root detectado: {version}": ["Root detected: {version}","rootを検出：{version}","已检测到 Root：{version}"],
+  "Sin acceso root (concede permiso su a Shell en Magisk/KernelSU)": ["Root access is unavailable (grant Shell su access in Magisk/KernelSU)","root権限がありません（Magisk/KernelSUでShellにsu権限を付与してください）","无 Root 权限（请在 Magisk/KernelSU 中授予 Shell 的 su 权限）"],
+  "Conecta tu teléfono por USB y acepta la huella ADB": ["Connect your phone via USB and authorize ADB","スマートフォンをUSBで接続し、ADBを許可してください","通过 USB 连接手机并授权 ADB"],
+  "Conecta un teléfono Android con depuración USB.": ["Connect an Android phone with USB debugging enabled.","USBデバッグが有効なAndroid端末を接続してください。","请连接已启用 USB 调试的 Android 手机。"],
+  "Conecta un teléfono Android primero.": ["Connect an Android phone first.","先にAndroid端末を接続してください。","请先连接 Android 手机。"],
+  "NO": ["NO","いいえ","否"],
+  "INSTALADO": ["INSTALLED","インストール済み","已安装"],
+  "LISTO": ["READY","準備完了","就绪"],
+  "NO INST.": ["NOT INSTALLED","未インストール","未安装"],
+  "ONLINE": ["ONLINE","稼働中","运行中"],
+  "STOPPED": ["STOPPED","停止中","已停止"],
+  "SERVER TELÉFONO": ["PHONE SERVER","端末のサーバー","手机服务器"],
+  "Servidor en Teléfono (Termux)": ["Phone server (Termux)","端末のサーバー（Termux）","手机服务器（Termux）"],
+  "Servidor en PC / VPS": ["PC / VPS server","PC・VPSのサーバー","PC / VPS 服务器"],
+  "IP del servidor Phantom": ["Phantom server IP","PhantomサーバーのIP","Phantom 服务器 IP"],
+  "Puerto HTTPS": ["HTTPS port","HTTPSポート","HTTPS 端口"],
+  "127.0.0.1 o 192.168.1.50": ["127.0.0.1 or 192.168.1.50","127.0.0.1 または 192.168.1.50","127.0.0.1 或 192.168.1.50"],
+  "IP Relay remota (opcional, para datos móviles)": ["Remote relay IP (optional, for mobile data)","リモートリレーIP（モバイル通信向け、任意）","远程中继 IP（可选，用于移动数据）"],
+  "Vacío si solo juegas en Wi-Fi": ["Leave blank if you only use Wi-Fi","Wi-Fiのみの場合は空欄にしてください","仅使用 Wi-Fi 时可留空"],
+  "Paso 2 · Servidor Phantom en Termux": ["Step 2 · Phantom server in Termux","ステップ2 · TermuxのPhantomサーバー","第 2 步 · Termux 中的 Phantom 服务器"],
+  "Termux + Debian en el teléfono, como un servidor en un PC": ["Run the server on your phone with Termux and Debian","TermuxとDebianでスマートフォン上にサーバーを実行します","使用 Termux 和 Debian 在手机上运行服务器"],
+  "La instalación prepara Termux y Debian, instala Phantom.Server y lo inicia. El servidor vuelve a arrancar al reiniciar el teléfono. La primera instalación necesita internet y puede tardar varios minutos.": ["Setup prepares Termux and Debian, installs Phantom.Server, and starts it. The server restarts when you reboot the phone. Initial setup requires internet access and can take several minutes.","初回セットアップでTermuxとDebianを準備し、Phantom.Serverをインストールして起動します。端末の再起動時にはサーバーも起動します。初回はインターネット接続が必要で、数分かかる場合があります。","安装程序会配置 Termux 和 Debian，安装并启动 Phantom.Server。手机重启后服务器会重新启动。首次安装需要联网，可能耗时数分钟。"],
+  "Listo para jugar sin internet: puedes apagar el wifi y los datos.": ["Ready for offline play. You can turn off Wi-Fi and mobile data.","オフラインプレイの準備ができました。Wi-Fiとモバイルデータ通信をオフにできます。","已准备好离线游玩，可以关闭 Wi-Fi 和移动数据。"],
+  "Para jugar sin internet, entra una vez al juego con internet y el servidor en marcha. Así guarda lo que NIKKE pide al arrancar.": ["To play offline, open the game once with internet access and the server running so it can cache the required startup files.","オフラインで遊ぶには、サーバーを起動してインターネットに接続した状態で一度ゲームを開き、起動に必要なファイルを保存してください。","如需离线游玩，请在联网且服务器已运行时启动游戏一次，以缓存启动所需的文件。"],
+  "Instalar servidor en el teléfono": ["Install server on phone","端末にサーバーをインストール","在手机上安装服务器"],
+  "Arrancar en Termux": ["Start in Termux","Termuxで起動","在 Termux 中启动"],
+  "Detener": ["Stop","停止","停止"],
+  "Logs": ["Logs","ログ","日志"],
+  "Sin logs del teléfono aún. Pulsa 'Logs' o arranca el servidor.": ["No phone logs yet. Select Logs or start the server.","端末のログはまだありません。ログを開くかサーバーを起動してください。","暂无手机日志。请选择“日志”或启动服务器。"],
+  "Phantom conectado": ["Phantom connected","Phantomに接続済み","已连接 Phantom"],
+  "{count} cuentas": ["{count} accounts","{count}件のアカウント","{count} 个账号"],
+  "Gestiona la conexión USB y el servidor Phantom del teléfono.": ["Manage the USB connection and the Phantom server on your phone.","USB接続とスマートフォン上のPhantomサーバーを管理します。","管理 USB 连接和手机上的 Phantom 服务器。"],
+  "Quitar Módulo": ["Remove module","モジュールを削除","移除模块"],
+  "¿Desinstalar el módulo 00_nikke_phantom_route del teléfono?": ["Remove the 00_nikke_phantom_route module from the phone?","端末から00_nikke_phantom_routeモジュールを削除しますか？","要从手机移除 00_nikke_phantom_route 模块吗？"],
+  "Probabilidad efectiva: {rate}%": ["Effective rate: {rate}%","実際の確率：{rate}%","实际概率：{rate}%"],
+});
+
 const INDEX: Record<Language, number> = { es: -1, en: 0, ja: 1, zh: 2 };
+
 
 function fill(text: string, vars?: Record<string, string | number>): string {
   if (!vars) return text;
