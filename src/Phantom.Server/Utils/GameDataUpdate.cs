@@ -6,7 +6,7 @@ namespace Phantom.Server.Utils;
 
 /// <summary>
 /// Follows the game's updates. The data of each game version (gameconfig.json) is published in
-/// Phantom's repository; the server looks there when it starts and every few hours.
+/// Phantom's repository; the server looks there when it starts and every hour.
 ///
 /// Data for the version already in use (new banners, events) is installed once nobody is playing.
 /// Data for another version of the game waits until a client with that version connects, because an
@@ -16,7 +16,7 @@ public static class GameDataUpdate
 {
     private const string DefaultSource =
         "https://raw.githubusercontent.com/jhon1466/Phantom/main/src/Phantom.Server/gameconfig.json";
-    private static readonly TimeSpan CheckEvery = TimeSpan.FromHours(3);
+    private static readonly TimeSpan CheckEvery = TimeSpan.FromHours(1);
     private static readonly TimeSpan IdleBeforeInstall = TimeSpan.FromMinutes(10);
 
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -74,6 +74,8 @@ public static class GameDataUpdate
             return null;
         }
 
+        await UpdateLauncherVersionAsync(source);
+
         if (found == null || !IsUsable(found) || !IsNewer(found, GameConfig.Root) || Rejected.Contains(found.StaticDataMpk.Version))
         {
             pending = null;
@@ -88,6 +90,44 @@ public static class GameDataUpdate
         pending = found;
         return true;
     }
+
+    /// <summary>
+    /// The PC launcher asks this server which version of the game to install (gameversion.json), so it
+    /// has to be told about the new one; the game files come from the game's own CDN.
+    /// </summary>
+    private static async Task UpdateLauncherVersionAsync(string configSource)
+    {
+        try
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gameversion.json");
+            string found = await Client.GetStringAsync(new Uri(new Uri(configSource), "gameversion.json"));
+            string? version = LauncherVersion(found);
+            if (version == null || !IsLater(version, LauncherVersion(await File.ReadAllTextAsync(path)) ?? "")) return;
+            await File.WriteAllTextAsync(path + ".new", found);
+            File.Move(path + ".new", path, true);
+            Console.WriteLine($"The launcher can now install game version {version}.");
+        }
+        catch (Exception ex)
+        {
+            Logging.WriteLine("Could not update the launcher's game version: " + ex.Message, LogType.Warning);
+        }
+    }
+
+    /// <summary>"NIKKE.PC_Offcial_GL_154.8.6" is 154.8.6. Null when a file would not come from the game's CDN.</summary>
+    private static string? LauncherVersion(string json)
+    {
+        var info = Newtonsoft.Json.Linq.JObject.Parse(json)["version_info"];
+        string? repos = (string?)info?["cos_repo_files"], name = (string?)info?["version_name"];
+        if (repos == null || name == null) return null;
+        bool fromCdn = Newtonsoft.Json.Linq.JArray.Parse(repos)
+            .All(repo => ((string?)repo["cdn_root"])?.StartsWith("https://cloud.nikke-kr.com/", StringComparison.Ordinal) == true);
+        // The launcher runs what it downloads: no address in the file may point anywhere else.
+        fromCdn &= !System.Text.RegularExpressions.Regex.IsMatch(json.Replace("\\", ""), @"https?://(?!cloud\.nikke-kr\.com[/""])");
+        return fromCdn ? name[(name.LastIndexOf('_') + 1)..] : null;
+    }
+
+    /// <summary>True when there is a newer version of the game than the one the client has.</summary>
+    public static bool HasNewerThan(string version) => pending is { } next && IsLater(next.TargetVersion, version);
 
     /// <summary>A client reports its version while it starts, before it asks for the game data.</summary>
     public static async Task OnClientVersionAsync(string version)

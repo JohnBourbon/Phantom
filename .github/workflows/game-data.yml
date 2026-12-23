@@ -1,0 +1,35 @@
+name: Follow game updates
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: game-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Look for a new game version
+        id: data
+        env:
+          GAME_DATA_SOURCE: ${{ secrets.GAME_DATA_SOURCE }}
+        run: python3 .github/scripts/update_game_data.py
+
+      - name: Save it
+        if: steps.data.outputs.version != ''
+        env:
+          VERSION: ${{ steps.data.outputs.version }}
+        run: |
+          git config user.name jhon1466
+          git config user.email 164232093+jhon1466@users.noreply.github.com
+          git commit -am "Update game data to $VERSION"
+          git push

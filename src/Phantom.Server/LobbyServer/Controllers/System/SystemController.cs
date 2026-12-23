@@ -84,6 +84,12 @@ public class SystemController(IUserService db) : Controller
             response.Availability = ResCheckClientVersion.Types.Availability.Available;
         }
 
+        else if (GameDataUpdate.HasNewerThan(req.Version))
+        {
+            // Let the game tell the player to update, as the official server does.
+            response.Availability = ResCheckClientVersion.Types.Availability.Available;
+        }
+
         return response;
     }
 
