@@ -94,7 +94,11 @@ update_dns
 # - NIKKE asks Android whether there is a network before talking to the server. Android's own
 #   Ethernet service turns any eth* interface into a network, so with no Wi-Fi or data it gets a
 #   virtual cable (eth77) to a tiny DHCP server in its own namespace. It leads nowhere.
-# When a real network is back, both are taken away and everything works as usual.
+# The virtual cable needs the phone's server running and no real network. It comes up when the
+# server is started with the "phantom" command (10 minutes to open NIKKE) or when NIKKE is opened,
+# and goes away when NIKKE or the server is closed. Android prefers
+# Ethernet to a Wi-Fi it has not verified yet, so it must never be up next to a real network:
+# it would keep the whole phone without internet.
 NET=/data/local/nk_net
 netd_ns() { nsenter -t "$(pidof netd | cut -d' ' -f1)" -m -- "$@" 2>/dev/null; }
 net_down() {
@@ -117,11 +121,25 @@ net_up() {
   nsenter -t "$N" -n -- $BB udhcpd $NET/dhcp.conf >/dev/null 2>&1
   ip link set eth77 up
 }
+# Any Wi-Fi or mobile data network Android has connected, even if eth77 is the preferred one.
+# (0x1ffff: normal network; 0x5ffff: one kept in reserve behind the preferred one; the operator's
+# own networks for calls use 0xdffff and do not count.)
+real_net() { ip rule | grep -E "fwmark 0x[0-9a-f]+/0x[15]ffff iif lo lookup " | grep -qE "lookup (wlan|rmnet|ccmni|eth[0-9]( |$)|usb|rndis|bt-pan)"; }
+game_open() { pidof com.proximabeta.nikke >/dev/null 2>&1; }
+WANT=/data/local/nk_net_wanted   # touched by "phantom iniciar" and "phantom termux"
+net_wanted() {
+  pgrep -f '[r]un_phantom.sh' >/dev/null || { rm -f $WANT; return 1; }
+  # Once NIKKE has been open, closing it is what ends the virtual network.
+  if game_open; then rm -f $WANT; return 0; fi
+  [ -n "$(find $WANT -mmin -10 2>/dev/null)" ]
+}
 OFFLINE=0
 LAST_DEV=""
 NO_NET=0
 update_offline() {
   [ "$SERVER" = "127.0.0.1" ] || return
+  # First of all, give the phone its network back.
+  if [ -d /sys/class/net/eth77 ] && { real_net || ! net_wanted; }; then net_down; sleep 1; fi
   DEV=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
   NOW_OFF=0
   if [ -z "$DEV" ]; then
@@ -129,12 +147,11 @@ update_offline() {
     NO_NET=$((NO_NET+1)); [ $NO_NET -lt 2 ] && return
     NOW_OFF=1
     # Up already but Android has not taken it yet: wait before starting over.
-    if [ ! -d /sys/class/net/eth77 ] || [ $((NO_NET % 20)) = 0 ]; then net_up; fi
+    if ! real_net && net_wanted && { [ ! -d /sys/class/net/eth77 ] || [ $((NO_NET % 20)) = 0 ]; }; then net_up; fi
   else
     NO_NET=0
     if [ "$DEV" = eth77 ]; then NOW_OFF=1
     else
-      [ -d /sys/class/net/eth77 ] && net_down
       # A Wi-Fi without internet. Checked when the network changes and then every minute or so.
       [ "$DEV" = "$LAST_DEV" ] && [ $((TICK % 200)) != 0 ] && return
       ping -c1 -W1 1.1.1.1 >/dev/null 2>&1 || ping -c1 -W1 8.8.8.8 >/dev/null 2>&1 || NOW_OFF=1
@@ -205,6 +222,7 @@ while true; do
   for T in $(pidof com.proximabeta.nikke 2>/dev/null); do
     case " $DONE " in *" $T "*) continue;; esac
     heal_dns
+    [ "$OFFLINE" = 1 ] && update_offline
     inject_nikke "$T" && DONE="$DONE $T"
   done
   sleep 0.3

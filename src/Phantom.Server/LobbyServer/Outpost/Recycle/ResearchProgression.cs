@@ -6,47 +6,79 @@ namespace Phantom.Server.LobbyServer.Outpost.Recycle;
 internal static class ResearchProgression
 {
     internal const int GeneralResearchId = 1001;
-    private const int RecyclingEnergyItemId = 7040001;
-    private const int LastVerifiedGeneralResearchLevel = 280;
 
-    internal static bool CanUnlock(User user, RecycleResearchStatRecord research)
-    {
-        if (research.UnlockConditionId > 0 &&
-            (!user.ResearchProgress.TryGetValue(research.UnlockConditionId, out var prerequisite) ||
-             prerequisite.Level < research.UnlockLevel))
-            return false;
+    private static bool IsRoomUnlocked(User user) =>
+        GameData.Instance.ContentsOpenTable.TryGetValue(ContentsOpen.ContentsOpenRecycleRoom, out var room) &&
+        room.OpenCondition.All(condition => condition.OpenConditionType switch
+        {
+            ContentsOpenCondition.None => true,
+            ContentsOpenCondition.StageClear => user.IsStageCompleted(condition.OpenConditionValue),
+            _ => false
+        });
 
-        return research.UnlockCurrencyValue == 0 ||
+    private static bool MeetsResearchRequirement(User user, RecycleResearchStatRecord research) =>
+        research.UnlockConditionId <= 0 ||
+        (user.ResearchProgress.TryGetValue(research.UnlockConditionId, out var prerequisite) &&
+         prerequisite.Level >= research.UnlockLevel);
+
+    internal static bool PayUnlockCost(User user, RecycleResearchStatRecord research) =>
+        research.UnlockCurrencyValue == 0 ||
             (research.UnlockCurrencyValue > 0 &&
              user.SubtractCurrency(research.UnlockCurrencyId, research.UnlockCurrencyValue));
+
+    internal static string? CheckResearchAccess(User user, RecycleResearchStatRecord research)
+    {
+        if (!IsRoomUnlocked(user))
+            return "The Recycling Room campaign requirement is not met.";
+        if (!MeetsResearchRequirement(user, research))
+            return $"Research {research.Id} requires research {research.UnlockConditionId} level {research.UnlockLevel}.";
+        return null;
+    }
+
+    internal static void Reject(HttpContext context, string reason)
+    {
+        Logging.WriteLine($"[recycling-room] {reason}", LogType.Info);
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
     }
 
     internal static DbItemData? TryLevelUp(User user, RecycleResearchStatRecord research,
-        RecycleRoomResearchProgress progress, DbItemData? requiredStack = null)
+        RecycleRoomResearchProgress progress, out string failure, DbItemData? requiredStack = null,
+        Dictionary<long, DbItemData>? updatedItems = null)
     {
+        failure = string.Empty;
         int targetLevel = progress.Level + 1;
-        if (GetUpgradeCost(research, targetLevel) is not { } cost)
+        // The row for level 1 is the starting state. Each upgrade uses its destination row.
+        var cost = GameData.Instance.RecycleResearchLevels.Values.FirstOrDefault(row =>
+            row.RecycleType == research.RecycleType && row.RecycleSubType == research.RecycleSubType &&
+            row.RecycleLevel == targetLevel);
+        if (cost == null || cost.ItemId <= 0 || cost.ItemValue <= 0)
         {
-            Logging.WriteLine($"[recycling-room] Research {research.Id} level {targetLevel}: no valid upgrade cost.", LogType.Info);
+            failure = $"Research {research.Id} level {targetLevel}: no configured upgrade.";
             return null;
         }
 
-        int synchroLevel = user.GetSynchroLevel();
-        if (synchroLevel < cost.RequiredSynchroLevel)
+        // Before amplification, the requirement uses the fifth highest owned Nikke.
+        int synchroLevel = user.SynchroDeviceUpgraded || user.Characters.Count >= 5
+            ? user.GetSynchroLevel()
+            : 1;
+        if (synchroLevel < cost.LimitSynchroLevel)
         {
-            Logging.WriteLine($"[recycling-room] Research {research.Id} level {targetLevel}: Synchro {synchroLevel}, requires {cost.RequiredSynchroLevel}.", LogType.Info);
+            failure = $"Research {research.Id} level {targetLevel}: Synchro {synchroLevel}, requires {cost.LimitSynchroLevel}.";
             return null;
         }
 
         if (requiredStack != null && requiredStack.ItemType != cost.ItemId)
+        {
+            failure = $"Research {research.Id} level {targetLevel}: material changes at this level.";
             return null;
+        }
 
-        var stacks = user.Items.Where(entry => entry.ItemType == cost.ItemId && entry.Csn == 0).ToList();
+        var stacks = user.Items.Where(entry => entry.ItemType == cost.ItemId && entry.Csn == 0 && entry.Count >= 0).ToList();
         long available = stacks.Sum(entry => (long)entry.Count);
         long remaining = available - cost.ItemValue;
         if (stacks.Count == 0 || remaining < 0 || remaining > int.MaxValue)
         {
-            Logging.WriteLine($"[recycling-room] Research {research.Id} level {targetLevel}: item {cost.ItemId}, available {available}, cost {cost.ItemValue}.", LogType.Info);
+            failure = $"Research {research.Id} level {targetLevel}: item {cost.ItemId}, available {available}, cost {cost.ItemValue}.";
             return null;
         }
 
@@ -55,35 +87,18 @@ internal static class ResearchProgression
         var item = stacks[0];
         item.Count = (int)remaining;
         foreach (var extra in stacks.Skip(1))
+        {
+            if (updatedItems != null)
+            {
+                extra.Count = 0;
+                updatedItems[extra.Isn] = extra;
+            }
             user.Items.Remove(extra);
+        }
 
         progress.Level = targetLevel;
         UpdateStats(research, progress);
         return item;
-    }
-
-    private static (int ItemId, int ItemValue, int RequiredSynchroLevel)? GetUpgradeCost(
-        RecycleResearchStatRecord research, int targetLevel)
-    {
-        if (research.Id == GeneralResearchId && targetLevel is >= 2 and <= LastVerifiedGeneralResearchLevel)
-        {
-            int energy = targetLevel switch
-            {
-                <= 10 => 10,
-                <= 20 => 30,
-                <= 190 => 50,
-                _ => 60
-            };
-
-            // General Research 11 requires Synchro 80, then each block of 10 requires 20 more.
-            int requiredSynchroLevel = targetLevel <= 10 ? 1 : 80 + (targetLevel - 11) / 10 * 20;
-            return (RecyclingEnergyItemId, energy, requiredSynchroLevel);
-        }
-
-        var cost = GameData.Instance.RecycleResearchLevels.Values.FirstOrDefault(row =>
-            row.RecycleType == research.RecycleType && row.RecycleSubType == research.RecycleSubType &&
-            row.RecycleLevel == targetLevel - 1 && row.ItemId > 0 && row.ItemValue > 0);
-        return cost == null ? null : (cost.ItemId, cost.ItemValue, cost.LimitSynchroLevel);
     }
 
     internal static void UpdateStats(RecycleResearchStatRecord research, RecycleRoomResearchProgress progress)

@@ -10,25 +10,33 @@ public class FinishMainQuest : LobbyMessage
     {
         ReqFinMainQuest req = await ReadData<ReqFinMainQuest>();
         User user = GetUser();
-        if (GameData.Instance.QuestDataRecords.TryGetValue(req.Tid, out var completedQuest))
+        lock (user)
         {
-            lock (user)
+            var completedQuest = CampaignStoryProgress.GetVerifiedQuestChain(user)
+                .FirstOrDefault(quest => quest.Id == req.Tid);
+            if (completedQuest == null)
             {
-                user.MainQuestData.TryAdd(completedQuest.Id, false);
+                ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
 
-                if (completedQuest.Category == Category.CampaignClear &&
-                    completedQuest.ConditionId is { Count: > 0 } conditions)
+            user.MainQuestData.TryAdd(completedQuest.Id, false);
+
+            if (completedQuest.Category == Category.CampaignClear &&
+                completedQuest.ConditionId is { Count: > 0 } conditions)
+            {
+                foreach (var condition in conditions)
                 {
-                    int stageId = conditions[0].ConditionId;
+                    int stageId = condition.ConditionId;
                     if (user.IsStageCompleted(stageId) && !HasTrigger(user, Trigger.CampaignClear, stageId))
                         user.AddTrigger(Trigger.CampaignClear, 1, stageId);
                 }
-
-                if (!HasTrigger(user, Trigger.MainQuestClear, completedQuest.Id))
-                    user.AddTrigger(Trigger.MainQuestClear, 1, completedQuest.Id);
-
-                JsonDb.Save();
             }
+
+            if (!HasTrigger(user, Trigger.MainQuestClear, completedQuest.Id))
+                user.AddTrigger(Trigger.MainQuestClear, 1, completedQuest.Id);
+
+            JsonDb.Save();
         }
         ResFinMainQuest response = new();
         await WriteDataAsync(response);
