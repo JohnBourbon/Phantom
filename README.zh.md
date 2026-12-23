@@ -118,6 +118,7 @@
 | `phantom iniciar` | 启动手机上的服务器 |
 | `phantom cerrar` | 关闭手机上的服务器 |
 | `phantom estado` | 显示 NIKKE 正在使用哪个服务器 |
+| `phantom actualizar` | 更新服务器（连接 Wi-Fi 时也会自动更新） |
 | `phantom termux` | 使用这部手机的服务器游玩 |
 | `phantom remoto` | 使用其他服务器游玩（你的电脑或朋友的服务器） |
 | `phantom oficial` | 在官方服务器游玩 |

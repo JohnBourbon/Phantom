@@ -74,7 +74,7 @@ public class User
         int academySlots = GetAcademyRewards(LessonType.SynchroDevice)
             .Sum(reward => Math.Max(0, reward.LessonRewardValue));
         var existingSlots = SynchroSlots.Where(slot => slot.Slot > 0).Select(slot => slot.Slot).ToHashSet();
-        bool changed = false;
+        bool changed = ClearInactiveSynchroSlots();
         if (!SynchroSlotCountMigrated)
         {
             int currentAllowance = 25 + academySlots + AdditionalSynchroSlots;
@@ -601,13 +601,35 @@ public class User
 
     internal bool GetSynchro(long csn)
     {
-        return SynchroSlots.Any(slot => slot.CharacterSerialNumber == csn) ||
+        if (csn == 0)
+            return false;
+
+        return (SynchroSlots.Any(slot => slot.CharacterSerialNumber == csn) && GetSynchroLevel() > 1) ||
             (SynchroDeviceUpgraded && SynchroFoundationCharacters.Any(id => id == csn));
+    }
+
+    internal bool ClearInactiveSynchroSlots()
+    {
+        if (SynchroDeviceUpgraded || GetSynchroLevel() > 1)
+            return false;
+
+        bool changed = false;
+        foreach (var slot in SynchroSlots)
+        {
+            if (slot.CharacterSerialNumber == 0)
+                continue;
+
+            slot.CharacterSerialNumber = 0;
+            changed = true;
+        }
+
+        return changed;
     }
 
     internal bool TryRegisterSynchro(SynchroSlot slot, long csn)
     {
-        if (slot.CharacterSerialNumber != 0 || GetCharacterBySerialNumber(csn) == null || GetSynchro(csn))
+        if (GetSynchroLevel() <= 1 || slot.CharacterSerialNumber != 0 ||
+            GetCharacterBySerialNumber(csn) == null || GetSynchro(csn))
             return false;
 
         slot.CharacterSerialNumber = csn;

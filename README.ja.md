@@ -118,6 +118,7 @@ Termux では次のコマンドで操作できます。
 | `phantom iniciar` | 端末のサーバーを起動 |
 | `phantom cerrar` | 端末のサーバーを停止 |
 | `phantom estado` | NIKKE が使っているサーバーを表示 |
+| `phantom actualizar` | サーバーを更新（Wi-Fi 接続時は自動でも更新） |
 | `phantom termux` | この端末のサーバーでプレイ |
 | `phantom remoto` | 別のサーバー（自分の PC や友達のサーバー）でプレイ |
 | `phantom oficial` | 公式サーバーでプレイ |

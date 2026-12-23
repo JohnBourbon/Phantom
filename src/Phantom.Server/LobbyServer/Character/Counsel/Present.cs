@@ -105,8 +105,7 @@ public class Present : LobbyMessage
         lock (user)
         {
             user.ResetDataIfNeeded();
-            response.Attractive = bondInfo.Clone();
-            response.Attractive.CanCounselToday = user.CanCounselToday(req.NameCode);
+            response.Attractive = AttractiveSnapshot.Create(user, bondInfo);
         }
         response.Exp = new NetIncreaseExpData
         {

@@ -33,12 +33,21 @@ Abre Termux, escribe el comando y pulsa Enter. La primera vez, acepta el permiso
 | `phantom iniciar` | Enciende el servidor del teléfono |
 | `phantom cerrar` | Cierra el servidor del teléfono |
 | `phantom estado` | Dice qué servidor usa NIKKE y si está listo para jugar sin internet |
+| `phantom actualizar` | Pone la última versión del servidor sin borrar tu partida |
 | `phantom termux` | Jugar con el servidor de este teléfono |
 | `phantom remoto` | Jugar con otro servidor: tu PC, otro teléfono o el de un amigo |
 | `phantom oficial` | Jugar en el servidor oficial |
 
 - Los tres últimos cierran NIKKE para cambiar de servidor. Espera a que diga **Listo** y ábrelo. Cada servidor tiene su propia partida, así que puede que tengas que pulsar **Log out** y volver a entrar.
 - `phantom remoto` usa el último servidor que instalaste con GM Tools. Para poner otro: `phantom remoto IP 8443`. Si ese servidor tiene además una VPS para jugar fuera de casa: `phantom remoto IP 8443 IP_VPS`. El teléfono tiene que confiar en el certificado de ese servidor, y eso se instala con GM Tools.
+
+### 4. Actualizar el servidor
+
+**Se actualiza solo.** Cada 6 horas, si hay wifi y nadie está jugando, el teléfono busca una versión nueva y la instala. Con datos móviles no descarga nada (son unos 60 MB).
+
+Para hacerlo al momento, cierra NIKKE y escribe `phantom actualizar`. Eso sí funciona también con datos.
+
+Tu partida se conserva, y antes de cambiar nada se guarda una copia en `backups/antes-de-actualizar`. Si la versión nueva no arranca, vuelve sola la anterior. El módulo y el comando `phantom` se actualizan desde GM Tools, con **Instalar servidor en el teléfono**.
 
 ### Si algo falla
 

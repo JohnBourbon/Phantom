@@ -1,4 +1,5 @@
 using Phantom.Server.LobbyServer.Outpost;
+using Phantom.Server.LobbyServer.Inventory;
 ﻿using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Interfaces;
@@ -51,6 +52,13 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
         response.Jukeboxv2.JukeboxTableIds.AddRange(JukeboxUtils.GetUnlockedSongs(user));
 
         if (user.MergeMaterialStacks()) JsonDb.Save();
+
+        lock (user)
+        {
+            if (user.ClearInactiveSynchroSlots())
+                JsonDb.Save();
+            HarmonyCubeSnapshot.AddTo(user, response.HarmonyCubes, response.ArenaHarmonyCubes);
+        }
 
         // Every diorama (SD lobby) is owned.
         response.OwnedSdLobbyIdList.AddRange(GameData.Instance.SDLobbyRecords.Keys);

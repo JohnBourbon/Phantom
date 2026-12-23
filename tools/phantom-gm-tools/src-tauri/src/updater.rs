@@ -725,6 +725,7 @@ pub async fn build_android_server(state: &UpdaterState) -> Result<PathBuf, Strin
     let out = build_dir().join(format!("arm64-{short}"));
     if out.join("Phantom.Server").is_file() {
         state.push(format!("• Servidor para Android {short} ya compilado."));
+        let _ = fs::write(out.join("version.txt"), format!("{} {}\n", latest.commit, latest.date));
         return Ok(out);
     }
     ensure_dotnet(state).await?;
@@ -760,6 +761,7 @@ pub async fn build_android_server(state: &UpdaterState) -> Result<PathBuf, Strin
             .map_err(|e| e.to_string())??;
     }
     let _ = fs::remove_dir_all(&source);
+    let _ = fs::write(out.join("version.txt"), format!("{} {}\n", latest.commit, latest.date));
     state.push("• Compilación para Android terminada.");
     Ok(out)
 }

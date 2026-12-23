@@ -11,6 +11,11 @@ MOD=/data/adb/modules/00_nikke_phantom_route
 CONF=/data/adb/phantom_remote.conf      # SERVER, PORT and REMOTE of the other server
 OFF=/data/adb/phantom_server_off
 H=/data/data/com.termux/files/home
+VER=/data/adb/phantom_server_version    # commit and its date (UTC) of the installed server
+BAD=/data/adb/phantom_server_bad        # release that did not start here: not tried again by itself
+CHECKED=/data/adb/phantom_update_checked
+LOCK=/dev/phantom_update.pid            # /dev is emptied on reboot
+REPO=jhon1466/Phantom
 [ -f $MOD/service.sh ] || { echo "El módulo de NIKKE no está instalado. Instálalo desde GM Tools."; exit 1; }
 
 value() { grep -m1 "^$1=" "$2" 2>/dev/null | cut -d= -f2 | awk '{print $1}'; }
@@ -35,6 +40,88 @@ server_stop() {
   touch $OFF
   pkill -f '[r]un_phantom.sh'; pkill -f '[P]hantom.Server --HttpsPort'
   echo "Servidor de Termux cerrado."
+}
+
+# Someone is playing: NIKKE is open here, or another device is connected to this server.
+in_use() {
+  pidof com.proximabeta.nikke >/dev/null && return 0
+  cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk '$2 ~ /:20FB$/ && $4 == "01" { f=1 } END { exit !f }'
+}
+on_wifi() { ip route get 1.1.1.1 2>/dev/null | grep -qE 'dev (wlan|eth)[0-9]' && ! ip route get 1.1.1.1 | grep -q 'dev eth77'; }
+updating() { [ -f $LOCK ] && kill -0 "$(cat $LOCK)" 2>/dev/null; }
+# Stops the server and waits until it is really gone (the database is safe to copy then).
+server_halt() {
+  pkill -f '[r]un_phantom.sh'; pkill -f '[P]hantom.Server --HttpsPort'
+  i=0; while pgrep -f '[P]hantom.Server --HttpsPort' >/dev/null; do
+    i=$((i+1)); [ $i -eq 20 ] && pkill -9 -f '[P]hantom.Server --HttpsPort'; [ $i -ge 25 ] && return 1; sleep 1; done
+}
+
+# Installs the latest GitHub release of the server. The player's data is kept, and if the new
+# version does not start, the previous one and its database come back.
+# "auto" (from the boot script) only acts on Wi-Fi, with nobody playing, every 6 hours.
+update() {
+  AUTO=$1
+  R=/data/data/com.termux/files/usr/var/lib/proot-distro/containers/debian/rootfs
+  [ -d $R/root ] || R=/data/data/com.termux/files/usr/var/lib/proot-distro/installed-rootfs/debian
+  D=$R/root/phantom_server; T=/data/local/phantom_update
+  [ -f $D/Phantom.Server ] || { echo "El servidor no está instalado en este teléfono. Instálalo desde GM Tools."; return 1; }
+  updating && { echo "Ya hay una actualización en curso."; return 1; }
+  if [ -n "$AUTO" ]; then
+    [ -f $OFF ] && return 0
+    [ -n "$(find $CHECKED -mmin -360 2>/dev/null)" ] && return 0
+    on_wifi || return 0; in_use && return 0
+  elif in_use; then
+    echo "Hay alguien jugando en este servidor. Cierra NIKKE, espera unos segundos y repite el comando."; return 1
+  fi
+  echo $$ > $LOCK; trap 'rm -rf $LOCK $T' EXIT
+  touch $CHECKED; rm -rf $T; mkdir -p $T || return 1
+  echo "Buscando la última versión..."
+  curl -sSfL -m 30 -H 'Accept: application/vnd.github+json' -o $T/r.json https://api.github.com/repos/$REPO/releases/latest 2>/dev/null ||
+    { echo "No se pudo consultar GitHub. Revisa que el teléfono tenga internet."; return 1; }
+  # Release commit and date, then the hash and address of the Android server.
+  tr ',' '\n' < $T/r.json | sed 's/[{}]//g' | awk -F'"' '
+    $2=="target_commitish" { c=$4 } $2=="created_at" && !d { d=$4 }
+    $2=="name" { on = ($4=="Phantom-Server-linux-arm64.zip") }
+    on && $2=="digest" { h=$4 } on && $2=="browser_download_url" { u=$4 }
+    END { sub("sha256:","",h); print c, d, h, u }' > $T/info
+  read -r NEW DATE HASH URL < $T/info
+  [ -n "$URL" ] && [ ${#HASH} = 64 ] || { echo "La última versión no trae el servidor para Android. Prueba más tarde."; return 1; }
+  CUR=-; CURDATE=0; [ -f $VER ] && read -r CUR CURDATE < $VER
+  # Also when this phone has a newer build than the last release: never go back.
+  if [ "$CUR" = "$NEW" ] || ! printf '%s\n%s\n' "$DATE" "$CURDATE" | sort | tail -1 | grep -qxF "$DATE" || [ "$DATE" = "$CURDATE" ]; then
+    echo "El servidor ya está al día."; return 0; fi
+  [ -n "$AUTO" ] && [ "$(cat $BAD 2>/dev/null)" = "$NEW" ] && return 0
+  [ "$(df -k /data | tail -1 | awk '{print $4}')" -gt 1000000 ] || { echo "Falta espacio: libera 1 GB en el teléfono."; return 1; }
+  echo "Descargando la versión del $(echo $DATE | cut -c1-10) (unos 60 MB)..."
+  curl -sSfL --retry 3 -m 1800 -o $T/s.zip "$URL" 2>/dev/null || { echo "Se cortó la descarga. No se cambió nada; repite el comando."; return 1; }
+  [ "$(sha256sum $T/s.zip | cut -d' ' -f1)" = "$HASH" ] || { echo "La descarga llegó dañada. No se cambió nada; repite el comando."; return 1; }
+  FILES="Phantom.Server appsettings.json log4net.config gameversion.json"
+  unzip -oq $T/s.zip $FILES -d $T/new && rm -f $T/s.zip || { echo "No se pudo abrir la descarga. No se cambió nada."; return 1; }
+  for f in $FILES; do [ -s $T/new/$f ] || { echo "La descarga está incompleta. No se cambió nada."; return 1; }; done
+  # Somebody may have started playing during the download.
+  if in_use; then [ -n "$AUTO" ] && rm -f $CHECKED; echo "Alguien empezó a jugar. No se cambió nada; se hará después."; return 1; fi
+
+  echo "Instalando (tu partida se conserva)..."
+  WAS_CLOSED=0; [ -f $OFF ] && WAS_CLOSED=1
+  U=$(stat -c %u /data/data/com.termux); B=$D/backups/antes-de-actualizar
+  server_halt || { echo "No se pudo cerrar el servidor. No se cambió nada."; return 1; }
+  rm -rf $B.new; mkdir -p $B.new && for f in $FILES phantom.db phantom.db-wal phantom.db-shm; do
+    [ -f $D/$f ] || continue; cp -p $D/$f $B.new/ || { rm -rf $B.new; echo "No se pudo hacer la copia de seguridad. No se cambió nada."; [ $WAS_CLOSED = 1 ] || server_start; return 1; }; done
+  rm -rf $B; mv $B.new $B
+  OKC=1; for f in $FILES; do cp $T/new/$f $D/.$f.new && mv -f $D/.$f.new $D/$f || OKC=0; done
+  chmod 755 $D/Phantom.Server; chown -R $U:$U $D/backups; for f in $FILES; do chown $U:$U $D/$f; done
+  # A slow phone may need a second wait before calling it a failure.
+  if [ $OKC = 1 ] && { server_start || server_start; }; then
+    echo "$NEW $DATE" > $VER; rm -f $BAD
+    [ $WAS_CLOSED = 1 ] && server_stop
+    echo "Listo: servidor actualizado."; return 0
+  fi
+  echo "La versión nueva no arrancó. Vuelvo a la anterior..."
+  echo "$NEW" > $BAD; server_halt
+  rm -f $D/phantom.db-wal $D/phantom.db-shm
+  for f in $B/*; do cp -p $f $D/; done; chown $U:$U $D/phantom.db* 2>/dev/null
+  server_start; [ $WAS_CLOSED = 1 ] && server_stop
+  echo "Sigues con la versión anterior y tu partida está intacta."; return 1
 }
 
 # Points the module at SERVER:PORT (REMOTE away from home) and restarts it.
@@ -64,6 +151,7 @@ status() {
   elif [ "$S" = 127.0.0.1 ]; then echo "NIKKE usa: Termux (este teléfono)"
   else echo "NIKKE usa: el otro servidor ($S)"; fi
   if server_up; then echo "Servidor de Termux: encendido"; else echo "Servidor de Termux: cerrado"; fi
+  [ -f $VER ] && echo "Versión del servidor: $(cut -d' ' -f2 $VER | cut -c1-10) ($(cut -c1-7 $VER))"
   if grep -q '"Ready":true' /data/data/com.termux/files/usr/var/lib/proot-distro/*/debian*/root/phantom_server/cache/offline-status.json \
       /data/data/com.termux/files/usr/var/lib/proot-distro/containers/debian/rootfs/root/phantom_server/cache/offline-status.json 2>/dev/null; then
     echo "Jugar sin internet: listo"; else echo "Jugar sin internet: entra una vez con internet en modo termux"; fi
@@ -88,10 +176,13 @@ case "$1" in
   iniciar) server_start;;
   cerrar) server_stop;;
   estado) status;;
+  actualizar) update "$2";;
+  actualizando) updating;;
   *) echo "phantom termux    jugar con el servidor de este teléfono (con o sin internet)"
      echo "phantom remoto    jugar con otro servidor (tu PC, otro teléfono o el de un amigo)"
      echo "phantom oficial   jugar en el servidor oficial"
      echo "phantom iniciar   encender el servidor de Termux"
      echo "phantom cerrar    cerrar el servidor de Termux"
+     echo "phantom actualizar  poner la última versión del servidor de Termux"
      echo "phantom estado    ver qué está usando NIKKE";;
 esac

@@ -118,6 +118,7 @@ Desde Termux puedes controlarlo con estos comandos:
 | `phantom iniciar` | Enciende el servidor del teléfono |
 | `phantom cerrar` | Cierra el servidor del teléfono |
 | `phantom estado` | Dice qué servidor usa NIKKE |
+| `phantom actualizar` | Actualiza el servidor (con wifi también se actualiza solo) |
 | `phantom termux` | Jugar con el servidor de este teléfono |
 | `phantom remoto` | Jugar con otro servidor (tu PC o el de un amigo) |
 | `phantom oficial` | Jugar en el servidor oficial |

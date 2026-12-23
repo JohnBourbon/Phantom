@@ -1,4 +1,5 @@
-using Phantom.Server.Data;
+using Phantom.Server.Utils;
+
 namespace Phantom.Server.LobbyServer.Inventory;
 
 [GameRequest("/inventory/get")]
@@ -6,27 +7,14 @@ public class GetInventoryData : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqGetInventoryData req = await ReadData<ReqGetInventoryData>();
+        await ReadData<ReqGetInventoryData>();
         User user = GetUser();
 
         ResGetInventoryData response = new();
-        foreach (DbItemData item in user.Items)
+        lock (user)
         {
-
-            ItemSubType itemSubType = GameData.Instance.GetItemSubType(item.ItemType);
-            if (itemSubType == ItemSubType.HarmonyCube)
-            {
-                NetUserHarmonyCubeData harmonyCubeData = new()
-                {
-                    Tid = item.ItemType,
-                    Lv = item.Level,
-                    Isn = item.Isn
-                };
-                harmonyCubeData.CsnList.AddRange(item.CsnList);
-                response.HarmonyCubes.Add(harmonyCubeData);
-            }
-            response.Items.Add(new NetUserItemData() { Count = item.Count, Tid = item.ItemType, Csn = item.Csn, Lv = item.Level, Exp = item.Exp, Corporation = item.Corp, Isn = item.Isn, Position = item.Position });
-
+            HarmonyCubeSnapshot.AddTo(user, response.HarmonyCubes, response.ArenaHarmonyCubes);
+            response.Items.AddRange(user.Items.Select(NetUtils.ToNet));
         }
 
 
@@ -40,7 +28,6 @@ public class GetInventoryData : LobbyMessage
             });
         }
         // TODO:  UserRedeems
-        // Note: HarmonyCubes are now included in the Items list above
 
         await WriteDataAsync(response);
     }
