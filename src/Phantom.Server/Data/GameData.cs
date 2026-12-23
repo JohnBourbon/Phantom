@@ -833,19 +833,20 @@ public class GameData
     public readonly Dictionary<int, FieldPasswordDoorRecord_Raw> FieldPasswordDoorTable = [];
 
 
-    static async Task<GameData> BuildAsync()
+    /// <summary>Loads the given game data without putting it in use.</summary>
+    public static async Task<GameData> BuildAsync(StaticData source)
     {
-        await Load();
+        GameData data = await Load(source);
 
         Logging.WriteLine("Preparing");
         Stopwatch stopWatch = new();
         stopWatch.Start();
-        await Instance.Parse();
-        Instance.RepairMissingSubquestOpeners();
+        await data.Parse();
+        data.RepairMissingSubquestOpeners();
 
         stopWatch.Stop();
         Logging.WriteLine("Preparing took " + stopWatch.Elapsed);
-        return Instance;
+        return data;
     }
 
     private void RepairMissingSubquestOpeners()
@@ -865,7 +866,7 @@ public class GameData
         }
     }
 
-    public GameData(string mpkFilePath)
+    public GameData(string mpkFilePath, StaticData source)
     {
         if (!File.Exists(mpkFilePath)) throw new ArgumentException("Static data file must exist", nameof(mpkFilePath));
 
@@ -876,7 +877,7 @@ public class GameData
         MpkHash = SHA256.HashData(rawBytes2);
         MpkSize = rawBytes2.Length;
 
-        LoadGameData(mpkFilePath, GameConfig.Root.StaticDataMpk);
+        LoadGameData(mpkFilePath, source);
         if (MainZip == null) throw new Exception("failed to read zip file");
     }
 
@@ -997,10 +998,10 @@ public class GameData
         }
     }
 
-    public static async Task Load()
+    private static async Task<GameData> Load(StaticData source)
     {
-        string? targetFile2 = await AssetDownloadUtil.DownloadOrGetFileAsync(GameConfig.Root.StaticDataMpk.Url, CancellationToken.None) ?? throw new Exception("static data download fail");
-        _instance = new(targetFile2);
+        string? targetFile2 = await AssetDownloadUtil.DownloadOrGetFileAsync(source.Url, CancellationToken.None) ?? throw new FileNotFoundException("static data download fail");
+        return new(targetFile2, source);
     }
     #endregion
 
@@ -1039,7 +1040,7 @@ public class GameData
         totalFiles = GameDataInitializer.TotalFiles;
         if (totalFiles == 0) throw new Exception("Source generator failed.");
 
-        await GameDataInitializer.InitializeGameData(progress);
+        await GameDataInitializer.InitializeGameData(this, progress);
 
         foreach (ZipEntry item in MainZip)
         {
@@ -1297,8 +1298,10 @@ public class GameData
 
     public static async Task CreateAsync()
     {
-        _instance = await BuildAsync();
+        _instance = await BuildAsync(GameConfig.Root.StaticDataMpk);
     }
+
+    public static void Use(GameData data) => _instance = data;
 }
 
 public class DataTable<T>

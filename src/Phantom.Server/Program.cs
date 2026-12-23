@@ -90,6 +90,7 @@ internal class Program
 
             // While there is internet, save what the PC client needs to start without it.
             _ = Task.Run(OfflineResources.PrepareInstalledAsync);
+            GameDataUpdate.Start();
 
             Logging.WriteLine("Register handlers");
             LobbyHandler.Init();
@@ -201,6 +202,11 @@ internal class Program
                     await Phantom.Server.LobbyServer.PartyMatch.MatchService.HandleAsync(ctx);
                 else
                     await next();
+            });
+            app.Use(async (ctx, next) =>
+            {
+                if (ctx.Request.Path.StartsWithSegments("/v1")) GameDataUpdate.OnActivity();
+                await next();
             });
             app.UseMiddleware<EncryptionMiddleware>();
 

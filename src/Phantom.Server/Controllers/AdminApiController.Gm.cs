@@ -553,7 +553,9 @@ public partial class AdminApiController
     public IActionResult UpdateEvents([FromBody] GmEventsUpdateRequest req)
     {
         if (!CheckAuth(HttpContext)) return Unauthorized(new { error = "unauthorized" });
-        JsonDb.Instance.ActiveEventBannerIds = req.ActiveBannerIds ?? [];
+        List<int> selected = req.ActiveBannerIds ?? [];
+        if (!selected.ToHashSet().SetEquals(JsonDb.Instance.ActiveEventBannerIds)) LobbyServer.Event.EventPeriods.Restart();
+        JsonDb.Instance.ActiveEventBannerIds = selected;
         JsonDb.Save();
         return Ok(new { ok = true, activeIds = JsonDb.Instance.ActiveEventBannerIds });
     }
@@ -565,6 +567,7 @@ public partial class AdminApiController
         var latest = GameData.Instance.LobbyPrivateBannerTable.Values.LastOrDefault();
         if (latest != null)
         {
+            if (!JsonDb.Instance.ActiveEventBannerIds.SequenceEqual([latest.Id])) LobbyServer.Event.EventPeriods.Restart();
             JsonDb.Instance.ActiveEventBannerIds = [latest.Id];
             JsonDb.Save();
         }

@@ -10,7 +10,7 @@ public class EventLoginGet : LobbyMessage
         var req = await ReadData<ReqLoginEventData>();
         var user = GetUser();
         var stamps = LoginStamps.GetDays(req.EventId);
-        long endDate = DateTime.Now.AddDays(13).Ticks;
+        long endDate = EventPeriods.GetEnd(req.EventId);
         var response = new ResLoginEventData
         {
             EndDate = endDate,

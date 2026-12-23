@@ -69,6 +69,14 @@ public static class OfflineResources
         }
     }
 
+    /// <summary>Version of the PC game installed next to this server, like "154.8.6"; null if there is none.</summary>
+    public static string? InstalledGameVersion()
+    {
+        FindInstalledVersion();
+        return installedGame;
+    }
+    private static string? installedGame;
+
     public static async Task<Status> PrepareAsync(string version)
     {
         await Gate.WaitAsync();
@@ -172,7 +180,10 @@ public static class OfflineResources
                 int minor = BitConverter.ToInt32(buffer, p + 4);
                 int pack = BitConverter.ToInt32(buffer, p + 12);
                 if (major is > 0 and < 10000 && minor is >= 0 and < 1000 && pack is > 0 and < 10_000_000)
+                {
+                    installedGame = $"{major}.{minor}.{BitConverter.ToInt32(buffer, p + 8)}";
                     return pack.ToString();
+                }
                 from += at + 1;
             }
             kept = Math.Min(need, length);

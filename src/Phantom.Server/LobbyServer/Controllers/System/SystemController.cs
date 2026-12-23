@@ -21,8 +21,9 @@ public class SystemController(IUserService db) : Controller
     /// <returns></returns>
     [Route("/v1/resourcehosts2")]
     [HttpPost]
-    public ActionResult<ResGetResourceHosts2> GetResourceHosts([FromBodyProtobuf] ReqGetResourceHosts2 req)
+    public async Task<ActionResult<ResGetResourceHosts2>> GetResourceHosts([FromBodyProtobuf] ReqGetResourceHosts2 req)
     {
+        await GameDataUpdate.WaitUntilReadyAsync();
         OfflineResources.OnClientVersion(req.Version);
         return new ResGetResourceHosts2()
         {
@@ -41,8 +42,9 @@ public class SystemController(IUserService db) : Controller
     /// <returns></returns>
     [Route("/v1/get-static-data-pack-info-mpk")]
     [HttpPost]
-    public ActionResult<ResStaticDataPackInfoMpk> GetStaticData([FromBodyProtobuf] ReqStaticDataPackInfoMpk req)
+    public async Task<ActionResult<ResStaticDataPackInfoMpk>> GetStaticData([FromBodyProtobuf] ReqStaticDataPackInfoMpk req)
     {
+        await GameDataUpdate.WaitUntilReadyAsync();
         StaticData data = GameConfig.Root.StaticDataMpk;
 
         return new ResStaticDataPackInfoMpk()
@@ -68,8 +70,9 @@ public class SystemController(IUserService db) : Controller
     /// <returns>Version validity response</returns>
     [Route("/v1/system/checkversion")]
     [HttpPost]
-    public ActionResult<ResCheckClientVersion> CheckVersion([FromBodyProtobuf] ReqCheckClientVersion req)
+    public async Task<ActionResult<ResCheckClientVersion>> CheckVersion([FromBodyProtobuf] ReqCheckClientVersion req)
     {
+        await GameDataUpdate.OnClientVersionAsync(req.Version);
         ResCheckClientVersion response = new()
         {
             Availability = ResCheckClientVersion.Types.Availability.None

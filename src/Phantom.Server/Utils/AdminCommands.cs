@@ -3,65 +3,13 @@ using Phantom.Server.Database;
 using Phantom.Server.LobbyServer.Stage;
 using Phantom.Server.LobbyServer.Tower;
 using Phantom.Server.Models.Admin;
-using Google.Protobuf;
 using Microsoft.Data.Sqlite;
-using System.Net.Security;
-using System.Net.Sockets;
 using System.Text.Json;
 
 namespace Phantom.Server.Utils;
 
 public class AdminCommands
 {
-    private static readonly HttpClient client;
-
-    private static readonly string serverUrl = "global-lobby.nikke-kr.com";
-    private static string connectingServer = serverUrl;
-    private static string? serverIp;
-    private static string? staticDataUrl;
-    private static string? resourcesUrl;
-    static AdminCommands()
-    {
-        // Use TLS 1.1 so that tencents cloudflare knockoff wont complain
-        if (!OperatingSystem.IsLinux())
-        {
-            SocketsHttpHandler handler = new()
-            {
-                ConnectCallback = static async (context, cancellationToken) =>
-                {
-                    Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                    try
-                    {
-                        await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
-
-                        SslStream sslStream = new(new NetworkStream(socket, ownsSocket: true));
-
-                        // When using HTTP/2, you must also keep in mind to set options like ApplicationProtocols
-                        await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
-                        {
-                            TargetHost = connectingServer,
-                            EnabledSslProtocols = System.Security.Authentication.SslProtocols.Tls11
-
-                        }, cancellationToken);
-
-                        return sslStream;
-                    }
-                    catch
-                    {
-                        socket.Dispose();
-                        throw;
-                    }
-                }
-            };
-
-            client = new(handler);
-        }
-        else
-        {
-            client = new();
-        }
-        client.DefaultRequestHeaders.Add("Accept", "application/octet-stream+protobuf");
-    }
     public static RunCmdResponse CompleteAllStages(ulong userId)
     {
         // Find max chapter number
@@ -1104,86 +1052,13 @@ public class AdminCommands
         return RunCmdResponse.OK;
     }
 
+    /// <summary>Looks for new game data now and installs it, without waiting for the server to be idle.</summary>
     internal static async Task<RunCmdResponse> UpdateResources()
     {
-        Logging.WriteLine("updating static data and resource info...", LogType.Info);
-        if (serverIp == null || staticDataUrl == null || resourcesUrl == null)
-        {
-            serverIp = await AssetDownloadUtil.GetIpAsync(serverUrl);
-            staticDataUrl = $"https://{serverIp}/v1/get-static-data-pack-info-mpk";
-            resourcesUrl = $"https://{serverIp}/v1/resourcehosts2";
-        }
-
-        if (serverIp == null)
-            return new RunCmdResponse() { error = "failed to get real server ip, check internet connection" };
-
-        // Get latest static data info from server
-        ResStaticDataPackInfoMpk? staticData2 = await FetchProtobuf<ResStaticDataPackInfoMpk, ReqStaticDataPackInfoMpk>(staticDataUrl, new ReqStaticDataPackInfoMpk());
-        if (staticData2 == null)
-        {
-            Logging.WriteLine("failed to fetch static data (2)", LogType.Error);
-            return new RunCmdResponse() { error = "failed to fetch static data (2)" };
-        }
-
-
-        ResGetResourceHosts2? resources = await FetchProtobuf<ResGetResourceHosts2, ReqGetResourceHosts2>(resourcesUrl,
-            new ReqGetResourceHosts2 { Version = GameConfig.Root.TargetVersion });
-        if (resources == null)
-        {
-            Logging.WriteLine("failed to fetch resource data", LogType.Error);
-            return new RunCmdResponse() { error = "failed to fetch resource data" };
-        }
-
-        GameConfig.Root.ResourceBaseURL = resources.BaseUrl;
-        GameConfig.Root.StaticDataMpk.Salt1 = staticData2.Salt1.ToBase64();
-        GameConfig.Root.StaticDataMpk.Salt2 = staticData2.Salt2.ToBase64();
-        GameConfig.Root.StaticDataMpk.Version = staticData2.Version;
-        GameConfig.Root.StaticDataMpk.Url = staticData2.Url;
-        GameConfig.Save();
-
-        await GameData.CreateAsync();
-
-        return RunCmdResponse.OK;
-    }
-
-    private static async Task<T?> FetchProtobuf<T, I>(string url, IMessage? input = null) where T : IMessage, new() where I : IMessage, new()
-    {
-        byte[] inputBytes = [];
-
-        if (input != null)
-        {
-            using MemoryStream ms = new();
-            CodedOutputStream stream = new(ms);
-            input.WriteTo(stream);
-            stream.Flush();
-
-            inputBytes = ms.ToArray();
-        }
-
-        ByteArrayContent staticDataContent = new(inputBytes);
-        client.DefaultRequestHeaders.Host = serverUrl;
-        staticDataContent.Headers.Add("Content-Type", "application/octet-stream+protobuf");
-        connectingServer = serverUrl;
-        HttpResponseMessage? staticDataHttpResponse = await client.PostAsync(url, staticDataContent);
-        if (staticDataHttpResponse == null)
-        {
-            Console.WriteLine($"failed to post {url}");
-            return default;
-        }
-
-        if (!staticDataHttpResponse.IsSuccessStatusCode)
-        {
-            Console.WriteLine($"POST {url} failed with {staticDataHttpResponse.StatusCode}");
-            return default;
-        }
-
-        byte[] staticDataHttpResponseBytes = await staticDataHttpResponse.Content.ReadAsByteArrayAsync();
-
-        // Parse response
-        T response = new();
-        response.MergeFrom(new CodedInputStream(staticDataHttpResponseBytes));
-
-
-        return response;
+        bool? found = await GameDataUpdate.CheckAsync();
+        if (found == null) return new RunCmdResponse() { error = "could not look for new game data, check the internet connection" };
+        if (found == false) return RunCmdResponse.OK;
+        string? error = await GameDataUpdate.InstallAsync();
+        return error == null ? RunCmdResponse.OK : new RunCmdResponse() { error = error };
     }
 }

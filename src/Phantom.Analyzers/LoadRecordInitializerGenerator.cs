@@ -82,16 +82,16 @@ public class LoadRecordInitializerGenerator : IIncrementalGenerator
         sb.AppendLine("public static class GameDataInitializer");
         sb.AppendLine("{");
         sb.AppendLine($"\tpublic static int TotalFiles = {fieldInfos.Length};");
-        sb.AppendLine("\tpublic static async Task InitializeGameData(IProgress<double> progress = null)");
+        sb.AppendLine("\tpublic static async Task InitializeGameData(GameData data, IProgress<double> progress = null)");
         sb.AppendLine("\t{");
 
         foreach (LoadFieldInfo info in fieldInfos)
         {
             string tempVar = $"data_{info.FieldName}";
-            sb.AppendLine($"\t\tvar {tempVar} = await {info.ContainingClass}.Instance.LoadZip<{info.RecordTypeName}>(\"{info.FileName}\", progress);");
+            sb.AppendLine($"\t\tvar {tempVar} = await data.LoadZip<{info.RecordTypeName}>(\"{info.FileName}\", progress);");
             sb.AppendLine($"\t\tforeach (var obj in {tempVar})");
             sb.AppendLine("\t\t{");
-            sb.AppendLine($"\t\t\t{info.ContainingClass}.Instance.{info.FieldName}.Add(obj.{info.Key}, obj);");
+            sb.AppendLine($"\t\t\tdata.{info.FieldName}.Add(obj.{info.Key}, obj);");
             sb.AppendLine("\t\t}");
         }
 

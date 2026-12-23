@@ -39,4 +39,6 @@ public class CoreInfo
     /// Globally active event banner IDs. If empty, falls back to user-specific banners or latest event.
     /// </summary>
     public List<int> ActiveEventBannerIds { get; set; } = [];
+    /// <summary>When the current period of each open event began (UTC ticks), keyed by event id.</summary>
+    public Dictionary<int, long> EventPeriodStarts { get; set; } = [];
 }

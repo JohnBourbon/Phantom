@@ -27,8 +27,8 @@ public class CheckGachaDailyEvent : LobbyMessage
                 EventSystemType = (int)evntFree.EventSystemType,
                 EventVisibleDate = DateTime.UtcNow.Subtract(TimeSpan.FromDays(7)).Ticks,
                 EventStartDate = DateTime.UtcNow.Subtract(TimeSpan.FromDays(1)).Ticks,
-                EventEndDate = DateTime.Now.AddDays(20).Ticks,
-                EventDisableDate = DateTime.Now.AddDays(20).Ticks
+                EventEndDate = Event.EventPeriods.GetEnd(evntFree.Id),
+                EventDisableDate = Event.EventPeriods.GetEnd(evntFree.Id)
             };
         }
         catch (Exception ex)

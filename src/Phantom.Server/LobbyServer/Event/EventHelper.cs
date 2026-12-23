@@ -301,8 +301,8 @@ public class EventHelper
             {
                 if (eventData.EventStartDate == 0) eventData.EventStartDate = GetStartDate(user, eventData.Id);
                 if (eventData.EventVisibleDate == 0) eventData.EventVisibleDate = eventData.EventStartDate;
-                if (eventData.EventDisableDate == 0) eventData.EventDisableDate = DateTime.UtcNow.AddDays(30).Ticks;
-                if (eventData.EventEndDate == 0) eventData.EventEndDate = DateTime.UtcNow.AddDays(30).Ticks;
+                if (eventData.EventDisableDate == 0) eventData.EventDisableDate = EventPeriods.GetEnd(eventData.Id);
+                if (eventData.EventEndDate == 0) eventData.EventEndDate = EventPeriods.GetEnd(eventData.Id);
 
                 if (eventData.Id != 10046) // todo fix properly
                     response.EventList.Add(eventData);
@@ -325,8 +325,8 @@ public class EventHelper
             {
                 if (eventData.EventStartDate == 0) eventData.EventStartDate = GetStartDate(user, eventData.Id);
                 if (eventData.EventVisibleDate == 0) eventData.EventVisibleDate = eventData.EventStartDate;
-                if (eventData.EventDisableDate == 0) eventData.EventDisableDate = DateTime.UtcNow.AddDays(30).Ticks;
-                if (eventData.EventEndDate == 0) eventData.EventEndDate = DateTime.UtcNow.AddDays(30).Ticks;
+                if (eventData.EventDisableDate == 0) eventData.EventDisableDate = EventPeriods.GetEnd(eventData.Id);
+                if (eventData.EventEndDate == 0) eventData.EventEndDate = EventPeriods.GetEnd(eventData.Id);
                 response.EventWithJoinData.Add(new NetEventWithJoinData()
                 {
 
