@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
+import englishNames from '../assets/ordinary-recruit-names.en.json';
 
 const rarities = ['ssr', 'sr', 'r'] as const;
 type Rarity = typeof rarities[number];
@@ -14,6 +15,14 @@ type AdminApi = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
 const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 });
 const format = (value: number) => formatter.format(value);
+const nameFallback: Record<string, string> = englishNames;
+
+function displayName(row: Candidate): string {
+  const name = row.name?.trim();
+  if (name && !/^(?:Nikke\s*#?\s*|Character[:_ ]+)?\d+$/i.test(name) && !name.startsWith('Locale_'))
+    return name;
+  return nameFallback[String(row.id)] ?? 'Unknown Nikke';
+}
 
 function draftFrom(config: Config): Draft {
   const tier = (key: Rarity): DraftTier => ({
@@ -102,14 +111,14 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
   const [stale, setStale] = createSignal(false);
   const endpoint = `/adminapi/users/${props.accountId}/ordinary-recruit`;
   const localized = (path = '') => `${endpoint}${path}?lang=${encodeURIComponent(props.language)}`;
-  const byId = createMemo(() => new Map(data()?.candidates.map(row => [row.id, row])));
+  const byId = createMemo(() => new Map(data()?.candidates.map(row => [row.id, displayName(row)])));
   const total = createMemo(() => rarities.reduce((sum, key) => sum + Number(draft()?.[key].percent ?? 0), 0));
   const tierRows = createMemo(() => {
     const term = query().trim().toLowerCase();
     return data()?.candidates.filter(row => row.rarity === rarity().toUpperCase() &&
       (row.basePercent > 0 || row.effectivePercent > 0 || term !== '') &&
-      `${row.name} ${row.id}`.toLowerCase().includes(term))
-      .sort((left, right) => right.effectivePercent - left.effectivePercent || left.name.localeCompare(right.name)) ?? [];
+      `${displayName(row)} ${row.id}`.toLowerCase().includes(term))
+      .sort((left, right) => right.effectivePercent - left.effectivePercent || displayName(left).localeCompare(displayName(right))) ?? [];
   });
 
   function changeTier(key: Rarity, update: (tier: DraftTier) => DraftTier) {
@@ -247,7 +256,7 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
             </div>
             <For each={draft()![rarity()].characters.map(row => row.characterId)}>{id => (
               <div class="flex flex-wrap items-center gap-2">
-                <label for={`ordinary-character-${id}`} class="min-w-32 flex-1">{byId().get(id)?.name ?? `Nikke #${id}`}</label>
+                <label for={`ordinary-character-${id}`} class="min-w-32 flex-1">{byId().get(id) ?? nameFallback[String(id)] ?? `Nikke #${id}`}</label>
                 <input id={`ordinary-character-${id}`} class="input-field w-28" type="number" min="0" max="100" step="any"
                   placeholder="Automatic" value={draft()![rarity()].characters.find(row => row.characterId === id)?.percent ?? ''}
                   onInput={event => changeTier(rarity(), row => ({ ...row, characters: row.characters.map(character =>
@@ -263,16 +272,16 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
             <Show when={stale()}><p class="text-xs text-gold-300">Preview the draft to refresh these rates.</p></Show>
             <div class="max-h-[420px] overflow-auto">
               <table class="w-full text-left text-xs">
-                <thead><tr><th scope="col">Nikke</th><th scope="col">Base</th><th scope="col">Custom</th><th scope="col"><span class="sr-only">Edit rate</span></th></tr></thead>
+                <thead><tr><th scope="col">Nikke</th><th scope="col">Base</th><th scope="col">Custom</th><th scope="col"><span class="sr-only">Add to editor</span></th></tr></thead>
                 <tbody><For each={tierRows()}>{row => (
                   <tr class="border-b border-white/[0.06]">
-                    <td class="py-2 pr-2">{row.name} <small class="text-ice-500">#{row.id}</small></td>
+                    <td class="py-2 pr-2">{displayName(row)} <small class="text-ice-500">#{row.id}</small></td>
                     <td>{format(row.basePercent)}%</td>
                     <td>{format(row.effectivePercent)}%</td>
                     <td class="text-right"><button type="button" class="quiet-button"
                       disabled={draft()![rarity()].characters.some(character => character.characterId === row.id)}
-                      aria-label={`Edit ${row.name} rate`}
-                      onClick={() => changeTier(rarity(), tier => ({ ...tier, characters: [...tier.characters, { characterId: row.id, percent: '' }] }))}>Edit</button></td>
+                      aria-label={`Add ${displayName(row)} to the rate editor`}
+                      onClick={() => changeTier(rarity(), tier => ({ ...tier, characters: [...tier.characters, { characterId: row.id, percent: '' }] }))}>ADD</button></td>
                   </tr>
                 )}</For></tbody>
               </table>
