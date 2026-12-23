@@ -14,18 +14,32 @@ public class RunResearch : LobbyMessage
 
         lock (user)
         {
-            if (!user.ResearchProgress.TryGetValue(req.Tid, out var progress) &&
-                GameData.Instance.RecycleResearchStats.TryGetValue(req.Tid, out var research) &&
-                ResearchProgression.CanUnlock(user, research))
+            if (!GameData.Instance.RecycleResearchStats.TryGetValue(req.Tid, out var research))
             {
+                ResearchProgression.Reject(ctx!, $"Unknown research {req.Tid}.");
+                return;
+            }
+
+            if (ResearchProgression.CheckResearchAccess(user, research) is { } reason)
+            {
+                ResearchProgression.Reject(ctx!, reason);
+                return;
+            }
+
+            if (!user.ResearchProgress.TryGetValue(req.Tid, out var progress))
+            {
+                if (!ResearchProgression.PayUnlockCost(user, research))
+                {
+                    ResearchProgression.Reject(ctx!, $"Research {req.Tid}: unlock cost cannot be paid.");
+                    return;
+                }
                 progress = new();
                 ResearchProgression.UpdateStats(research, progress);
                 user.ResearchProgress.Add(req.Tid, progress);
                 JsonDb.Save();
             }
 
-            if (progress != null)
-                response.Recycle = new() { Tid = req.Tid, Lv = progress.Level };
+            response.Recycle = new() { Tid = req.Tid, Lv = progress.Level };
         }
 
         await WriteDataAsync(response);
