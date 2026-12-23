@@ -459,6 +459,24 @@ Object.assign(T, {
   "Probabilidad efectiva: {rate}%": ["Effective rate: {rate}%","実際の確率：{rate}%","实际概率：{rate}%"],
 });
 
+Object.assign(T, {
+  "Aplicar": ["Apply", "適用", "应用"],
+  "Importar JSON": ["Import JSON", "JSONを読み込む", "导入 JSON"],
+  "Exportar JSON": ["Export JSON", "JSONを書き出す", "导出 JSON"],
+  "El archivo no es un ajuste válido.": ["This file is not a valid preset.", "このファイルは有効なプリセットではありません。", "此文件不是有效的预设。"],
+  "Introduce un total válido para {tier}.": ["Enter a valid total for {tier}.", "{tier}の合計に有効な数値を入力してください。", "请输入有效的 {tier} 总概率。"],
+  "Hay Nikkes repetidas o no disponibles en {tier}.": ["{tier} contains duplicate or unavailable Nikkes.", "{tier}に重複したニケ、または募集対象外のニケが含まれています。", "{tier} 中有重复或不可招募的妮姬。"],
+  "Introduce probabilidades válidas para {tier}.": ["Enter valid rates for {tier}.", "{tier}に有効な確率を入力してください。", "请输入有效的 {tier} 概率。"],
+  "Las probabilidades de {tier} superan su total.": ["The {tier} rates exceed their total.", "{tier}の個別確率の合計が設定値を超えています。", "{tier} 的角色概率之和超过了该稀有度的总概率。"],
+  "Añade al menos una Nikke de {tier} o pon el total en 0%.": ["Add at least one {tier} Nikke or set the total to 0%.", "{tier}のニケを1人以上追加するか、合計を0%にしてください。", "请至少添加一名 {tier} 妮姬，或将该稀有度的总概率设为 0%。"],
+  "Completa el total de {tier} o deja un campo vacío para repartir el resto.": ["Use the full {tier} rate or leave a field blank to allocate the remainder.", "{tier}の合計まで割り振るか、残りを配分するために入力欄を空欄にしてください。", "请分配完整的 {tier} 总概率，或留空一项以分配剩余概率。"],
+  "Ajuste importado. Pulsa Aplicar para guardarlo en la cuenta.": ["Preset imported. Select Apply to save it to this account.", "プリセットを読み込みました。このアカウントに保存するには「適用」を選択してください。", "已导入预设。选择“应用”将其保存到此账号。"],
+  "Ajuste exportado.": ["Preset exported.", "プリセットを書き出しました。", "已导出预设。"],
+  "Actualiza el servidor para aplicar este ajuste.": ["Update the server to apply this preset.", "このプリセットを適用するにはサーバーを更新してください。", "请更新服务器后再应用此预设。"],
+  "Al aplicar, el reclutamiento personalizado usará solo las Nikkes seleccionadas.": ["After you apply, Custom Ordinary Recruit will use only the selected Nikkes.", "適用すると、カスタム通常募集では選択したニケのみが登場します。", "应用后，自定义普通招募只会使用所选妮姬。"],
+  "Solo pueden salir las Nikkes seleccionadas. Deja campos vacíos para repartir la probabilidad restante entre ellas.": ["Only selected Nikkes can be pulled. Leave fields blank to split the remaining rate equally among those Nikkes.", "選択したニケのみが登場します。空欄にしたニケには残りの確率が均等に割り振られます。", "只能招募所选妮姬。留空的角色将平分该稀有度的剩余概率。"],
+});
+
 const INDEX: Record<Language, number> = { es: -1, en: 0, ja: 1, zh: 2 };
 
 function fill(text: string, vars?: Record<string, string | number>): string {
