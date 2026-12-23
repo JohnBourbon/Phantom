@@ -12,8 +12,9 @@ import { lang, languages, setLang, tr, trMsg, type Language } from '../i18n';
 const gameLang = () => ({ es: 'en', en: 'en', ja: 'ja', zh: 'zh-CN' } as const)[lang()];
 import ActivatorPanel from './ActivatorPanel';
 import AndroidPanel from './AndroidPanel';
+import OrdinaryRecruitPanel from './OrdinaryRecruitPanel';
 
-type Tab = 'activator' | 'android' | 'overview' | 'accounts' | 'characters' | 'operations' | 'events' | 'messenger';
+type Tab = 'activator' | 'android' | 'overview' | 'accounts' | 'characters' | 'ordinary-recruit' | 'operations' | 'events' | 'messenger';
 
 type ServerStatus = {
   serverVersion: string;
@@ -37,6 +38,7 @@ type UserSummary = {
   isAdmin: boolean;
   isBanned: boolean;
   sickpulls: boolean;
+  ordinaryRecruitEnabled?: boolean;
   unlimitedAdvise?: boolean;
   completeLoginStampAttendance?: boolean;
   characterCount: number;
@@ -161,6 +163,7 @@ export default function GMApp() {
   const [editIsAdmin, setEditIsAdmin] = createSignal(false);
   const [editIsBanned, setEditIsBanned] = createSignal(false);
   const [editSickpulls, setEditSickpulls] = createSignal(false);
+  const [editOrdinaryRecruit, setEditOrdinaryRecruit] = createSignal(false);
   const [editLoginStamps, setEditLoginStamps] = createSignal(false);
   const [editUnlimitedAdvise, setEditUnlimitedAdvise] = createSignal(false);
   const [accountPane, setAccountPane] = createSignal<'profile' | 'mods'>('profile');
@@ -412,6 +415,7 @@ export default function GMApp() {
     setEditIsAdmin(u.isAdmin);
     setEditIsBanned(u.isBanned);
     setEditSickpulls(u.sickpulls);
+    setEditOrdinaryRecruit(!!u.ordinaryRecruitEnabled);
     setEditUnlimitedAdvise(!!u.unlimitedAdvise);
     setEditLoginStamps(!!u.completeLoginStampAttendance);
     setCharDetail(null);
@@ -435,6 +439,7 @@ export default function GMApp() {
         isAdmin: editIsAdmin(),
         isBanned: editIsBanned(),
         sickpulls: editSickpulls(),
+        ordinaryRecruitEnabled: editOrdinaryRecruit(),
         unlimitedAdvise: editUnlimitedAdvise(),
         completeLoginStampAttendance: editLoginStamps(),
       });
@@ -711,10 +716,11 @@ export default function GMApp() {
 
   const navItems: { id: Tab; label: () => string; icon: any }[] = [
     { id: 'activator', label: () => t('navActivator'), icon: Server },
-    { id: 'android', label: () => 'Android (Root / ADB)', icon: Smartphone },
+    { id: 'android', label: () => tr('Android (Root / ADB)'), icon: Smartphone },
     { id: 'overview', label: () => t('navOverview'), icon: LayoutDashboard },
     { id: 'accounts', label: () => t('navAccounts'), icon: Users },
     { id: 'characters', label: () => t('navCharacters'), icon: Swords },
+    { id: 'ordinary-recruit', label: () => tr("Reclutamiento ordinario"), icon: Sparkles },
     { id: 'operations', label: () => t('navOperations'), icon: Boxes },
     { id: 'events', label: () => t('navEvents'), icon: CalendarDays },
     { id: 'messenger', label: () => t('navMessenger'), icon: MessageSquare },
@@ -799,7 +805,7 @@ export default function GMApp() {
         <div class="mx-1 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
           <div class="flex items-center gap-2 text-xs font-semibold">
             <span class={`status-dot ${connected() ? 'online' : ''}`} />
-            {connected() ? 'Phantom conectado' : t('disconnected')}
+            {connected() ? tr('Phantom conectado') : t('disconnected')}
           </div>
           <div class="mt-1.5 truncate pl-4 text-[11px] font-mono text-ice-500">
             {baseUrl().replace(/^https?:\/\//, '')}
@@ -958,6 +964,10 @@ export default function GMApp() {
           </Show>
 
           {/* Accounts & Currencies */}
+          <Show when={tab() === 'ordinary-recruit' && connected()}>
+            <OrdinaryRecruitPanel api={api} account={selectedUser()} language={gameLang()} server={baseUrl()} />
+          </Show>
+
           <Show when={tab() === 'accounts' && connected()}>
             <div class="mb-5 flex items-end justify-between">
               <div>
@@ -976,7 +986,7 @@ export default function GMApp() {
                     value={userSearch()}
                     onInput={(e) => setUserSearch(e.currentTarget.value)}
                   />
-                  <div class="mt-2 text-[10px] text-ice-500">{filteredUsers().length} cuentas</div>
+                  <div class="mt-2 text-[10px] text-ice-500">{tr('{count} cuentas', { count: filteredUsers().length })}</div>
                 </div>
                 <div class="max-h-[540px] overflow-auto">
                   <For each={filteredUsers()}>
@@ -1023,6 +1033,10 @@ export default function GMApp() {
                       <div class="flex flex-col gap-3 text-xs text-ice-300">
                         <label class="flex items-center gap-2 cursor-pointer">
                           <input type="checkbox" class="accent-[#e5b94c]" checked={editSickpulls()} onChange={(e) => setEditSickpulls(e.currentTarget.checked)} /> {tr('Sick Pulls (SSR)')}
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" class="accent-[#e5b94c]" checked={editOrdinaryRecruit()}
+                            onChange={event => setEditOrdinaryRecruit(event.currentTarget.checked)} /> {tr("Reclutamiento ordinario personalizado")}
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
                           <input type="checkbox" class="accent-[#e5b94c]" checked={editUnlimitedAdvise()} onChange={(e) => setEditUnlimitedAdvise(e.currentTarget.checked)} /> {tr('Consultas ilimitadas')}
