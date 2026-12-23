@@ -169,6 +169,7 @@ public partial class AdminApiController
                 isAdmin = sdk.IsAdmin,
                 isBanned = ju?.IsBanned ?? false,
                 sickpulls = ju?.sickpulls ?? false,
+                ordinaryRecruitEnabled = ju?.OrdinaryRecruitEnabled ?? false,
                 unlimitedAdvise = ju?.UnlimitedAdvise ?? false,
                 fixedSocialPointsOnBatchReceive = ju?.FixedSocialPointsOnBatchReceive ?? false,
                 completeOutpostConstructionOnLoad = ju?.CompleteOutpostConstructionOnLoad ?? false,
@@ -201,6 +202,7 @@ public partial class AdminApiController
             isAdmin = sdk.IsAdmin,
             isBanned = ju.IsBanned,
             sickpulls = ju.sickpulls,
+            ordinaryRecruitEnabled = ju.OrdinaryRecruitEnabled,
             unlimitedAdvise = ju.UnlimitedAdvise,
             fixedSocialPointsOnBatchReceive = ju.FixedSocialPointsOnBatchReceive,
             completeOutpostConstructionOnLoad = ju.CompleteOutpostConstructionOnLoad,
@@ -219,6 +221,20 @@ public partial class AdminApiController
         var gu = dbContext.Users.Find(id);
         var ju = JsonDb.Instance.Users.FirstOrDefault(x => x.ID == id);
         if (sdk == null || gu == null || ju == null) return NotFound(new { error = "user not found" });
+
+        if (req.OrdinaryRecruitEnabled is bool enabled)
+        {
+            lock (ju)
+            {
+                if (enabled)
+                {
+                    try { OrdinaryRecruitRates.BuildPool(ju.OrdinaryRecruit ?? OrdinaryRecruitRates.Defaults); }
+                    catch (ArgumentException error) { return BadRequest(new { error = error.Message }); }
+                    catch (InvalidOperationException error) { return StatusCode(503, new { error = error.Message }); }
+                }
+                ju.OrdinaryRecruitEnabled = enabled;
+            }
+        }
 
         if (!string.IsNullOrWhiteSpace(req.Email)) sdk.Email = req.Email.Trim();
         if (req.IsAdmin.HasValue) sdk.IsAdmin = req.IsAdmin.Value;
@@ -347,7 +363,7 @@ public partial class AdminApiController
                 tid = c.Tid,
                 resourceId = record?.ResourceId ?? 0,
                 costumeIndex = c.CostumeId != 0 && GameData.Instance.CharacterCostumeTable.TryGetValue(c.CostumeId, out var costume) ? costume.CostumeIndex : 0,
-                name = LookupRealName(record?.NameLocalkey ?? ""),
+                name = ResolveCharacterName(record, c.Tid),
                 manufacturer = record?.CorporationSubType == CorporationSubType.OVERSPEC
                     ? record.CorporationSubType.ToString()
                     : record?.Corporation.ToString() ?? "Unknown",
@@ -405,7 +421,7 @@ public partial class AdminApiController
         {
             csn = character.Csn,
             tid = character.Tid,
-            name = LookupRealName(record?.NameLocalkey ?? ""),
+            name = ResolveCharacterName(record, character.Tid),
             level = user.GetCharacterLevel(character.Csn, character.Level),
             skill1 = character.Skill1Lvl,
             skill2 = character.Skill2Lvl,
@@ -638,6 +654,7 @@ public class GmUserUpdateRequest
     public bool? IsAdmin { get; set; }
     public bool? IsBanned { get; set; }
     public bool? Sickpulls { get; set; }
+    public bool? OrdinaryRecruitEnabled { get; set; }
     public bool? UnlimitedAdvise { get; set; }
     public bool? FixedSocialPointsOnBatchReceive { get; set; }
     public bool? CompleteOutpostConstructionOnLoad { get; set; }

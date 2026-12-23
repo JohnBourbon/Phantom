@@ -21,6 +21,13 @@ public class GachaUtils
     /// <returns></returns>
     public static List<CharacterRecord> ExecuteGachaPull(GachaTypeRecord gachaType, int numberOfPulls, User user)
     {
+        if (gachaType.Id == OrdinaryRecruitRates.BannerId && user.OrdinaryRecruitEnabled)
+        {
+            // The account profile replaces both Wishlist filtering and Sick Pulls for this banner.
+            var pool = OrdinaryRecruitRates.BuildPool(user.OrdinaryRecruit ?? OrdinaryRecruitRates.Defaults);
+            return [.. Enumerable.Range(0, numberOfPulls).Select(_ => OrdinaryRecruitRates.Roll(pool))];
+        }
+
         List<CharacterRecord> entireallCharacterData = [.. GameData.Instance.CharacterTable.Values];
 
         // Fill the wishlist anyway. It won't be used of not compatible with the banner.
