@@ -460,6 +460,7 @@ Object.assign(T, {
 
 Object.assign(T, {
   "Actualizar ajuste": ["Update preset", "プリセットを更新", "更新预设"],
+  "Ajustes compartidos de GM Tools": ["Shared GM Tools presets", "GM Toolsの共通プリセット", "GM Tools 共享预设"],
   "¿Eliminar el ajuste «{name}»?": ["Delete the preset “{name}”?", "プリセット「{name}」を削除しますか？", "要删除预设“{name}”吗？"],
   "Probabilidades guardadas de la cuenta recargadas.": ["Reloaded the account's saved rates.", "アカウントに保存された提供割合を再読み込みしました。", "已重新加载此账号保存的概率。"],
   "Aplicar": ["Apply", "適用", "应用"],

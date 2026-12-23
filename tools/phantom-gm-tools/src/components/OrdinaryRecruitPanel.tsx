@@ -13,14 +13,44 @@ type DraftTier = { percent: string; equalize: boolean; characters: { characterId
 type Draft = Record<Rarity, DraftTier>;
 type Candidate = { id: number; name: string; rarity: 'SSR' | 'SR' | 'R' };
 type Account = { id: number; nickname: string; playerName: string };
-type PresetList = { presets: Record<string, Config> };
-type BannerData = PresetList & { config: Config; enabled: boolean; candidates: Candidate[]; supportsSelectedOnly?: boolean };
+type BannerData = { config: Config; enabled: boolean; presets?: Record<string, Config>; candidates: Candidate[]; supportsSelectedOnly?: boolean };
+type PresetLibrary = { presets: Record<string, Config>; migratedAccounts: string[] };
 type AdminApi = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 
 const numberLocales = { es: 'es', en: 'en', ja: 'ja', zh: 'zh-CN' };
 const format = (value: number) => new Intl.NumberFormat(numberLocales[lang()], { maximumFractionDigits: 8 }).format(value);
 const inputRate = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 20 });
 const nameFallback: Record<string, string> = englishNames;
+const presetStorageKey = 'phantom-gm.ordinaryRecruitPresets';
+
+function readPresetLibrary(): PresetLibrary {
+  const json = localStorage.getItem(presetStorageKey);
+  const library = json ? JSON.parse(json) as PresetLibrary : { presets: {}, migratedAccounts: [] };
+  return { ...library, presets: Object.assign(Object.create(null), library.presets) };
+}
+
+function savePresetLibrary(library: PresetLibrary) {
+  localStorage.setItem(presetStorageKey, JSON.stringify(library));
+}
+
+function loadPresetLibrary(accountKey: string, legacyPresets: Record<string, Config>) {
+  const library = readPresetLibrary();
+  const entries = Object.entries(legacyPresets);
+  if (!entries.length || library.migratedAccounts.includes(accountKey)) return library;
+
+  for (const [name, config] of entries) {
+    let label = name;
+    for (let index = 2; Object.hasOwn(library.presets, label); index++) {
+      if (JSON.stringify(library.presets[label]) === JSON.stringify(config)) break;
+      const suffix = ` (${index})`;
+      label = name.slice(0, 60 - suffix.length) + suffix;
+    }
+    library.presets[label] = config;
+  }
+  library.migratedAccounts.push(accountKey);
+  savePresetLibrary(library);
+  return library;
+}
 
 function displayName(row: Candidate): string {
   const name = row.name?.trim();
@@ -114,22 +144,23 @@ function inspectTier(key: Rarity, tier: DraftTier, candidates: ReadonlyMap<numbe
 }
 
 export default function OrdinaryRecruitPanel(props: {
-  api: AdminApi; account: Account | null; language: string;
+  api: AdminApi; account: Account | null; language: string; server: string;
 }) {
   return (
     <Show when={props.account?.id} keyed
       fallback={<p class="surface-card p-5">{tr("Selecciona una cuenta en \"Cuentas y Monedas\"")}</p>}>
-      {id => <BannerEditor api={props.api} accountId={id}
+      {id => <BannerEditor api={props.api} accountId={id} server={props.server}
         nickname={props.account?.nickname || props.account?.playerName || String(id)} language={props.language} />}
     </Show>
   );
 }
 
-function BannerEditor(props: { api: AdminApi; accountId: number; nickname: string; language: string }) {
+function BannerEditor(props: { api: AdminApi; accountId: number; nickname: string; language: string; server: string }) {
   const [data, setData] = createSignal<BannerData>();
   const [draft, setDraft] = createSignal<Draft>();
   const [rarity, setRarity] = createSignal<Rarity>('ssr');
   const [query, setQuery] = createSignal('');
+  const [presets, setPresets] = createSignal<Record<string, Config>>({});
   const [preset, setPreset] = createSignal('');
   const [presetName, setPresetName] = createSignal('');
   const [status, setStatus] = createSignal('');
@@ -137,10 +168,9 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
   const [busy, setBusy] = createSignal(false);
   const endpoint = `/adminapi/users/${props.accountId}/ordinary-recruit`;
   const localized = () => `${endpoint}?lang=${encodeURIComponent(props.language)}`;
-  const presets = () => data()?.presets ?? {};
   const presetNames = createMemo(() => Object.keys(presets()).sort((left, right) => left.localeCompare(right)));
   const canApply = () => valid() && !!data()?.supportsSelectedOnly;
-  const canSavePreset = () => canApply() && !!presetName().trim();
+  const canSavePreset = () => valid() && !!presetName().trim();
   const byId = createMemo(() => new Map(data()?.candidates.map(row => [row.id, row])));
   const tierInfo = createMemo(() => {
     const current = draft();
@@ -206,9 +236,11 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
 
   function load(showStatus = false) {
     return run(async () => {
+      const accountKey = JSON.stringify([props.server.trim().replace(/\/+$/, ''), props.accountId]);
       const result = await props.api<BannerData>('GET', localized());
       setData(result);
       selectPreset('');
+      setPresets(loadPresetLibrary(accountKey, result.presets ?? {}).presets);
       if (showStatus) setStatus("Probabilidades guardadas de la cuenta recargadas.");
     });
   }
@@ -227,8 +259,10 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
     return run(async () => {
       if (!canSavePreset()) return;
       const name = presetName().trim();
-      const result = await props.api<PresetList>('PUT', `${endpoint}/presets`, { name, config: configFrom(draft()!) });
-      setData(current => current && { ...current, presets: result.presets });
+      const library = readPresetLibrary();
+      library.presets[name] = configFrom(draft()!);
+      savePresetLibrary(library);
+      setPresets(library.presets);
       selectPreset(name);
       setStatus("Ajuste guardado correctamente.");
     });
@@ -238,8 +272,10 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
     const name = preset();
     if (!name || !window.confirm(tr("¿Eliminar el ajuste «{name}»?", { name }))) return;
     return run(async () => {
-      const result = await props.api<PresetList>('DELETE', `${endpoint}/presets?name=${encodeURIComponent(name)}`);
-      setData(current => current && { ...current, presets: result.presets });
+      const library = readPresetLibrary();
+      delete library.presets[name];
+      savePresetLibrary(library);
+      setPresets(library.presets);
       setPreset('');
       setPresetName('');
       setStatus("Ajuste eliminado.");
@@ -319,7 +355,7 @@ function BannerEditor(props: { api: AdminApi; accountId: number; nickname: strin
                 onChange={event => void importPreset(event.currentTarget)} />
             </div>
             <div class="space-y-2 border-t border-white/10 pt-3">
-              <h4 class="font-bold">{tr("Ajustes preestablecidos")}</h4>
+              <h4 class="font-bold">{tr("Ajustes compartidos de GM Tools")}</h4>
               <div class="flex flex-wrap items-center gap-2">
                 <Show when={presetNames().length}>
                   <select class="input-field max-w-full" aria-label={tr("Ajuste guardado")} onChange={event => selectPreset(event.currentTarget.value)}>

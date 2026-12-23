@@ -1419,7 +1419,7 @@ export default function GMApp() {
           </Show>
 
           <Show when={tab() === 'standard-banner' && connected()}>
-            <OrdinaryRecruitPanel api={api} account={selectedUser()} language={gameLang()} />
+            <OrdinaryRecruitPanel api={api} account={selectedUser()} language={gameLang()} server={baseUrl()} />
           </Show>
 
           {/* Events & Solo Raid Museum */}
