@@ -39,11 +39,16 @@ internal static class InterceptionMissionProgress
         };
 
         var timestamp = TriggerModelNew.GetStoredTimestamp(DateTime.UtcNow);
-        List<TriggerModelNew> triggers = [CreateTrigger(Trigger.InterceptClear)];
-        if (interceptType is int type)
-            triggers.Add(CreateTrigger(type is 0 or 1
-                ? Trigger.InterceptNormalClearWithCondition
-                : Trigger.InterceptSpecialClearWithCondition));
+        List<TriggerModelNew> triggers = [];
+        // Report each rewarded attempt in the same form as a manual clear.
+        for (int i = 0; i < rewards.Length; i++)
+        {
+            triggers.Add(CreateTrigger(Trigger.InterceptClear));
+            if (interceptType is int type)
+                triggers.Add(CreateTrigger(type is 0 or 1
+                    ? Trigger.InterceptNormalClearWithCondition
+                    : Trigger.InterceptSpecialClearWithCondition));
+        }
 
         JsonDb.SaveInterception(user, attempts with { RewardReceipts = receipts }, tickets, inventory, [.. triggers], history);
         foreach (var trigger in triggers)
@@ -55,7 +60,7 @@ internal static class InterceptionMissionProgress
         {
             UserId = user.ID,
             Type = type,
-            Value = count,
+            Value = 1,
             CreatedAt = timestamp
         };
     }
