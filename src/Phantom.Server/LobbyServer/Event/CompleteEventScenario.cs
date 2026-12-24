@@ -1,6 +1,7 @@
 using log4net;
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Event.StoryEvent;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Event;
@@ -17,7 +18,7 @@ public class CompleteEventScenario : LobbyMessage
         var response = new ResSetEventScenarioComplete { Reward = new NetRewardData() };
         lock (user)
         {
-            if (IsEventScenario(req.EventId, req.ScenarioId))
+            if (IsEventScenario(user, req.EventId, req.ScenarioId))
             {
                 if (!user.EventInfo.TryGetValue(req.EventId, out var state))
                     user.EventInfo[req.EventId] = state = new EventData();
@@ -40,7 +41,7 @@ public class CompleteEventScenario : LobbyMessage
         await WriteDataAsync(response);
     }
 
-    private static bool IsEventScenario(int eventId, string scenarioId)
+    private static bool IsEventScenario(User user, int eventId, string scenarioId)
     {
         if (string.IsNullOrWhiteSpace(scenarioId))
             return false;
@@ -57,8 +58,21 @@ public class CompleteEventScenario : LobbyMessage
             data.EventMPDManagerTable.Values.Any(mpd => mpd.EventId == eventId && mpd.OpenScenarioId == scenarioId))
             return true;
 
-        return data.eventManagers.ContainsKey(eventId) &&
+        if (data.eventManagers.ContainsKey(eventId) &&
             data.EventScenarioDialogTable.Values.Any(dialog => dialog.EventId == eventId &&
-                (dialog.GroupId == scenarioId || dialog.Id == scenarioId));
+            (dialog.GroupId == scenarioId || dialog.Id == scenarioId)))
+            return true;
+
+        // The client reports battle scenes under the story event ID.
+        if (!user.EventInfo.TryGetValue(eventId, out var state))
+            return false;
+
+        if (EventBattle.Resolve(eventId, state.ActiveStage, out _, out _, out var activeBattle) &&
+            activeBattle.EnterScenario == scenarioId)
+            return true;
+
+        return state.ClearedStages.Append(state.LastStage).Distinct().Any(stageId =>
+            EventBattle.Resolve(eventId, stageId, out _, out _, out var battle) &&
+            (battle.EnterScenario == scenarioId || battle.ExitScenario == scenarioId));
     }
 }
