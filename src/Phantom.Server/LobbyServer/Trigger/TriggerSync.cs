@@ -23,6 +23,7 @@ public class TriggerSync : LobbyMessage
         JsonDb.SyncDailyMissionActivity(user, includePassProgress: true);
         LevelUp.ReportHighestLevel(user, GameContext);
         AliceDiaryProgress.Sync(user, GameContext);
+        ObtainDailyMissionReward.SyncDayByDaySocialPoints(user, GameContext);
         SyncRookieArenaMissions(user);
 
         // This request is responsible for fetching a log for
@@ -78,7 +79,7 @@ public class TriggerSync : LobbyMessage
             {
                 trigger.Trigger = (int)Trigger.GachaCharacter;
             }
-            else if (item.Type == TriggerModelNew.MissionPassSocialPointCredit)
+            else if (item.Type is TriggerModelNew.MissionPassSocialPointCredit or TriggerModelNew.DayByDaySocialPointCredit)
             {
                 trigger.Trigger = (int)Trigger.SendFriendShipPoint;
             }

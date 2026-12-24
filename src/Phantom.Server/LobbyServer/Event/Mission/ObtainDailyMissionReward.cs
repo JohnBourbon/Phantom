@@ -8,6 +8,8 @@ namespace Phantom.Server.LobbyServer.Event.Mission;
 [GameRequest("/event/dailymission/obtainreward")]
 public class ObtainDailyMissionReward : LobbyMessage
 {
+    private const int DayByDayEventId = 20001;
+
     protected override async Task HandleAsync()
     {
         var request = await ReadData<ReqObtainDailyEventReward>();
@@ -52,7 +54,8 @@ public class ObtainDailyMissionReward : LobbyMessage
 
             foreach (var mission in requested)
             {
-                if ((setting.OpenConditionDailyEventId != 0 && !IsDayUnlocked(state, mission)) ||
+                if (((setting.OpenConditionDailyEventId != 0 || IsDayByDaySocialMission(mission)) &&
+                     (state.DailyEventJoinedAt == 0 || !IsDayUnlocked(state, mission))) ||
                     claimed.Contains(mission.Id) || !IsComplete(user, mission, missions, claimed))
                     continue;
 
@@ -94,6 +97,54 @@ public class ObtainDailyMissionReward : LobbyMessage
             ((int)mission.EventPhaseType - 1) * TimeSpan.TicksPerDay;
     }
 
+    private static bool IsDayByDaySocialMission(DailyEventRecord mission) =>
+        mission.EventId == DayByDayEventId && mission.Trigger == Trigger.SendFriendShipPoint;
+
+    internal static void SyncDayByDaySocialPoints(User user, GameContext context)
+    {
+        lock (user)
+        {
+            var data = GameData.Instance;
+            var setting = data.DailyMissionEventSettingTable.Values.FirstOrDefault(entry => entry.EventId == DayByDayEventId);
+            if (setting is null || !HasUnlockedEvent(user, setting))
+                return;
+
+            var joinedAt = EventHelper.GetDailyMissionEventStart(user, DayByDayEventId);
+            var state = user.EventMissionInfo[DayByDayEventId];
+            var missions = data.DailyEventTable.Values.Where(mission => IsDayByDaySocialMission(mission) &&
+                IsDayUnlocked(state, mission) && !state.MissionIdList.Contains(mission.Id));
+
+            foreach (var group in missions.GroupBy(mission => mission.ConditionId))
+            {
+                var progress = context.Triggers.Where(trigger => trigger.UserId == user.ID &&
+                    (trigger.Type == Trigger.SendFriendShipPoint ||
+                     trigger.Type == TriggerModelNew.MissionPassSocialPointCredit ||
+                     trigger.Type == TriggerModelNew.DayByDaySocialPointCredit));
+                if (group.Key != 0)
+                    progress = progress.Where(trigger => trigger.ConditionId == group.Key);
+
+                long total = progress.Sum(trigger => (long)trigger.Value);
+                int highest = progress.Max(trigger => (int?)trigger.Value) ?? 0;
+                long missing = group.Max(mission => mission.IsStack
+                    ? mission.ConditionValue - total
+                    : highest >= mission.ConditionValue ? 0 : mission.ConditionValue);
+                if (missing <= 0)
+                    continue;
+
+                // Send lifetime progress with the event's join date so it does not count as a new gift.
+                context.Triggers.Add(new TriggerModelNew
+                {
+                    UserId = user.ID,
+                    Type = TriggerModelNew.DayByDaySocialPointCredit,
+                    ConditionId = group.Key,
+                    Value = (int)missing,
+                    CreatedAt = TriggerModelNew.GetStoredTimestamp(joinedAt)
+                });
+                context.SaveChanges();
+            }
+        }
+    }
+
     private bool IsComplete(User user, DailyEventRecord mission,
         Dictionary<int, DailyEventRecord> missions, HashSet<int> claimed)
     {
@@ -118,6 +169,9 @@ public class ObtainDailyMissionReward : LobbyMessage
 
         if (mission.Trigger == Trigger.GachaCharacter)
             return user.GetGachaTotalCount() >= mission.ConditionValue;
+
+        if (IsDayByDaySocialMission(mission))
+            return true;
 
         var triggers = GameContext.Triggers.Where(trigger => trigger.UserId == user.ID &&
             trigger.Type == mission.Trigger);
