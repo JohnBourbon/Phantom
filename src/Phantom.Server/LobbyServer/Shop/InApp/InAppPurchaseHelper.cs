@@ -32,7 +32,7 @@ internal static class InAppPurchaseHelper
                 ProductType.CashShop => GrantCashShop(user, midas.ProductId, ref reward),
                 ProductType.PackageShop => GrantPaidPackage(user, midas.ProductId, listTid, now, ref reward),
                 ProductType.MonthlyAmount => GrantSubscription(user, midas.ProductId, now, ref reward),
-                ProductType.CostumeShop => GrantCostumeShop(user, midas.ProductId, ref reward),
+                ProductType.CostumeShop => GrantCostumeShop(user, midas, ref reward),
                 ProductType.PassCostumeShop => GrantPassCostumeShop(user, midas.ProductId, ref reward),
                 ProductType.EventInAppShop => GrantEventShop(user, midas, now, ref reward),
                 _ => false,
@@ -341,13 +341,29 @@ internal static class InAppPurchaseHelper
         return response;
     }
 
-    private static bool GrantCostumeShop(User user, int costumeShopId, ref NetRewardData reward)
+    private static bool GrantCostumeShop(User user, MidasProductRecord midas, ref NetRewardData reward)
     {
-        if (!GameData.Instance.CostumeShopTable.TryGetValue(costumeShopId, out var costume) || !costume.IsActive)
+        if (!GameData.Instance.CostumeShopTable.TryGetValue(midas.ProductId, out var costume))
             return false;
 
-        AddCostume(user, costume.CostumeId, ref reward);
-        return GrantPackageGroup(user, costume.PackageGroupId, ref reward, allowEmpty: true);
+        // The client offers Midnight Stealth from the costume preview using an active
+        // Jupiter SKU, even though this specific CostumeShop row is marked inactive.
+        const int midnightStealthOfferId = 3000801;
+        const int midnightStealthMidasId = 83000801;
+        const int midnightStealthCostumeId = 30017;
+        bool isMidnightStealth = costume.Id == midnightStealthOfferId &&
+                                 costume.CostumeId == midnightStealthCostumeId &&
+                                 costume.MidasProductId == midnightStealthMidasId &&
+                                 midas.Id == midnightStealthMidasId;
+        if ((!costume.IsActive && !isMidnightStealth) ||
+            (isMidnightStealth && user.CostumeList.Contains(costume.CostumeId)))
+            return false;
+
+        if (!GrantPackageGroup(user, costume.PackageGroupId, ref reward, allowEmpty: true))
+            return false;
+        if (!reward.CharacterCostume.Contains(costume.CostumeId))
+            AddCostume(user, costume.CostumeId, ref reward);
+        return true;
     }
 
     private static bool GrantPassCostumeShop(User user, int passCostumeShopId, ref NetRewardData reward)
