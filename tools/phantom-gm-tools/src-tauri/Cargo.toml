@@ -22,6 +22,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 url = "2"
 rfd = "0.15"
 md5 = "0.7"
+sha2 = "0.11"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 rcgen = { version = "0.13", features = ["x509-parser"] }
 rsa = { version = "0.9", features = ["pem"] }

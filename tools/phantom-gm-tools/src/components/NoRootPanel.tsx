@@ -1,13 +1,19 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
-import { FolderOpen, Play, Save, Smartphone, Upload } from 'lucide-solid';
-import { tr } from '../i18n';
+import { Download, FolderOpen, Play, Save, Smartphone, Upload } from 'lucide-solid';
+import { tr, trMsg } from '../i18n';
 
 type NoRootStatus = {
   app: 'none' | 'official' | 'phantom';
   version: string;
   serverRunning: boolean;
   saveCopy: boolean;
+};
+
+type DownloadInfo = {
+  apk: string;
+  gameVersion: string;
+  size: number;
 };
 
 /** Phones without root: installs and updates the player's own Phantom APK over USB. */
@@ -49,7 +55,7 @@ export default function NoRootPanel(props: {
     try {
       props.onNotify(await job());
     } catch (err) {
-      props.onNotify(tr(String(err)), true);
+      props.onNotify(trMsg(String(err)), true);
     } finally {
       setBusy(false);
       await refresh();
@@ -60,18 +66,31 @@ export default function NoRootPanel(props: {
     try { setLog(await invoke<string[]>('android_phone_log')); } catch { /* ignore */ }
   };
 
-  const install = () => run(async () => {
+  async function withLog<T>(job: () => Promise<T>): Promise<T> {
     setLog([]);
     const poll = setInterval(readLog, 1500);
     try {
-      const result = await invoke<string>('android_noroot_install', { ...device(), apk: apk() });
-      return result === 'copied'
-        ? tr('El APK está en Descargas del teléfono (Phantom-NIKKE.apk). Ábrelo allí e instálalo encima, sin desinstalar nada.')
-        : tr('Phantom instalado. Tu partida y los datos del juego se conservan.');
+      return await job();
     } finally {
       clearInterval(poll);
       await readLog();
     }
+  }
+
+  function installed(result: string) {
+    return result === 'copied'
+      ? tr('El APK está en Descargas del teléfono (Phantom-NIKKE.apk). Ábrelo allí e instálalo encima, sin desinstalar nada.')
+      : tr('Phantom instalado. Tu partida y los datos del juego se conservan.');
+  }
+
+  const install = () => run(async () =>
+    installed(await withLog(() => invoke<string>('android_noroot_install', { ...device(), apk: apk() }))));
+
+  const downloadInstall = () => run(async () => {
+    const info = await withLog(() => invoke<DownloadInfo>('android_noroot_download'));
+    setApk(info.apk);
+    localStorage.setItem('phantom_noroot_apk', info.apk);
+    return installed(await withLog(() => invoke<string>('android_noroot_install', { ...device(), apk: info.apk })));
   });
 
   const open = () => run(async () => {
@@ -136,9 +155,15 @@ export default function NoRootPanel(props: {
       <p class="text-[11px] text-ice-500 leading-relaxed">
         {tr('Se instala encima y conserva tu cuenta y los datos descargados. Dentro de la app puedes jugar sin internet y actualizar el servidor desde GitHub.')}
       </p>
+      <p class="text-[11px] text-ice-500 leading-relaxed">
+        {tr('El APK se descarga de GitHub, se unen sus partes y se comprueba su SHA-256 antes de instalarlo.')}
+      </p>
 
       <div class="flex flex-wrap gap-2 pt-2 border-t border-white/[0.06]">
-        <button class="primary-button" disabled={busy() || !props.serial || !apk() || status()?.app === 'official'} onClick={install}>
+        <button class="primary-button" disabled={busy() || !props.serial || status()?.app === 'official'} onClick={downloadInstall}>
+          <Download size={14} /> {phantom() ? tr('Actualizar desde GitHub') : tr('Descargar e instalar')}
+        </button>
+        <button class="secondary-button" disabled={busy() || !props.serial || !apk() || status()?.app === 'official'} onClick={install}>
           <Upload size={14} /> {phantom() ? tr('Actualizar en el teléfono') : tr('Instalar en el teléfono')}
         </button>
         <button class="secondary-button" disabled={busy() || !phantom()} onClick={open}>
@@ -150,7 +175,7 @@ export default function NoRootPanel(props: {
       </div>
 
       <Show when={log().length > 0}>
-        <pre class="command-output"><For each={log()}>{(line) => `${tr(line)}\n`}</For></pre>
+        <pre class="command-output"><For each={log()}>{(line) => `${trMsg(line)}\n`}</For></pre>
       </Show>
     </section>
   );
