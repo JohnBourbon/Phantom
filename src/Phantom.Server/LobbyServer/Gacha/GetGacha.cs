@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Mission;
 namespace Phantom.Server.LobbyServer.Gacha;
 
 [GameRequest("/Gacha/Get")]
@@ -21,6 +22,9 @@ public class GetGacha : LobbyMessage
         }
 
         response.Gacha.Add(new NetUserGachaData() { GachaType = 9, PlayCount = 0 }); //type 9 = pickup gacha
+        int newCommanderPulls = user.GachaBannerMaxPulls.GetValueOrDefault(ChallengeProgress.NewCommanderBannerId);
+        if (newCommanderPulls > 0)
+            response.Gacha.Add(new NetUserGachaData { GachaType = ChallengeProgress.NewCommanderBannerId, PlayCount = newCommanderPulls });
         response.GachaEventData.Add(new NetGachaEvent() { FreeCount = 1, GachaTypeId = 9 });
         response.MultipleCustom.AddRange(user.CharacterWishlist.Select(id => new NetGachaCustomData() { Type = 9, Tid = id.CharacterId })); // Fill the user wishlist
         

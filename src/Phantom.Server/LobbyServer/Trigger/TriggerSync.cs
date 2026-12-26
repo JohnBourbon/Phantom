@@ -2,6 +2,7 @@ using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.LobbyServer.Character;
 using Phantom.Server.LobbyServer.Event.Mission;
+using Phantom.Server.LobbyServer.Mission;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.TriggerController;
@@ -25,6 +26,7 @@ public class TriggerSync : LobbyMessage
         AliceDiaryProgress.Sync(user, GameContext);
         ObtainDailyMissionReward.SyncDayByDaySocialPoints(user, GameContext);
         SyncRookieArenaMissions(user);
+        ChallengeProgress.Sync(user, GameContext);
 
         // This request is responsible for fetching a log for
         // daily, weekly, challenge mission completion.
@@ -74,6 +76,10 @@ public class TriggerSync : LobbyMessage
             else if (item.Type is RookieArenaDailyCredit or RookieArenaWeeklyCredit)
             {
                 trigger.Trigger = (int)Trigger.RookieArenaPlayCount;
+            }
+            else if (item.Type == ChallengeProgress.RookieChallengeCredit)
+            {
+                trigger.Trigger = (int)Trigger.WinArena;
             }
             else if (item.Type == TriggerModelNew.RecordedRecruitment)
             {

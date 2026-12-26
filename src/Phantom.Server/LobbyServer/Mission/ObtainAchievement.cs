@@ -23,6 +23,9 @@ public class ObtainAchievement : LobbyMessage
             if (user.CompletedAchievements.Contains(item)) continue;
 
             if (!GameData.Instance.TriggerTable.TryGetValue(item, out TriggerRecord? key)) throw new Exception("unknown TID");
+            if (key.Trigger == Trigger.FirstPaidGachaLegacy &&
+                user.GachaBannerMaxPulls.GetValueOrDefault(ChallengeProgress.NewCommanderBannerId) <= 0)
+                continue;
 
             RewardRecord rewardRecord = GameData.Instance.GetRewardTableEntry(key.RewardId) ?? throw new Exception("unable to lookup reward");
 

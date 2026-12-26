@@ -221,6 +221,8 @@ internal static class InAppPurchaseHelper
         if ((list.IsLimit && count >= list.BuyLimitCount) || !GrantPackageGroup(user, package.PackageGroupId, ref reward))
             return false;
         user.CashShopPackagePurchases[list.Id] = new CashShopPackagePurchase(periodStart, count + 1);
+        if (package.IsFree && list.Id == Phantom.Server.LobbyServer.Mission.ChallengeProgress.DailyPackageListId)
+            user.AddTrigger(Trigger.BuyPackageListTid300109Check, 1);
         return true;
     }
 

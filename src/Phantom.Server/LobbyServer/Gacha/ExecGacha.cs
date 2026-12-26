@@ -57,6 +57,11 @@ public class ExecGacha : LobbyMessage
         Logging.WriteLine($"Banner ID: {bannerID}");
         GachaTypeRecord gachaType = GameData.Instance.gachaTypes[bannerID];
         Logging.WriteLine($"Banner Type: {gachaType.Type}");
+        if (bannerID == NEW_PLAYER_SPECIAL_BANNER_ID &&
+            (req.Count != 10 || req.CurrencyType != (int)CurrencyType.ChargeCash ||
+             user.GachaBannerMaxPulls.GetValueOrDefault(bannerID) > 0 ||
+             !user.CanSubtractCurrency(CurrencyType.ChargeCash, 2000)))
+            throw new BadHttpRequestException("New Commander Special Recruitment requires 2,000 paid gems and can be used once.");
 
         if (gachaType.Type == GachaPremiumType.GachaFriend)
         {
@@ -263,8 +268,13 @@ public class ExecGacha : LobbyMessage
         {
             case CurrencyType.ChargeCash:
                 {
-                    var cashPrice = gachaType.GachaPriceGroup.Where(g => g.GachaPriceType == 98 /*CurrencyType.ChargeCash*/ || g.GachaPriceType == 99 /*CurrencyType.FreeCash*/).First();
-                    useChargeCash = pullsLeft * (discount ? cashPrice.DailyGachaDiscountPriceValue1 : cashPrice.GachaPriceValueCount1);
+                    if (bannerID == NEW_PLAYER_SPECIAL_BANNER_ID)
+                        useChargeCash = 2000;
+                    else
+                    {
+                        var cashPrice = gachaType.GachaPriceGroup.First(g => g.GachaPriceType is 98 or 99);
+                        useChargeCash = pullsLeft * (discount ? cashPrice.DailyGachaDiscountPriceValue1 : cashPrice.GachaPriceValueCount1);
+                    }
                     pullsLeft = 0;
                 }
                 break;
@@ -334,7 +344,7 @@ public class ExecGacha : LobbyMessage
         // ==========================
         // RECORD DISCOUNT USAGE
         // ==========================
-        if (discount)
+        if (discount && bannerID != NEW_PLAYER_SPECIAL_BANNER_ID)
         {
             user.DailyDiscountUsed = true;
         }
@@ -384,6 +394,8 @@ public class ExecGacha : LobbyMessage
         }
 
         user.RecordGachaRecruitment(bannerID, response.Gacha.Count);
+        if (bannerID == NEW_PLAYER_SPECIAL_BANNER_ID)
+            user.AddTrigger(Trigger.FirstPaidGachaLegacy, 1);
         JsonDb.Save();
 
         return response;

@@ -76,8 +76,8 @@ public class User
     {
         int academySlots = GetAcademyRewards(LessonType.SynchroDevice)
             .Sum(reward => Math.Max(0, reward.LessonRewardValue));
-        var existingSlots = SynchroSlots.Where(slot => slot.Slot > 0).Select(slot => slot.Slot).ToHashSet();
         bool changed = ClearInactiveSynchroSlots();
+        var existingSlots = SynchroSlots.Where(slot => slot.Slot > 0).Select(slot => slot.Slot).ToHashSet();
         if (!SynchroSlotCountMigrated)
         {
             int currentAllowance = 25 + academySlots + AdditionalSynchroSlots;
@@ -91,15 +91,49 @@ public class User
         }
 
         int slotCount = 25 + academySlots + AdditionalSynchroSlots;
-        for (int slot = 1; existingSlots.Count < slotCount; slot++)
+        var owned = Characters.Select(character => (long)character.Csn).ToHashSet();
+        var assigned = new HashSet<long>();
+        var visible = new Dictionary<int, SynchroSlot>();
+        var displaced = new List<SynchroSlot>();
+        foreach (var slot in SynchroSlots.OrderBy(slot => slot.Slot is > 0 && slot.Slot <= slotCount ? 0 : 1)
+                     .ThenByDescending(slot => slot.CharacterSerialNumber != 0))
         {
-            if (existingSlots.Add(slot))
+            if (slot.CharacterSerialNumber != 0 &&
+                (!owned.Contains(slot.CharacterSerialNumber) || !assigned.Add(slot.CharacterSerialNumber)))
             {
-                SynchroSlots.Add(new SynchroSlot { Slot = slot });
+                slot.CharacterSerialNumber = 0;
                 changed = true;
+            }
+            if (slot.Slot > 0 && slot.Slot <= slotCount && visible.TryAdd(slot.Slot, slot))
+                continue;
+            if (slot.CharacterSerialNumber != 0 || slot.AvailableAt > DateTime.UtcNow.Ticks)
+                displaced.Add(slot);
+            changed = true;
+        }
+
+        for (int slot = 1; slot <= slotCount; slot++)
+            if (visible.TryAdd(slot, new SynchroSlot { Slot = slot }))
+                changed = true;
+
+        if (displaced.Count > 0)
+        {
+            var vacancies = new Queue<SynchroSlot>(visible.Values.Where(slot =>
+                slot.CharacterSerialNumber == 0 && slot.AvailableAt <= DateTime.UtcNow.Ticks).OrderBy(slot => slot.Slot));
+            foreach (var slot in displaced)
+            {
+                if (vacancies.TryDequeue(out var vacancy))
+                    slot.Slot = vacancy.Slot;
+                else
+                {
+                    slot.Slot = ++slotCount;
+                    AdditionalSynchroSlots++;
+                }
+                visible[slot.Slot] = slot;
             }
         }
 
+        if (changed)
+            SynchroSlots = [.. visible.Values.OrderBy(slot => slot.Slot)];
         return changed;
     }
 
