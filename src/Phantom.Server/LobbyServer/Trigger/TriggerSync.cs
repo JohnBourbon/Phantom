@@ -81,6 +81,14 @@ public class TriggerSync : LobbyMessage
             {
                 trigger.Trigger = (int)Trigger.WinArena;
             }
+            else if (item.Type == ChallengeProgress.SocialChallengeCredit)
+            {
+                trigger.Trigger = (int)Trigger.SendFriendShipPoint;
+                // Challenge credit is lifetime progress, outside the daily and weekly windows.
+                var creditedAt = new DateTime(trigger.CreatedAt, DateTimeKind.Utc);
+                trigger.CreatedAt = Math.Min(JsonDb.GetDailyMissionStart(creditedAt).Ticks,
+                    User.GetWeeklyMissionResetTime(creditedAt).Ticks) - 1;
+            }
             else if (item.Type == TriggerModelNew.RecordedRecruitment)
             {
                 trigger.Trigger = (int)Trigger.GachaCharacter;

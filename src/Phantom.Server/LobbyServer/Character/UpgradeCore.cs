@@ -9,67 +9,54 @@ public class CoreUpgrade : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        // Read the incoming request that contains the current CSN and ISN
-        ReqCharacterCoreUpgrade req = await ReadData<ReqCharacterCoreUpgrade>(); // Contains csn and isn (read-only)
-        ResCharacterCoreUpgrade response = new();
-
-        User user = GetUser();
-
-        // Get all character data from the game's character table
-        List<CharacterRecord> fullchardata = [.. GameData.Instance.CharacterTable.Values];
-
-        CharacterModel targetCharacter = user.GetCharacterBySerialNumber(req.Csn) ?? throw new NullReferenceException();
-
-        // Find the element with the current csn from the request
-        CharacterRecord? currentCharacter = fullchardata.FirstOrDefault(c => c.Id == targetCharacter.Tid);
-
-        if (currentCharacter != null && targetCharacter != null)
-        {
-            if (currentCharacter.GradeCoreId == 103 || currentCharacter.GradeCoreId == 11 || currentCharacter.GradeCoreId == 201)
-            {
-                Console.WriteLine("warning: cannot upgrade code any further!");
-                await WriteDataAsync(response);
-                return;
-            }
-
-            // Find a new CSN based on the `NameCode` of the current character and `GradeCoreId + req.Count`
-            // For some reason, there is a seperate character for each limit/core break value.
-            CharacterRecord? newCharacter = fullchardata.FirstOrDefault(c => c.NameCode == currentCharacter.NameCode && c.GradeCoreId == currentCharacter.GradeCoreId + req.Count);
-
-
-            if (newCharacter != null)
-            {
-                // replace character in DB with new character
-                targetCharacter.Grade += req.Count;
-                targetCharacter.Tid = newCharacter.Id;
-
-                response.Character = new NetUserCharacterDefaultData()
-                {
-                    Csn = req.Csn,
-                    CostumeId = targetCharacter.CostumeId,
-                    Grade = targetCharacter.Grade,
-                    Lv = targetCharacter.Level,
-                    Skill1Lv = targetCharacter.Skill1Lvl,
-                    Skill2Lv = targetCharacter.Skill2Lvl,
-                    Tid = targetCharacter.Tid,
-                    UltiSkillLv = targetCharacter.UltimateLevel
-                };
-
-                // remove spare body item
-                DbItemData bodyItem = user.Items.FirstOrDefault(i => i.Isn == req.Isn) ?? throw new NullReferenceException();
-                user.RemoveItemBySerialNumber(req.Isn, req.Count);
-                response.Items.Add(NetUtils.ToNet(bodyItem));
-
-                if (newCharacter.GradeCoreId == 103 || newCharacter.GradeCoreId == 11 || newCharacter.GradeCoreId == 201)
-                {
-                    user.AddTrigger(Trigger.CharacterGradeMax, 1);
-                }
-
-                JsonDb.Save();
-            }
-        }
-
-        // Send the response back to the client
+        var request = await ReadData<ReqCharacterCoreUpgrade>();
+        var user = GetUser();
+        ResCharacterCoreUpgrade response;
+        lock (user)
+            response = Upgrade(user, request);
         await WriteDataAsync(response);
+    }
+
+    private static ResCharacterCoreUpgrade Upgrade(User user, ReqCharacterCoreUpgrade request)
+    {
+        ResCharacterCoreUpgrade response = new();
+        if (request.Count is <= 0 or > 7 || user.GetCharacterBySerialNumber(request.Csn) is not { } character)
+            return response;
+
+        var data = GameData.Instance;
+        if (!data.CharacterTable.TryGetValue(character.Tid, out var current) ||
+            !data.GradeCoreTable.TryGetValue(current.GradeCoreId, out var currentGrade))
+            return response;
+
+        var target = data.CharacterTable.Values.FirstOrDefault(record =>
+            record.NameCode == current.NameCode && record.GradeCoreId == current.GradeCoreId + request.Count);
+        if (target is null || !data.GradeCoreTable.TryGetValue(target.GradeCoreId, out var targetGrade) ||
+            targetGrade.Core - currentGrade.Core != request.Count)
+            return response;
+
+        var body = user.Items.FirstOrDefault(item => item.Isn == request.Isn);
+        if (body is null || body.Count < request.Count || !data.CharacterTable.Values.Any(record =>
+            record.NameCode == current.NameCode && record.PieceId > 0 && record.PieceId == body.ItemType))
+            return response;
+
+        user.RemoveItemBySerialNumber(body.Isn, request.Count);
+        character.Grade += request.Count;
+        character.Tid = target.Id;
+        response.Character = new()
+        {
+            Csn = character.Csn,
+            CostumeId = character.CostumeId,
+            Grade = character.Grade,
+            Lv = character.Level,
+            Skill1Lv = character.Skill1Lvl,
+            Skill2Lv = character.Skill2Lvl,
+            Tid = character.Tid,
+            UltiSkillLv = character.UltimateLevel
+        };
+        response.Items.Add(NetUtils.ToNet(body));
+        user.AddTrigger(Trigger.CharacterCore, request.Count);
+        user.AddTrigger(Trigger.CharacterGradeUpCount, request.Count);
+        JsonDb.Save();
+        return response;
     }
 }
