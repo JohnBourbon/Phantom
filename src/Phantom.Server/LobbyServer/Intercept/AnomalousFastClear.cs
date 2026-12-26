@@ -9,19 +9,20 @@ public class AnomalousFastClear : LobbyMessage
     {
         ReqFastClearInterceptAnomalous req = await ReadData<ReqFastClearInterceptAnomalous>();
         User user = GetUser();
+        var packetNonce = ctx?.Items["AuthenticatedPacketNonce"] as string;
 
         ResFastClearInterceptAnomalous response;
         lock (user)
-            response = ClearBatch(user, req);
+            response = ClearBatch(user, req, packetNonce);
         await WriteDataAsync(response);
     }
 
-    private static ResFastClearInterceptAnomalous ClearBatch(User user, ReqFastClearInterceptAnomalous req)
+    private static ResFastClearInterceptAnomalous ClearBatch(User user, ReqFastClearInterceptAnomalous req, string? packetNonce)
     {
         user.ResetDataIfNeeded();
         var daily = user.ResetableData;
         var state = daily.InterceptionAttempts;
-        string batch = $"anomalous:{req.InterceptAnomalousId}:{req.Count}";
+        string batch = InterceptionMissionProgress.QuickClearKey("anomalous", packetNonce);
         var response = new ResFastClearInterceptAnomalous
         {
             TodayRemainingTickets = daily.InterceptionTickets,
