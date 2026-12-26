@@ -75,6 +75,11 @@ public class DoLimitBreak : LobbyMessage
                 response.Items.Add(NetUtils.ToNet(bodyItem));
 
                 user.AddTrigger(Trigger.CharacterGradeUpCount, req.Count);
+                var grades = GameData.Instance.GradeCoreTable;
+                if (grades.TryGetValue(currentCharacter.GradeCoreId, out var previousGrade) &&
+                    grades.TryGetValue(newCharacter.GradeCoreId, out var nextGrade) &&
+                    nextGrade.Core > previousGrade.Core)
+                    user.AddTrigger(Trigger.CharacterCore, nextGrade.Core - previousGrade.Core);
                 JsonDb.Save();
             }
         }

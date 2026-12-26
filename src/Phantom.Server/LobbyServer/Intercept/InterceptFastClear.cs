@@ -9,21 +9,22 @@ public class FastClearInterceptData : LobbyMessage
     {
         ReqFastClearIntercept req = await ReadData<ReqFastClearIntercept>();
         var user = GetUser();
+        var packetNonce = ctx?.Items["AuthenticatedPacketNonce"] as string;
 
         ResFastClearIntercept response;
         lock (user)
-            response = ClearBatch(user, req);
+            response = ClearBatch(user, req, packetNonce);
 
         await WriteDataAsync(response);
     }
 
-    private static ResFastClearIntercept ClearBatch(User user, ReqFastClearIntercept req)
+    private static ResFastClearIntercept ClearBatch(User user, ReqFastClearIntercept req, string? packetNonce)
     {
         user.ResetDataIfNeeded();
         var daily = user.ResetableData;
         var state = daily.InterceptionAttempts;
         string boss = InterceptionMissionProgress.NormalBossKey(req.Intercept, req.InterceptId);
-        string batch = $"normal:{boss}:{req.Count}";
+        string batch = InterceptionMissionProgress.QuickClearKey("normal", packetNonce);
         var response = new ResFastClearIntercept
         {
             TicketCount = daily.InterceptionTickets,

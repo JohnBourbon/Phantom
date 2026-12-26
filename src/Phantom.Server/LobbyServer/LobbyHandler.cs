@@ -28,6 +28,8 @@ public static class LobbyHandler
                 if (!type.IsAbstract && typeof(LobbyMessage).IsAssignableFrom(type))
                 {
                     Handlers.Add(attrib.Url, type);
+                    foreach (string alias in attrib.Aliases)
+                        Handlers.Add(alias, type);
                 }
                 else
                 {

@@ -11,6 +11,10 @@ internal static class InterceptionMissionProgress
 {
     public static string NormalBossKey(int type, int id) => $"{(type is 0 or 1 ? 1 : 2)}:{id}";
 
+    // A new request can select the same boss and attempt count as an earlier one.
+    public static string QuickClearKey(string mode, string? packetNonce) =>
+        packetNonce is null ? $"quick:{mode}:local:{Guid.NewGuid():N}" : $"quick:{mode}:packet:{packetNonce}";
+
     public static string FinishKey(IMessage request) =>
         Convert.ToHexString(SHA256.HashData(request.ToByteArray()));
 
