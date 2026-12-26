@@ -7,6 +7,7 @@ use url::Url;
 
 mod activator;
 mod android;
+mod android_noroot;
 mod cert_bundle;
 mod gamepatch;
 mod launcher;
@@ -574,6 +575,51 @@ async fn android_setup_phone_server(
 }
 
 #[tauri::command]
+fn pick_apk_file(title: String) -> Option<String> {
+    rfd::FileDialog::new()
+        .set_title(&title)
+        .add_filter("APK", &["apk"])
+        .pick_file()
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+#[tauri::command(async)]
+fn android_noroot_status(adb_path: Option<String>, serial: String) -> Result<android_noroot::NoRootStatus, String> {
+    android_noroot::status(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command(async)]
+fn android_noroot_open(adb_path: Option<String>, serial: String) -> Result<(), String> {
+    android_noroot::open(adb_path.as_deref(), &serial)
+}
+
+#[tauri::command(async)]
+fn android_noroot_save_copy(adb_path: Option<String>, serial: String) -> Result<String, String> {
+    android_noroot::save_copy(adb_path.as_deref(), &serial)
+}
+
+/// Installs the player's Phantom APK (phones without root). Progress goes to the phone log.
+#[tauri::command(async)]
+fn android_noroot_install(
+    job: State<'_, PhoneJob>,
+    adb_path: Option<String>,
+    serial: String,
+    apk: String,
+) -> Result<String, String> {
+    use std::sync::atomic::Ordering;
+    let st = &job.0;
+    if st.busy.swap(true, Ordering::SeqCst) {
+        return Err("Ya hay una instalación en curso.".to_string());
+    }
+    if let Ok(mut l) = st.log.lock() {
+        l.clear();
+    }
+    let result = android_noroot::install(adb_path.as_deref(), &serial, std::path::Path::new(&apk), &|line| st.push(line));
+    st.busy.store(false, Ordering::SeqCst);
+    result.map(str::to_string)
+}
+
+#[tauri::command]
 fn android_phone_log(job: State<'_, PhoneJob>) -> Vec<String> {
     updater::log_lines(&job.0)
 }
@@ -650,6 +696,11 @@ fn main() {
             android_uninstall_module,
             android_setup_phone_server,
             android_phone_log,
+            pick_apk_file,
+            android_noroot_status,
+            android_noroot_open,
+            android_noroot_save_copy,
+            android_noroot_install,
             android_start_termux_server,
             android_stop_termux_server,
             android_termux_logs,

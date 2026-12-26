@@ -1,6 +1,7 @@
 import { createSignal, For, onMount, Show } from 'solid-js';
 import { invoke } from '@tauri-apps/api/core';
 import { tr } from '../i18n';
+import NoRootPanel from './NoRootPanel';
 import {
   FolderOpen, Play, RefreshCw, ShieldCheck, Smartphone, Square, Terminal, Trash2, Upload, Wrench, Zap,
 } from 'lucide-solid';
@@ -43,6 +44,9 @@ export default function AndroidPanel(props: {
   const [setupLog, setSetupLog] = createSignal<string[]>([]);
   const [logs, setLogs] = createSignal<string[]>([]);
   const [busy, setBusy] = createSignal(false);
+  // Until the user picks one, the phone decides: with root access, the root tools.
+  const [picked, setPicked] = createSignal<'root' | 'noroot' | null>(null);
+  const kind = () => picked() ?? (status()?.selectedSerial && !status()?.rootOk ? 'noroot' : 'root');
 
   async function refreshStatus() {
     try {
@@ -238,13 +242,22 @@ export default function AndroidPanel(props: {
     <div class="space-y-4">
       <div class="mb-4 flex items-end justify-between">
         <div>
-          <h2 class="section-title">{tr("Android Root (ADB + Módulo + Termux)")}</h2>
+          <h2 class="section-title">{tr("NIKKE en Android")}</h2>
           <p class="section-subtitle">
             {tr("Gestiona la conexión USB y el servidor Phantom del teléfono.")}
           </p>
         </div>
         <button class="quiet-button" onClick={refreshStatus}>
           <RefreshCw size={13} /> {tr("Detectar USB")}
+        </button>
+      </div>
+
+      <div class="flex gap-2">
+        <button class={kind() === 'root' ? 'primary-button flex-1' : 'secondary-button flex-1'} disabled={busy()} onClick={() => setPicked('root')}>
+          {tr("Con root")}
+        </button>
+        <button class={kind() === 'noroot' ? 'primary-button flex-1' : 'secondary-button flex-1'} disabled={busy()} onClick={() => setPicked('noroot')}>
+          {tr("Sin root")}
         </button>
       </div>
 
@@ -261,7 +274,9 @@ export default function AndroidPanel(props: {
                   : tr("adb.exe no encontrado")}
             </div>
             <div class="text-[11px] text-ice-500">
-              {status()?.rootOk
+              {kind() === 'noroot' && status()?.selectedSerial
+                ? tr("Conectado por USB")
+                : status()?.rootOk
                 ? tr("Root detectado: {version}", { version: status()?.rootVersion ?? "" })
                 : status()?.selectedSerial
                   ? tr("Sin acceso root (concede permiso su a Shell en Magisk/KernelSU)")
@@ -282,6 +297,7 @@ export default function AndroidPanel(props: {
           </Show>
         </div>
 
+        <Show when={kind() === 'root'}>
         <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5">
           <div class="metric-tile">
             <span>ROOT</span>
@@ -314,8 +330,10 @@ export default function AndroidPanel(props: {
             </b>
           </div>
         </div>
+        </Show>
       </section>
 
+      <Show when={kind() === 'root'} fallback={<NoRootPanel adbPath={adbPath()} serial={serial()} onNotify={props.onNotify} />}>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Card 01: Module + libsodium */}
         <section class="surface-card operation-card space-y-4">
@@ -456,6 +474,7 @@ export default function AndroidPanel(props: {
           </pre>
         </section>
       </div>
+      </Show>
     </div>
   );
 }

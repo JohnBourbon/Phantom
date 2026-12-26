@@ -98,7 +98,7 @@ pub fn find_adb(custom_path: Option<&str>) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
-fn run_adb(adb: &Path, serial: Option<&str>, args: &[&str]) -> Result<String, String> {
+pub fn run_adb(adb: &Path, serial: Option<&str>, args: &[&str]) -> Result<String, String> {
     let mut cmd = new_cmd(&adb.to_string_lossy());
     if let Some(s) = serial.filter(|s| !s.trim().is_empty()) {
         cmd.args(["-s", s]);

@@ -716,7 +716,7 @@ export default function GMApp() {
 
   const navItems: { id: Tab; label: () => string; icon: any }[] = [
     { id: 'activator', label: () => t('navActivator'), icon: Server },
-    { id: 'android', label: () => tr('Android (Root / ADB)'), icon: Smartphone },
+    { id: 'android', label: () => tr('Android'), icon: Smartphone },
     { id: 'overview', label: () => t('navOverview'), icon: LayoutDashboard },
     { id: 'accounts', label: () => t('navAccounts'), icon: Users },
     { id: 'characters', label: () => t('navCharacters'), icon: Swords },
