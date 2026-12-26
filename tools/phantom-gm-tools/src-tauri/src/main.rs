@@ -619,6 +619,22 @@ fn android_noroot_install(
     result.map(str::to_string)
 }
 
+/// Downloads the Phantom APK published on GitHub, joins its parts and checks its SHA-256.
+#[tauri::command]
+async fn android_noroot_download(job: State<'_, PhoneJob>) -> Result<android_noroot::DownloadInfo, String> {
+    use std::sync::atomic::Ordering;
+    let st = &job.0;
+    if st.busy.swap(true, Ordering::SeqCst) {
+        return Err("Ya hay una instalación en curso.".to_string());
+    }
+    if let Ok(mut l) = st.log.lock() {
+        l.clear();
+    }
+    let result = android_noroot::download(st).await;
+    st.busy.store(false, Ordering::SeqCst);
+    result
+}
+
 #[tauri::command]
 fn android_phone_log(job: State<'_, PhoneJob>) -> Vec<String> {
     updater::log_lines(&job.0)
@@ -701,6 +717,7 @@ fn main() {
             android_noroot_open,
             android_noroot_save_copy,
             android_noroot_install,
+            android_noroot_download,
             android_start_termux_server,
             android_stop_termux_server,
             android_termux_logs,

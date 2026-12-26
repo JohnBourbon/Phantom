@@ -2,13 +2,18 @@
 //! This installs or updates it over USB. It never uninstalls anything, because that deletes the save.
 
 use super::android::{find_adb, run_adb};
+use crate::updater::UpdaterState;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 const PACKAGE: &str = "com.proximabeta.nikke";
 const PHONE_APK: &str = "/sdcard/Download/Phantom-NIKKE.apk";
 const PHONE_COPIES: &str = "/sdcard/Download/Phantom";
+const MANIFEST: &str = "manifest.json";
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -191,6 +196,341 @@ pub fn install(custom_adb: Option<&str>, serial: &str, apk: &Path, log: &dyn Fn(
     }
 }
 
+/// What the download found and where the ready APK was saved.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadInfo {
+    pub apk: String,
+    pub game_version: String,
+    pub size: u64,
+}
+
+struct Part {
+    file: String,
+    size: u64,
+    sha: String,
+    url: String,
+}
+
+struct Plan {
+    game_version: String,
+    apk_file: String,
+    apk_size: u64,
+    apk_sha: String,
+    parts: Vec<Part>,
+}
+
+fn hex(data: &[u8]) -> String {
+    let mut s = String::with_capacity(data.len() * 2);
+    for b in data {
+        s.push_str(&format!("{:02x}", b));
+    }
+    s
+}
+
+fn sha256_file(path: &Path) -> Result<String, String> {
+    let mut f = fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = f.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(hex(h.finalize().as_ref()))
+}
+
+fn apks_dir() -> Result<PathBuf, String> {
+    let base = std::env::var("LOCALAPPDATA").map_err(|e| e.to_string())?;
+    Ok(PathBuf::from(base).join("Phantom").join("apk"))
+}
+
+fn pc_free(path: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut free = 0u64;
+        let ok = unsafe {
+            windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+                wide.as_ptr(),
+                &mut free,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        return (ok != 0).then_some(free);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+fn safe_name(name: &str) -> bool {
+    Path::new(name)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .is_some_and(|s| s == name)
+}
+
+fn http() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent("PhantomGMTools")
+        .connect_timeout(Duration::from_secs(20))
+        .timeout(Duration::from_secs(2 * 3600))
+        .build()
+        .map_err(|e| format!("No se pudo preparar la descarga: {e}"))
+}
+
+/// Finds the newest GitHub release that carries a Phantom APK: `manifest.json` plus its parts.
+async fn fetch_plan(client: &reqwest::Client) -> Result<Plan, String> {
+    let url = format!(
+        "https://api.github.com/repos/{}/releases?per_page=100",
+        crate::updater::REPO
+    );
+    let resp = client
+        .get(url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|_| "No se pudo consultar GitHub. Vuelve a intentarlo.".to_string())?;
+    if resp.status().as_u16() == 403 {
+        return Err("GitHub limitó las consultas. Vuelve a intentarlo más tarde.".to_string());
+    }
+    if !resp.status().is_success() {
+        return Err("No se pudo consultar GitHub. Vuelve a intentarlo.".to_string());
+    }
+    let releases: Vec<serde_json::Value> = resp
+        .json()
+        .await
+        .map_err(|_| "No se pudo consultar GitHub. Vuelve a intentarlo.".to_string())?;
+    for release in releases {
+        let Some(assets) = release["assets"].as_array() else {
+            continue;
+        };
+        let asset_url = |name: &str| -> Option<String> {
+            assets
+                .iter()
+                .find(|a| a["name"].as_str() == Some(name))
+                .and_then(|a| a["browser_download_url"].as_str())
+                .map(str::to_string)
+        };
+        let Some(manifest_url) = asset_url(MANIFEST) else {
+            continue;
+        };
+        let Ok(resp) = client.get(manifest_url).send().await else {
+            continue;
+        };
+        if !resp.status().is_success() {
+            continue;
+        }
+        let Ok(text) = resp.text().await else {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) else {
+            continue;
+        };
+        if manifest["package"].as_str().is_some_and(|p| p != PACKAGE) {
+            continue;
+        }
+        let Some(apk_file) = manifest["apk"]["fileName"].as_str() else {
+            continue;
+        };
+        let Some(apk_size) = manifest["apk"]["size"].as_u64() else {
+            continue;
+        };
+        let Some(apk_sha) = manifest["apk"]["sha256"].as_str() else {
+            continue;
+        };
+        let Some(parts) = manifest["parts"].as_array() else {
+            continue;
+        };
+        if parts.is_empty() || !safe_name(apk_file) {
+            continue;
+        }
+        let mut list = Vec::new();
+        let mut ok = true;
+        for p in parts {
+            let (Some(file), Some(size), Some(sha)) = (
+                p["fileName"].as_str(),
+                p["size"].as_u64(),
+                p["sha256"].as_str(),
+            ) else {
+                ok = false;
+                break;
+            };
+            if !safe_name(file) {
+                ok = false;
+                break;
+            }
+            let Some(url) = asset_url(file) else {
+                ok = false;
+                break;
+            };
+            list.push(Part {
+                file: file.to_string(),
+                size,
+                sha: sha.to_string(),
+                url,
+            });
+        }
+        if !ok || list.iter().map(|p| p.size).sum::<u64>() != apk_size {
+            continue;
+        }
+        return Ok(Plan {
+            game_version: manifest["gameVersion"].as_str().unwrap_or("?").to_string(),
+            apk_file: apk_file.to_string(),
+            apk_size,
+            apk_sha: apk_sha.to_string(),
+            parts: list,
+        });
+    }
+    Err("No hay ningún APK de Phantom sin root publicado en GitHub.".to_string())
+}
+
+fn report(state: &UpdaterState, plan: &Plan, done: u64, total: u64, next: &mut u64) {
+    if total == 0 {
+        return;
+    }
+    let pct = (done.saturating_mul(100) / total).min(100);
+    if pct >= *next {
+        state.push(format!(
+            "• Descargando Phantom ({}): {}% ({} MB de {} MB)",
+            plan.game_version,
+            pct,
+            done / 1_048_576,
+            total / 1_048_576
+        ));
+        *next = pct + 1;
+    }
+}
+
+/// Downloads the Phantom APK published on GitHub, joins its parts and checks its SHA-256.
+pub async fn download(state: &UpdaterState) -> Result<DownloadInfo, String> {
+    state.push("• Buscando la última versión de Phantom en GitHub...");
+    let client = http()?;
+    let plan = fetch_plan(&client).await?;
+    let dir = apks_dir()?;
+    fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear la carpeta del APK: {e}"))?;
+    let done_path = dir.join(&plan.apk_file);
+    let marker = dir.join(format!("{}.sha256", plan.apk_file));
+    let marker_ok = fs::read_to_string(&marker)
+        .map(|s| s.trim() == plan.apk_sha)
+        .unwrap_or(false);
+    if done_path.is_file()
+        && fs::metadata(&done_path).map(|m| m.len()).unwrap_or(0) == plan.apk_size
+        && (marker_ok || sha256_file(&done_path).ok().as_deref() == Some(plan.apk_sha.as_str()))
+        && check_apk(&done_path).is_ok()
+    {
+        if !marker_ok {
+            let _ = fs::write(&marker, format!("{}\n", plan.apk_sha));
+        }
+        state.push("• El APK ya está descargado y es válido.");
+        return Ok(DownloadInfo {
+            apk: done_path.to_string_lossy().to_string(),
+            game_version: plan.game_version,
+            size: plan.apk_size,
+        });
+    }
+    let _ = fs::remove_file(&done_path);
+    let _ = fs::remove_file(&marker);
+    if pc_free(&dir).is_some_and(|free| free < plan.apk_size + 300 * 1024 * 1024) {
+        return Err("Falta espacio en este PC para descargar el APK.".to_string());
+    }
+    let tmp = dir.join(format!("{}.download", plan.apk_file));
+    let _ = fs::remove_file(&tmp);
+    let mut out = fs::File::create(&tmp).map_err(|e| {
+        format!("No se pudo crear el APK en este PC: {e}")
+    })?;
+    let total: u64 = plan.parts.iter().map(|p| p.size).sum();
+    let mut completed = 0u64;
+    let mut next = 1u64;
+    let mut full = Sha256::new();
+    for part in &plan.parts {
+        let part_tmp = dir.join(format!("{}.download", part.file));
+        let existing = fs::metadata(&part_tmp).map(|m| m.len()).unwrap_or(0);
+        let reuse = existing == part.size
+            && sha256_file(&part_tmp).ok().as_deref() == Some(part.sha.as_str());
+        if !reuse {
+            let _ = fs::remove_file(&part_tmp);
+            let mut resp = client
+                .get(&part.url)
+                .send()
+                .await
+                .map_err(|_| "No se pudo descargar el APK. Vuelve a intentarlo.".to_string())?;
+            if !resp.status().is_success() {
+                let _ = fs::remove_file(&part_tmp);
+                return Err("No se pudo descargar el APK. Vuelve a intentarlo.".to_string());
+            }
+            let mut file = fs::File::create(&part_tmp).map_err(|e| e.to_string())?;
+            let mut hasher = Sha256::new();
+            while let Some(chunk) = resp
+                .chunk()
+                .await
+                .map_err(|_| "La descarga se cortó. Vuelve a intentarlo.".to_string())?
+            {
+                file.write_all(&chunk).map_err(|e| e.to_string())?;
+                hasher.update(&chunk);
+                completed += chunk.len() as u64;
+                report(state, &plan, completed, total, &mut next);
+            }
+            drop(file);
+            if fs::metadata(&part_tmp).map(|m| m.len()).unwrap_or(0) != part.size {
+                let _ = fs::remove_file(&part_tmp);
+                return Err("La descarga quedó incompleta. Vuelve a intentarlo.".to_string());
+            }
+            if hex(hasher.finalize().as_ref()) != part.sha {
+                let _ = fs::remove_file(&part_tmp);
+                return Err("La descarga llegó dañada. Vuelve a intentarlo.".to_string());
+            }
+        }
+        let mut part_file = fs::File::open(&part_tmp).map_err(|e| e.to_string())?;
+        let mut buf = vec![0u8; 1 << 20];
+        loop {
+            let n = part_file.read(&mut buf).map_err(|e| e.to_string())?;
+            if n == 0 {
+                break;
+            }
+            out.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+            full.update(&buf[..n]);
+        }
+        drop(part_file);
+        let _ = fs::remove_file(&part_tmp);
+        if reuse {
+            completed += part.size;
+            report(state, &plan, completed, total, &mut next);
+        }
+    }
+    report(state, &plan, total, total, &mut next);
+    out.sync_all().ok();
+    drop(out);
+    if fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0) != plan.apk_size {
+        let _ = fs::remove_file(&tmp);
+        return Err("La descarga quedó incompleta. Vuelve a intentarlo.".to_string());
+    }
+    state.push("• Uniendo y comprobando las partes...");
+    if hex(full.finalize().as_ref()) != plan.apk_sha {
+        let _ = fs::remove_file(&tmp);
+        return Err("La descarga llegó dañada. Vuelve a intentarlo.".to_string());
+    }
+    if let Err(e) = check_apk(&tmp) {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    fs::rename(&tmp, &done_path).map_err(|e| format!("No se pudo guardar el APK: {e}"))?;
+    let _ = fs::write(&marker, format!("{}\n", plan.apk_sha));
+    state.push("• APK de Phantom listo.");
+    Ok(DownloadInfo {
+        apk: done_path.to_string_lossy().to_string(),
+        game_version: plan.game_version,
+        size: plan.apk_size,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -230,5 +570,16 @@ mod tests {
     #[ignore]
     fn noroot_device() {
         println!("{:?}", status(None, &std::env::var("PHANTOM_SERIAL").unwrap()));
+    }
+
+    /// Manual check: put the APK parts as *.download in %LOCALAPPDATA%\Phantom\apk and run
+    /// cargo test --bin phantom-gm-tools noroot_download_real -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn noroot_download_real() {
+        let state = UpdaterState::default();
+        let info = tauri::async_runtime::block_on(download(&state)).unwrap();
+        println!("{info:?}");
+        assert!(check_apk(Path::new(&info.apk)).unwrap() > 1 << 30);
     }
 }
