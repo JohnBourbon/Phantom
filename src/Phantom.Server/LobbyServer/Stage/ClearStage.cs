@@ -318,7 +318,7 @@ public class ClearStage : LobbyMessage
         var watchedEpisodes = user.CompletedScenarios.ToHashSet(StringComparer.Ordinal);
         foreach (var quest in chain.Take(lastBattle + 1))
         {
-            if (CampaignStoryProgress.HasPendingPostChapterDialogue(quest, watchedEpisodes))
+            if (CampaignStoryProgress.IsWaitingForDialogue(user, quest, watchedEpisodes))
                 break;
             user.MainQuestData.TryAdd(quest.Id, false);
         }

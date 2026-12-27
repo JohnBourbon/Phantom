@@ -12,6 +12,23 @@ internal static class CampaignStoryProgress
         quest.EpisodeId is { } episodeId && PostChapterEpisode.IsMatch(episodeId) &&
         !watchedEpisodes.Contains(episodeId);
 
+    // The client finishes CampaignView quests as soon as the campaign opens, without reporting their dialogue first.
+    // Requiring the dialogue would reject the quest and lock the player out of the campaign.
+    internal static bool IsWaitingForDialogue(User user, MainQuestRecord quest, ICollection<string> watchedEpisodes) =>
+        HasPendingPostChapterDialogue(quest, watchedEpisodes) &&
+        !(quest.Category == Category.CampaignView && user.MainQuestData.ContainsKey(quest.Id));
+
+    internal static MainQuestRecord? FindFinishableQuest(User user, int questId)
+    {
+        var chain = GetVerifiedQuestChain(user).ToList();
+        if (chain.Find(quest => quest.Id == questId) is { } verified)
+            return verified;
+
+        int nextId = chain.Count > 0 ? chain[^1].NextMainQuestId : 1;
+        return questId == nextId && GameData.Instance.QuestDataRecords.TryGetValue(questId, out var next) &&
+            next.Category == Category.CampaignView ? next : null;
+    }
+
     internal static IEnumerable<KeyValuePair<int, bool>> GetVisibleMainQuests(User user)
     {
         var visibleIds = GetVerifiedQuestChain(user).Select(quest => quest.Id).ToHashSet();
@@ -30,7 +47,7 @@ internal static class CampaignStoryProgress
                data.QuestDataRecords.TryGetValue(questId, out var quest))
         {
             if ((quest.Category == Category.CampaignClear && !HasClearedQuestStage(quest, clearedStages)) ||
-                (requireWatchedDialogue && HasPendingPostChapterDialogue(quest, watchedEpisodes)))
+                (requireWatchedDialogue && IsWaitingForDialogue(user, quest, watchedEpisodes)))
                 yield break;
 
             yield return quest;

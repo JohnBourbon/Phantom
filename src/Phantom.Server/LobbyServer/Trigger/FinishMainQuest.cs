@@ -12,8 +12,7 @@ public class FinishMainQuest : LobbyMessage
         User user = GetUser();
         lock (user)
         {
-            var completedQuest = CampaignStoryProgress.GetVerifiedQuestChain(user)
-                .FirstOrDefault(quest => quest.Id == req.Tid);
+            var completedQuest = CampaignStoryProgress.FindFinishableQuest(user, req.Tid);
             if (completedQuest == null)
             {
                 ctx!.Response.StatusCode = StatusCodes.Status400BadRequest;
