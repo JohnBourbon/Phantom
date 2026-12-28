@@ -65,6 +65,24 @@ public class GetUserProfile : LobbyMessage
                         });
                 }
                 response.Data.RecentAcquireFilterTypes.AddRange(user.RecentAcquireFrameFilterTypes);
+
+                // The profile groups these campaign series into Memoirs, Call Logs and Data.
+                var gameData = GameData.Instance;
+                var ownedMemories = user.Memorial.ToHashSet();
+                var memorialCounts = gameData.MemorialMemoryTable.Values
+                    .Where(memory => !memory.IsHidden && ownedMemories.Contains(memory.MemorialMemoryId) &&
+                        gameData.MemorialSeriesTable.TryGetValue(memory.MemorialMemorySeriesId, out var series) &&
+                        !series.IsEventMemorial)
+                    .GroupBy(memory => memory.MemorialMemorySeriesId);
+                foreach (var count in memorialCounts)
+                {
+                    response.Data.MemorialCount.Add(new NetMemorialCount
+                    {
+                        MemorialSeriesId = count.Key,
+                        Count = count.Count()
+                    });
+                }
+                response.Data.JukeboxCount = user.JukeboxBgm?.Count ?? 0;
             }
             response.Data.CostumeCount = user.CostumeList.Count;
             response.Data.InfraCoreLv = user.InfraCoreLvl;
@@ -99,10 +117,6 @@ public class GetUserProfile : LobbyMessage
                 response.Data.LastTacticAcademyClass = GameData.Instance.GetTacticAcademyLesson(user.CompletedTacticAcademyLessons.Last()).GroupId;
             if (user.CompletedTacticAcademyLessons.Count > 0)
                 response.Data.LastTacticAcademyLesson = user.CompletedTacticAcademyLessons.Last();
-
-            //if(user.Memorial.Count > 0)
-            //    response.Data.MemorialCount.Add(new NetMemorialCount { Count = user.Memorial.Count });
-            response.Data.JukeboxCount = user.JukeboxBgm?.Count ?? 0;
         }
 
         await WriteDataAsync(response);
