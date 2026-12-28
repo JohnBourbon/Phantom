@@ -240,6 +240,7 @@ public class OverclockData
     public bool WasMainSeasonResetPopupChecked { get; set; } = true;
     public bool WasSubSeasonResetPopupChecked { get; set; } = true;
     public OverclockHighScoreData CurrentSeasonHighScore { get; set; } = new();
+    public Dictionary<int, OverclockHighScoreData> PreviousSeasonHighScores { get; set; } = [];
     public OverclockHighScoreData CurrentSubSeasonHighScore { get; set; } = new();
     public OverclockHighScoreData LatestOption { get; set; } = new();
     public OverclockRewardProgress? RewardProgress { get; set; }
