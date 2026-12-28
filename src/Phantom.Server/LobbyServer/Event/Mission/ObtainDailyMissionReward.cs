@@ -37,6 +37,9 @@ public class ObtainDailyMissionReward : LobbyMessage
             if (setting.OpenConditionDailyEventId != 0 && state.DailyEventJoinedAt == 0)
                 return reward;
 
+            if (request.EventId == AliceDiaryProgress.EventId)
+                AliceDiaryProgress.Sync(user, GameContext);
+
             var missions = data.DailyEventTable.Values
                 .Where(mission => mission.EventId == request.EventId)
                 .ToDictionary(mission => mission.Id);
@@ -178,7 +181,7 @@ public class ObtainDailyMissionReward : LobbyMessage
         if (mission.ConditionId != 0)
             triggers = triggers.Where(trigger => trigger.ConditionId == mission.ConditionId);
 
-        return mission.IsStack
+        return mission.IsStack && !AliceDiaryProgress.UsesHighestValue(mission)
             ? triggers.Sum(trigger => (long)trigger.Value) >= mission.ConditionValue
             : triggers.Any(trigger => trigger.Value >= mission.ConditionValue);
     }

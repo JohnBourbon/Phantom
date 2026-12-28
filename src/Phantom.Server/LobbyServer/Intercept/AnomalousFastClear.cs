@@ -1,3 +1,4 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Intercept;
@@ -40,7 +41,8 @@ public class AnomalousFastClear : LobbyMessage
             state = state with { QuickClears = batches };
             response.RewardList.AddRange(InterceptionMissionProgress.SaveAcceptedClear(
                 user, state, daily.InterceptionTickets - req.Count, req.Count, batch,
-                inventory => InterceptionRewards.Anomalous(inventory, req.InterceptAnomalousId, damage)));
+                inventory => InterceptionRewards.Anomalous(inventory, req.InterceptAnomalousId, damage),
+                (InterceptType.InterceptAnomalous, req.InterceptAnomalousId, damage)));
             response.DamageDealt = damage;
             response.TodayRemainingTickets = daily.InterceptionTickets;
         }

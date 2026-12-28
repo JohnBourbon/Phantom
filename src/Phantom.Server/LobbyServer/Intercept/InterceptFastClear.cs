@@ -1,3 +1,4 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Intercept;
@@ -44,7 +45,7 @@ public class FastClearInterceptData : LobbyMessage
             response.RewardList.AddRange(InterceptionMissionProgress.SaveAcceptedClear(
                 user, state with { QuickClears = batches }, daily.InterceptionTickets - req.Count, req.Count,
                 batch, inventory => InterceptionRewards.Regular(inventory, req.Intercept, req.InterceptId, damage),
-                req.Intercept));
+                ((InterceptType)req.Intercept, req.InterceptId, damage)));
         }
         else
         {
