@@ -391,7 +391,7 @@ public class RewardUtils
 
             if (cItem.ItemSubType == ItemSubType.ItemRandomBoxList)
             {
-                NetRewardData reward = NetUtils.UseLootBox(user, rewardId, rewardCount);
+                NetRewardData reward = NetUtils.RollLootBox(user, rewardId, rewardCount);
 
                 ret = NetUtils.MergeRewards([ret, reward], user);
             }

@@ -44,9 +44,11 @@ internal static class InterceptionMissionProgress
 
         var timestamp = TriggerModelNew.GetStoredTimestamp(DateTime.UtcNow);
         List<TriggerModelNew> triggers = [];
-        // Report each rewarded attempt in the same form as a manual clear.
+        // The Mission Pass and other clear objectives use InterceptStart in the catalog.
+        // Emit it at settlement so manual and quick clears each count once per attempt.
         for (int i = 0; i < rewards.Length; i++)
         {
+            triggers.Add(CreateTrigger(Trigger.InterceptStart));
             triggers.Add(CreateTrigger(Trigger.InterceptClear));
             if (interceptType is int type)
                 triggers.Add(CreateTrigger(type is 0 or 1

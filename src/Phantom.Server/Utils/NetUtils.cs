@@ -179,6 +179,9 @@ public class NetUtils
                 result.UserItems.Add(item);
             }
 
+            result.FavoriteItems.AddRange(reward.FavoriteItems);
+            result.UserFavoriteItems.AddRange(reward.UserFavoriteItems);
+
             foreach (NetPointData? item in reward.Point)
             {
                 result.Point.Add(item);
@@ -480,6 +483,13 @@ public class NetUtils
 
     public static NetRewardData UseLootBox(User user, int boxId, int count)
     {
+        var reward = RollLootBox(user, boxId, count);
+        JsonDb.Save();
+        return reward;
+    }
+
+    internal static NetRewardData RollLootBox(User user, int boxId, int count)
+    {
         ItemConsumeRecord? cItem = GameData.Instance.ConsumableItems.Where(x => x.Value.Id == boxId).FirstOrDefault().Value ?? throw new Exception("cannot find box Id " + boxId);
 
         if (cItem.UseType != ItemUseType.ItemRandomBox) throw new Exception("expected random box");
@@ -493,20 +503,12 @@ public class NetUtils
         for (int i = 0; i < count; i++)
         {
             ItemRandomRecord winningRecord = Rng.PickWeightedItem(probabilityEntries);
+            int amount = (int)Random.Shared.NextInt64(winningRecord.RewardValueMin, (long)winningRecord.RewardValueMax + 1);
 
-            Logging.WriteLine($"LootBox {boxId}: Won item - Type: {winningRecord.RewardType}, ID: {winningRecord.RewardId}, Value: {winningRecord.RewardValueMin}", LogType.Info);
+            Logging.WriteLine($"LootBox {boxId}: Won item - Type: {winningRecord.RewardType}, ID: {winningRecord.RewardId}, Value: {amount}", LogType.Info);
 
-            if (winningRecord.RewardValueMin != winningRecord.RewardValueMax)
-            {
-                Logging.WriteLine("TODO: RewardValueMax", LogType.Warning);
-            }
-
-            if (winningRecord.RewardType == RewardType.Currency)
-                RewardUtils.AddSingleCurrencyObject(user, ref ret, (CurrencyType)winningRecord.RewardId, winningRecord.RewardValueMin);
-            else
-                RewardUtils.AddSingleObject(user, ref ret, winningRecord.RewardId, winningRecord.RewardType, winningRecord.RewardValueMin);
+            RewardUtils.AddSingleObject(user, ref ret, winningRecord.RewardId, winningRecord.RewardType, amount);
         }
-        JsonDb.Save();
 
         return ret;
     }

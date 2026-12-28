@@ -1,7 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Models;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Intercept;
 
@@ -29,16 +28,8 @@ public class EnterInterceptData : LobbyMessage
                 {
                     Slots = InterceptionHistory.CaptureTeam(user, req.Intercept, req.TeamNumber)
                 };
-                var trigger = new TriggerModelNew
-                {
-                    UserId = user.ID,
-                    Type = Trigger.InterceptStart,
-                    Value = 1,
-                    CreatedAt = TriggerModelNew.GetStoredTimestamp(DateTime.UtcNow)
-                };
                 JsonDb.SaveInterception(user, state with { PendingNormalBattle = battle },
-                    daily.InterceptionTickets, triggers: [trigger]);
-                MessengerMessageCreator.OnTriggerAdded(user, trigger, logToConsole: false);
+                    daily.InterceptionTickets);
             }
         }
 
