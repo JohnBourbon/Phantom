@@ -21,14 +21,7 @@ internal static class InterceptionHistory
         if (slots.Length == 0 && request.AntiCheatBattleData is { } battleData)
             slots = CaptureSlots(user, battleData.Characters.Select(character => (character.Slot, character.Csn)));
 
-        var data = GameData.Instance;
-        int rewardGroup = battle.Type == 2
-            ? data.InterceptSpecial[battle.BossId].ConditionRewardGroup
-            : data.InterceptNormal[battle.BossId].ConditionRewardGroup;
-        // Each distinct damage threshold marks the start of a reward step.
-        int step = data.ConditionRewards.Values
-            .Where(row => row.Group == rewardGroup && row.ValueMin <= request.Damage)
-            .Select(row => row.ValueMin).Distinct().Count();
+        int step = InterceptionMissionProgress.GetRewardStep((InterceptType)battle.Type, battle.BossId, request.Damage);
 
         return [.. user.InterceptionHistory, new InterceptionClearHistory(
             battle.Type, battle.BossId, request.Damage, step, DateTime.UtcNow.Ticks, slots)];

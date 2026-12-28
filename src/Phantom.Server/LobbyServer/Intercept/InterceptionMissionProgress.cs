@@ -25,7 +25,7 @@ internal static class InterceptionMissionProgress
 
     public static NetInterceptSingleBattleReward[] SaveAcceptedClear(User user, InterceptionAttemptState attempts,
         int tickets, int count, string key, Func<User, NetInterceptSingleBattleReward> grantReward,
-        int? interceptType = null, InterceptionClearHistory[]? history = null)
+        (InterceptType Type, int BossId, long Damage) battle, InterceptionClearHistory[]? history = null)
     {
         // Stage inventory changes until the receipt, tickets and triggers can be saved together.
         User inventory = new()
@@ -50,10 +50,19 @@ internal static class InterceptionMissionProgress
         {
             triggers.Add(CreateTrigger(Trigger.InterceptStart));
             triggers.Add(CreateTrigger(Trigger.InterceptClear));
-            if (interceptType is int type)
-                triggers.Add(CreateTrigger(type is 0 or 1
-                    ? Trigger.InterceptNormalClearWithCondition
-                    : Trigger.InterceptSpecialClearWithCondition));
+        }
+
+        // The Diary asks for the achieved reward step in S or EX, including harder modes.
+        if (battle.Damage > 0 && battle.Type != InterceptType.InterceptNormalLevel1)
+        {
+            int step = GetRewardStep(battle.Type, battle.BossId, battle.Damage);
+            if (step > 0)
+            {
+                using var context = GameContext.CreateNew();
+                RecordBestStep(context, Trigger.InterceptNormalClearWithCondition, step);
+                if (battle.Type is InterceptType.InterceptSpecial or InterceptType.InterceptAnomalous)
+                    RecordBestStep(context, Trigger.InterceptSpecialClearWithCondition, step);
+            }
         }
 
         JsonDb.SaveInterception(user, attempts with { RewardReceipts = receipts }, tickets, inventory, [.. triggers], history);
@@ -62,13 +71,32 @@ internal static class InterceptionMissionProgress
 
         return rewards;
 
-        TriggerModelNew CreateTrigger(Trigger type) => new()
+        void RecordBestStep(GameContext context, Trigger type, int step)
+        {
+            if (!context.Triggers.Any(trigger => trigger.UserId == user.ID && trigger.Type == type &&
+                    trigger.ConditionId == 0 && trigger.Value >= step))
+                triggers.Add(CreateTrigger(type, step));
+        }
+
+        TriggerModelNew CreateTrigger(Trigger type, int value = 1) => new()
         {
             UserId = user.ID,
             Type = type,
-            Value = 1,
+            Value = value,
             CreatedAt = timestamp
         };
     }
 
+    internal static int GetRewardStep(InterceptType type, int bossId, long damage)
+    {
+        var data = GameData.Instance;
+        int group = type switch
+        {
+            InterceptType.InterceptAnomalous => data.InterceptAnomalous[bossId].ConditionRewardGroup,
+            InterceptType.InterceptSpecial => data.InterceptSpecial[bossId].ConditionRewardGroup,
+            _ => data.InterceptNormal[bossId].ConditionRewardGroup
+        };
+        return data.ConditionRewards.Values.Where(row => row.Group == group && row.ValueMin <= damage)
+            .Select(row => row.ValueMin).Distinct().Count();
+    }
 }

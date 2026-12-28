@@ -27,7 +27,7 @@ internal static class AliceDiaryProgress
 
             int bondLevel = user.BondInfo.Where(bond => bond.NameCode == AliceNameCode)
                 .Select(bond => bond.Lv).DefaultIfEmpty().Max();
-            Report(user, context, Trigger.CharacterAttractiveLevelMax, bondLevel, AliceNameCode);
+            ReportMaximum(user, context, Trigger.CharacterAttractiveLevelMax, bondLevel, AliceNameCode);
 
             for (int episode = 1; episode <= 5; episode++)
             {
@@ -41,8 +41,8 @@ internal static class AliceDiaryProgress
                 record.NameCode == AliceNameCode).ToArray();
             if (alice.Length != 0)
             {
-                Report(user, context, Trigger.AliceSkill1Level, alice.Max(character => character.Skill1Lvl));
-                Report(user, context, Trigger.AliceSkillBurstLevel, alice.Max(character => character.UltimateLevel));
+                ReportMaximum(user, context, Trigger.AliceSkill1Level, alice.Max(character => character.Skill1Lvl));
+                ReportMaximum(user, context, Trigger.AliceSkillBurstLevel, alice.Max(character => character.UltimateLevel));
                 var serials = alice.Select(character => (long)character.Csn).ToHashSet();
                 foreach (var collection in user.FavoriteItems.Where(item => serials.Contains(item.Csn)))
                     RecordCollection(user, context, collection);
@@ -56,6 +56,34 @@ internal static class AliceDiaryProgress
             {
                 if (progress.ReceivedFinalReward)
                     Report(user, context, Trigger.LostSectorClear, 1, sector);
+            }
+
+            var clears = user.InterceptionHistory;
+            ReportMaximum(user, context, Trigger.InterceptNormalClearWithCondition,
+                clears.Where(clear => clear.Type >= (int)InterceptType.InterceptNormalLevel2)
+                    .Select(clear => clear.Step).DefaultIfEmpty().Max());
+            ReportMaximum(user, context, Trigger.InterceptSpecialClearWithCondition,
+                clears.Where(clear => clear.Type >= (int)InterceptType.InterceptSpecial)
+                    .Select(clear => clear.Step).DefaultIfEmpty().Max());
+
+            var chapters = GameData.Instance.SimulationRoomChapterTable;
+            var completedChapterIds = context.Triggers.Where(trigger => trigger.UserId == user.ID &&
+                trigger.Type == Trigger.SimulationRoomClearCount1Only && trigger.Value > 0)
+                .Select(trigger => trigger.ConditionId).Distinct().ToArray();
+            var highestChapter = completedChapterIds.Select(id => chapters.GetValueOrDefault(id))
+                .OfType<SimulationRoomChapterRecord>()
+                .OrderByDescending(chapter => chapter.DifficultyId).ThenByDescending(chapter => chapter.Chapter)
+                .FirstOrDefault();
+            if (highestChapter != null)
+            {
+                foreach (var mission in GameData.Instance.DailyEventTable.Values.Where(mission =>
+                             mission.EventId == EventId && mission.Trigger == Trigger.SimulationRoomClearCount1Only))
+                {
+                    if (chapters.TryGetValue(mission.ConditionId, out var required) &&
+                        (highestChapter.DifficultyId > required.DifficultyId ||
+                         (highestChapter.DifficultyId == required.DifficultyId && highestChapter.Chapter >= required.Chapter)))
+                        Report(user, context, mission.Trigger, 1, mission.ConditionId);
+                }
             }
         }
     }
@@ -114,7 +142,7 @@ internal static class AliceDiaryProgress
                 return;
 
             Report(user, context, Trigger.AliceEquipCollectionItemSR, 1);
-            Report(user, context, Trigger.AliceEquipCollectionItemLevel, item.Lv);
+            ReportMaximum(user, context, Trigger.AliceEquipCollectionItemLevel, item.Lv);
         }
     }
 
@@ -129,5 +157,18 @@ internal static class AliceDiaryProgress
             .Sum(trigger => (long)trigger.Value);
         if (reported < total)
             user.AddTrigger(type, (int)(total - reported), conditionId);
+    }
+
+    internal static bool UsesHighestValue(DailyEventRecord mission) =>
+        mission.EventId == EventId && mission.Trigger is
+            Trigger.AliceSkill1Level or Trigger.AliceSkillBurstLevel or Trigger.AliceEquipCollectionItemLevel or
+            Trigger.CharacterAttractiveLevelMax or Trigger.InterceptNormalClearWithCondition or
+            Trigger.InterceptSpecialClearWithCondition;
+
+    private static void ReportMaximum(User user, GameContext context, Trigger type, int value, int conditionId = 0)
+    {
+        if (value > 0 && !context.Triggers.Any(trigger => trigger.UserId == user.ID &&
+                trigger.Type == type && trigger.ConditionId == conditionId && trigger.Value >= value))
+            user.AddTrigger(type, value, conditionId);
     }
 }

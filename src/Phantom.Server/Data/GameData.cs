@@ -137,6 +137,10 @@ public class GameData
 
     [LoadRecord("FieldItemTable.json", "Id")]
     public readonly Dictionary<int, FieldItemRecord> FieldItems = [];
+    [LoadRecord("MemorialMemoryTable.json", "MemorialMemoryId")]
+    public readonly Dictionary<int, MemorialMemoryRecord> MemorialMemoryTable = [];
+    [LoadRecord("MemorialSeriesTable.json", "MemorialSeriesId")]
+    public readonly Dictionary<int, MemorialSeriesRecord> MemorialSeriesTable = [];
     [LoadRecord("DispatchTable.json", "Id")]
     public readonly Dictionary<int, DispatchRecord> DispatchTable = [];
     [LoadRecord("DispatchResetTable.json", "Id")]

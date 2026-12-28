@@ -39,10 +39,7 @@ public class ClearStage : LobbyMessage
 
     public static ResClearStage CompleteStage(User user, int StageId, bool forceCompleteScenarios = false, bool recordMainQuest = true)
     {
-        ResClearStage response = new()
-        {
-            OutpostTimeRewardBuff = new()
-        };
+        ResClearStage response = new();
         CampaignStageRecord clearedStage = GameData.Instance.GetStageData(StageId) ?? throw new Exception("cleared stage cannot be null");
 
         string stageMapId = GameData.Instance.GetMapIdFromChapter(clearedStage.ChapterId, clearedStage.ChapterMod);
@@ -145,6 +142,10 @@ public class ClearStage : LobbyMessage
                 {
                     response.OutpostBattle = new NetOutpostBattleLevel() { IsLevelUp = false, Exp = user.OutpostBattleLevel.Exp, Level = user.OutpostBattleLevel.Level };
                 }
+
+                // The client refreshes its cached case preview when Outpost progress is sent.
+                response.OutpostTimeRewardBuff = new();
+                response.OutpostTimeRewardBuff.TimeRewardBuffs.AddRange(NetUtils.GetOutpostTimeReward(user));
             }
         }
 

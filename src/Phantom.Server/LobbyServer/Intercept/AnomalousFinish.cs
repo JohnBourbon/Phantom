@@ -1,3 +1,4 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Intercept;
@@ -45,7 +46,8 @@ public class FinishAnomalousIntercept : LobbyMessage
             };
             reward = InterceptionMissionProgress.SaveAcceptedClear(
                 user, state, daily.InterceptionTickets - 1, 1, receiptKey,
-                inventory => InterceptionRewards.Anomalous(inventory, req.InterceptAnomalousId, req.DamageDealt))[0];
+                inventory => InterceptionRewards.Anomalous(inventory, req.InterceptAnomalousId, req.DamageDealt),
+                (InterceptType.InterceptAnomalous, req.InterceptAnomalousId, req.DamageDealt))[0];
         }
 
         return new()

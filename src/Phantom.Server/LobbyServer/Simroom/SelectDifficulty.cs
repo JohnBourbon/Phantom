@@ -74,7 +74,14 @@ public class SelectDifficulty : LobbyMessage
         if (overclock)
         {
             if (season.CurrentSeasonHighScore.Season != calendar.Season)
-                season.CurrentSeasonHighScore = new OverclockHighScoreData();
+            {
+                var previousScore = season.CurrentSeasonHighScore;
+                if (previousScore.Season > 0 && previousScore.OptionLevel > 0)
+                    season.PreviousSeasonHighScores[previousScore.Season] = previousScore;
+
+                season.CurrentSeasonHighScore = season.PreviousSeasonHighScores.GetValueOrDefault(calendar.Season)
+                    ?? new OverclockHighScoreData();
+            }
             if (season.CurrentSubSeasonHighScore.Season != calendar.Season ||
                 season.CurrentSubSeasonHighScore.SubSeason != calendar.SubSeason)
                 season.CurrentSubSeasonHighScore = new OverclockHighScoreData();

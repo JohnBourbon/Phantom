@@ -1,3 +1,4 @@
+using Phantom.Server.Data;
 using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.Intercept;
@@ -60,7 +61,7 @@ public class ClearInterceptData : LobbyMessage
         response.Reward = InterceptionMissionProgress.SaveAcceptedClear(
             user, state, daily.InterceptionTickets - 1, 1, receiptKey,
             inventory => InterceptionRewards.Regular(inventory, battle.Type, battle.BossId, req.Damage),
-            req.Damage > 0 ? battle.Type : null,
+            ((InterceptType)battle.Type, battle.BossId, req.Damage),
             req.Damage > 0 ? InterceptionHistory.Append(user, battle, req) : null)[0];
         response.TicketCount = daily.InterceptionTickets;
         return response;
