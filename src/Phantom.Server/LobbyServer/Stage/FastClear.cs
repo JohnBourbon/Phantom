@@ -30,12 +30,12 @@ public class FastClear : LobbyMessage
             OutpostBattle = rsp.OutpostBattle,
             OutpostBattleLevelReward = rsp.OutpostBattleLevelReward,
             StageClearReward = rsp.StageClearReward,
-            UserLevelUpReward = rsp.UserLevelUpReward,
-            OutpostTimeRewardBuff = new()
+            UserLevelUpReward = rsp.UserLevelUpReward
         };
 
         if (rsp.OutpostTimeRewardBuff != null)
         {
+            response.OutpostTimeRewardBuff = new();
             response.OutpostTimeRewardBuff.TimeRewardBuffs.AddRange(rsp.OutpostTimeRewardBuff.TimeRewardBuffs);
         }
 
