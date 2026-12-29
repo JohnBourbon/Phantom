@@ -233,7 +233,8 @@ public class NetUtils
     internal static long GetOutpostCaseRewardAmount(User user, CurrencyType type, int durationSeconds)
     {
         var defense = GameData.Instance.OutpostBattle[user.OutpostBattleLevel.Level];
-        long rate = GetOutpostTimeRewardRate(defense, type, academyBonus: 0);
+        int academyBonus = user.GetOutpostAcademyBuffs().GetTotalPercentages(type);
+        long rate = GetOutpostTimeRewardRate(defense, type, academyBonus);
         return (long)(rate * (decimal)durationSeconds / (60 * OutpostTimeRewardRateScale));
     }
 
