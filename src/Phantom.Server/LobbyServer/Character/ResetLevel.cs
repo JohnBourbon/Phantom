@@ -1,6 +1,5 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
-using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Character;
 
@@ -9,72 +8,76 @@ public class ResetLevel : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqCharacterGrowReset req = await ReadData<ReqCharacterGrowReset>();
-        User user = GetUser();
-        ResCharacterGrowReset response = new();
-        Dictionary<int, CharacterLevelRecord> data = GameData.Instance.GetCharacterLevelUpData();
-
-        foreach (CharacterModel item in user.Characters.ToArray())
-        {
-            if (item.Csn == req.Csn)
-            {
-                if (item.Level == 1)
-                {
-                    Logging.WriteLine("Character level is already 1 - cannot reset", LogType.WarningAntiCheat);
-                    return;
-                }
-                if (item.Level == 200)
-                {
-                    Logging.WriteLine("Character level is 200 - cannot reset", LogType.WarningAntiCheat);
-                    return;
-                }
-
-                int requiredCredit = 0;
-                int requiredBattleData = 0;
-                int requiredCoreDust = 0;
-                for (int i = 1; i < item.Level; i++)
-                {
-                    CharacterLevelRecord levelUpData = data[i];
-                    requiredCredit += levelUpData.Gold;
-                    requiredBattleData += levelUpData.CharacterExp;
-                    requiredCoreDust += levelUpData.CharacterExp2;
-                }
-
-                user.AddCurrency(CurrencyType.Gold, requiredCredit);
-                user.AddCurrency(CurrencyType.CharacterExp, requiredBattleData);
-                user.AddCurrency(CurrencyType.CharacterExp2, requiredCoreDust);
-                item.Level = 1;
-
-                response.Character = new()
-                {
-                    CostumeId = item.CostumeId,
-                    Csn = item.Csn,
-                    Lv = item.Level,
-                    Skill1Lv = item.Skill1Lvl,
-                    Skill2Lv = item.Skill2Lvl,
-                    UltiSkillLv = item.UltimateLevel,
-                    Grade = item.Grade,
-                    Tid = item.Tid
-                };
-                List<CharacterModel> highestLevelCharacters = [.. user.Characters.OrderByDescending(x => x.Level).Take(5)];
-
-                response.SynchroLv = highestLevelCharacters.Last().Level;
-
-                foreach (CharacterModel? c in highestLevelCharacters)
-                {
-                    response.SynchroStandardCharacters.Add(c.Csn);
-                }
-
-                foreach (KeyValuePair<CurrencyType, long> currency in user.Currency)
-                {
-                    response.Currencies.Add(new NetUserCurrencyData() { Type = (int)currency.Key, Value = currency.Value });
-                }
-
-                break;
-            }
-        }
-        JsonDb.Save();
+        var request = await ReadData<ReqCharacterGrowReset>();
+        var user = GetUser();
+        ResCharacterGrowReset response;
+        lock (user)
+            response = Reset(user, request.Csn);
 
         await WriteDataAsync(response);
+    }
+
+    private static ResCharacterGrowReset Reset(User user, long csn)
+    {
+        var character = user.GetCharacterBySerialNumber(csn)
+            ?? throw new BadHttpRequestException("Invalid character for level reset.");
+        int oldLevel = character.Level;
+        if (oldLevel >= 200)
+            throw new BadHttpRequestException("This character's level cannot be reset.");
+
+        if (oldLevel > 1)
+        {
+            var data = GameData.Instance.GetCharacterLevelUpData();
+            long credit = 0;
+            long battleData = 0;
+            long coreDust = 0;
+            for (int level = 1; level < oldLevel; level++)
+            {
+                if (!data.TryGetValue(level, out var cost))
+                    throw new BadHttpRequestException("Missing character level reset cost.");
+                credit += cost.Gold;
+                battleData += cost.CharacterExp;
+                coreDust += cost.CharacterExp2;
+            }
+
+            var oldCurrency = user.Currency;
+            user.Currency = new(oldCurrency);
+            try
+            {
+                user.AddCurrency(CurrencyType.Gold, credit);
+                user.AddCurrency(CurrencyType.CharacterExp, battleData);
+                user.AddCurrency(CurrencyType.CharacterExp2, coreDust);
+                character.Level = 1;
+                JsonDb.Save();
+            }
+            catch
+            {
+                character.Level = oldLevel;
+                user.Currency = oldCurrency;
+                throw;
+            }
+        }
+
+        // There are no slot updates in the reset response. Keep registrations even at level 1.
+        var response = new ResCharacterGrowReset
+        {
+            Character = new NetUserCharacterDefaultData
+            {
+                CostumeId = character.CostumeId,
+                Csn = character.Csn,
+                Lv = character.Level,
+                Skill1Lv = character.Skill1Lvl,
+                Skill2Lv = character.Skill2Lvl,
+                UltiSkillLv = character.UltimateLevel,
+                Grade = character.Grade,
+                Tid = character.Tid
+            },
+            SynchroLv = user.GetSynchroLevel()
+        };
+        response.SynchroStandardCharacters.AddRange(user.GetSynchroStandardCharacters()
+            .Select(standard => (long)standard.Csn));
+        response.Currencies.AddRange(user.Currency.Select(currency =>
+            new NetUserCurrencyData { Type = (int)currency.Key, Value = currency.Value }));
+        return response;
     }
 }

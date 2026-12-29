@@ -43,10 +43,7 @@ public class UnregisterSynchroDevice : LobbyMessage
                         response.Slot = new NetSynchroSlot() { AvailableRegisterAt = item.AvailableAt, Csn = item.CharacterSerialNumber, Slot = item.Slot };
 
                         response.IsSynchro = false;
-                        List<CharacterModel> highestLevelCharacters = [.. user.Characters.OrderByDescending(x => x.Level).Take(5)];
-
-
-                        foreach (CharacterModel? item2 in highestLevelCharacters)
+                        foreach (var item2 in user.GetSynchroStandardCharacters())
                         {
                             response.SynchroStandardCharacters.Add(item2.Csn);
                         }

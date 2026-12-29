@@ -76,7 +76,7 @@ public class User
     {
         int academySlots = GetAcademyRewards(LessonType.SynchroDevice)
             .Sum(reward => Math.Max(0, reward.LessonRewardValue));
-        bool changed = ClearInactiveSynchroSlots();
+        bool changed = false;
         var existingSlots = SynchroSlots.Where(slot => slot.Slot > 0).Select(slot => slot.Slot).ToHashSet();
         if (!SynchroSlotCountMigrated)
         {
@@ -641,32 +641,15 @@ public class User
         if (csn == 0)
             return false;
 
-        return (SynchroSlots.Any(slot => slot.CharacterSerialNumber == csn) && GetSynchroLevel() > 1) ||
+        return SynchroSlots.Any(slot => slot.CharacterSerialNumber == csn) ||
             (SynchroDeviceUpgraded && SynchroFoundationCharacters.Any(id => id == csn));
-    }
-
-    internal bool ClearInactiveSynchroSlots()
-    {
-        if (SynchroDeviceUpgraded || GetSynchroLevel() > 1)
-            return false;
-
-        bool changed = false;
-        foreach (var slot in SynchroSlots)
-        {
-            if (slot.CharacterSerialNumber == 0)
-                continue;
-
-            slot.CharacterSerialNumber = 0;
-            changed = true;
-        }
-
-        return changed;
     }
 
     internal bool TryRegisterSynchro(SynchroSlot slot, long csn)
     {
-        if (GetSynchroLevel() <= 1 || slot.CharacterSerialNumber != 0 ||
-            GetCharacterBySerialNumber(csn) == null || GetSynchro(csn))
+        if (slot.CharacterSerialNumber != 0 || slot.AvailableAt > DateTime.UtcNow.Ticks ||
+            GetCharacterBySerialNumber(csn) == null || GetSynchro(csn) ||
+            GetSynchroStandardCharacters().Any(character => character.Csn == csn))
             return false;
 
         slot.CharacterSerialNumber = csn;
@@ -686,23 +669,30 @@ public class User
     }
     internal int GetCharacterLevel(int csn, int characterLevel)
     {
-        return GetSynchro(csn) ? GetSynchroLevel() : characterLevel;
+        return GetSynchro(csn) ? Math.Max(characterLevel, GetSynchroLevel()) : characterLevel;
     }
+
+    internal CharacterModel[] GetSynchroStandardCharacters()
+    {
+        if (SynchroDeviceUpgraded && SynchroFoundationCharacters.Count > 0)
+            return SynchroFoundationCharacters.Select(csn => GetCharacterBySerialNumber(csn))
+                .OfType<CharacterModel>().ToArray();
+
+        var registered = SynchroSlots.Select(slot => slot.CharacterSerialNumber).ToHashSet();
+        return Characters.Where(character => !registered.Contains(character.Csn))
+            .OrderByDescending(character => character.Level)
+            .ThenByDescending(character => character.GetLevelCap())
+            .ThenByDescending(character => Math.Min(character.Grade, 3))
+            .Take(5)
+            .ToArray();
+    }
+
     internal int GetSynchroLevel()
     {
         if (SynchroDeviceUpgraded)
             return SynchroDeviceLevel;
-        var highestLevelCharacters = Characters.OrderByDescending(x => x.Level).Take(5).ToList();
-
-
-        if (highestLevelCharacters.Count > 0)
-        {
-            return highestLevelCharacters.Last().Level;
-        }
-        else
-        {
-            return 1;
-        }
+        var standard = GetSynchroStandardCharacters();
+        return standard.Length == 5 ? standard[^1].Level : 1;
     }
 
     internal int GetMaxAttractiveLevel(int nameCode)

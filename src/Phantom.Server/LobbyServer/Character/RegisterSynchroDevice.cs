@@ -22,7 +22,7 @@ public class RegisterSynchroDevice : LobbyMessage
                     Csn = slot.CharacterSerialNumber,
                     CostumeId = targetCharacter.CostumeId,
                     Grade = targetCharacter.Grade,
-                    Lv = user.GetSynchroLevel(),
+                    Lv = targetCharacter.Level,
                     Skill1Lv = targetCharacter.Skill1Lvl,
                     Skill2Lv = targetCharacter.Skill2Lvl,
                     Tid = targetCharacter.Tid,

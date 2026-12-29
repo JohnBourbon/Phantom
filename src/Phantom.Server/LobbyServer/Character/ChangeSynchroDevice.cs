@@ -14,7 +14,7 @@ public class ChangeSynchroDevice : LobbyMessage
 
         lock (user)
         {
-            var foundation = user.Characters.OrderByDescending(character => character.Level).Take(5).ToArray();
+            var foundation = user.GetSynchroStandardCharacters();
             if (!user.SynchroDeviceUpgraded && foundation.Length == 5 &&
                 foundation.All(character => character.Level == 200))
             {

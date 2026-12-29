@@ -37,6 +37,14 @@ public class CharacterModel
     public int Skill2Lvl { get; set; } = 1;
     public int Grade { get; set; } = 0;
     public bool IsMainForce { get; set; } = false;
+
+    internal int GetLevelCap()
+    {
+        var data = GameData.Instance;
+        return data.CharacterTable.TryGetValue(Tid, out var record) &&
+            data.GradeCoreTable.TryGetValue(record.GradeCoreId, out var grade) && grade.MaxLevel > 0
+                ? Math.Min(200, grade.MaxLevel) : 200;
+    }
 }
 public class MainQuestData
 {

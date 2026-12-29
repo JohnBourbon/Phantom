@@ -7,14 +7,14 @@ public class SynchroRegisterOneClick : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqSynchroRegisterOneClick req = await ReadData<ReqSynchroRegisterOneClick>();
-        User user = GetUser();
-        ResSynchroRegisterOneClick response = new();
+        var request = await ReadData<ReqSynchroRegisterOneClick>();
+        var user = GetUser();
+        var response = new ResSynchroRegisterOneClick { IsSynchro = true };
 
         lock (user)
         {
             bool changed = false;
-            foreach (NetOneClickSlot requested in req.Slots)
+            foreach (var requested in request.Slots)
             {
                 var slot = user.SynchroSlots.FirstOrDefault(entry => entry.Slot == requested.Slot);
                 if (slot != null)
@@ -23,32 +23,32 @@ public class SynchroRegisterOneClick : LobbyMessage
 
             if (changed)
                 JsonDb.Save();
-        }
 
-        foreach (SynchroSlot slot in user.SynchroSlots)
-        {
-            response.Slots.Add(new NetSynchroSlot() { Slot = slot.Slot, AvailableRegisterAt = slot.AvailableAt, Csn = slot.CharacterSerialNumber });
-        }
-
-        foreach (SynchroSlot slot in user.SynchroSlots)
-        {
-            if (slot.CharacterSerialNumber == 0) continue;
-            CharacterModel? character = user.GetCharacterBySerialNumber(slot.CharacterSerialNumber);
-            if (character == null) continue;
-            response.Characters.Add(new NetUserCharacterDefaultData()
+            foreach (var slot in user.SynchroSlots.OrderBy(slot => slot.Slot))
             {
-                Csn = character.Csn,
-                CostumeId = character.CostumeId,
-                Grade = character.Grade,
-                Lv = user.GetSynchroLevel(),
-                Skill1Lv = character.Skill1Lvl,
-                Skill2Lv = character.Skill2Lvl,
-                Tid = character.Tid,
-                UltiSkillLv = character.UltimateLevel
-            });
-        }
+                response.Slots.Add(new NetSynchroSlot
+                {
+                    Slot = slot.Slot,
+                    AvailableRegisterAt = slot.AvailableAt,
+                    Csn = slot.CharacterSerialNumber
+                });
 
-        response.IsSynchro = true;
+                if (user.GetCharacterBySerialNumber(slot.CharacterSerialNumber) is not { } character)
+                    continue;
+
+                response.Characters.Add(new NetUserCharacterDefaultData
+                {
+                    Csn = character.Csn,
+                    CostumeId = character.CostumeId,
+                    Grade = character.Grade,
+                    Lv = character.Level,
+                    Skill1Lv = character.Skill1Lvl,
+                    Skill2Lv = character.Skill2Lvl,
+                    Tid = character.Tid,
+                    UltiSkillLv = character.UltimateLevel
+                });
+            }
+        }
 
         await WriteDataAsync(response);
     }

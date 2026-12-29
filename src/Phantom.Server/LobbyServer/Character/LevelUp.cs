@@ -58,11 +58,9 @@ public class LevelUp : LobbyMessage
                     Grade = item.Grade,
                     Tid = item.Tid
                 };
-                List<CharacterModel> highestLevelCharacters = [.. user.Characters.OrderByDescending(x => x.Level).Take(5)];
-
                 response.SynchroLv = user.GetSynchroLevel();
 
-                foreach (CharacterModel? c in highestLevelCharacters)
+                foreach (var c in user.GetSynchroStandardCharacters())
                 {
                     response.SynchroStandardCharacters.Add(c.Csn);
                 }

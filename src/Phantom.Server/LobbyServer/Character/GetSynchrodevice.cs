@@ -20,7 +20,7 @@ public class GetSynchrodevice : LobbyMessage
                 JsonDb.Save();
 
             var synchro = response.Synchro;
-            foreach (var character in user.Characters.OrderByDescending(character => character.Level).Take(5))
+            foreach (var character in user.GetSynchroStandardCharacters())
             {
                 synchro.StandardCharacters.Add(new NetUserCharacterData
                 {

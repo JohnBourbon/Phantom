@@ -55,9 +55,17 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
 
         lock (user)
         {
-            if (user.ClearInactiveSynchroSlots())
+            if (user.EnsureSynchroSlots())
                 JsonDb.Save();
             HarmonyCubeSnapshot.AddTo(user, response.HarmonyCubes, response.ArenaHarmonyCubes);
+            response.SynchroLv = user.GetSynchroLevel();
+            response.SynchroStandardCharacters.AddRange(user.GetSynchroStandardCharacters()
+                .Select(character => (long)character.Csn));
+
+            foreach (CharacterModel item in user.Characters)
+            {
+                response.Character.Add(new NetUserCharacterData() { Default = new() { Csn = item.Csn, Skill1Lv = item.Skill1Lvl, Skill2Lv = item.Skill2Lvl, CostumeId = item.CostumeId, Lv = item.Level, Grade = item.Grade, Tid = item.Tid, UltiSkillLv = item.UltimateLevel }, IsSynchro = user.GetSynchro(item.Csn) });
+            }
         }
 
         // Every diorama (SD lobby) is owned.
@@ -70,11 +78,6 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
             response.Currency.Add(new NetUserCurrencyData() { Type = (int)item.Key, Value = item.Value });
         }
 
-        foreach (CharacterModel item in user.Characters)
-        {
-            response.Character.Add(new NetUserCharacterData() { Default = new() { Csn = item.Csn, Skill1Lv = item.Skill1Lvl, Skill2Lv = item.Skill2Lvl, CostumeId = item.CostumeId, Lv = user.GetCharacterLevel(item.Csn, item.Level), Grade = item.Grade, Tid = item.Tid, UltiSkillLv = item.UltimateLevel }, IsSynchro = user.GetSynchro(item.Csn) });
-        }
-
         foreach (NetUserItemData item in NetUtils.GetUserItems(user))
         {
             response.Items.Add(item);
@@ -83,14 +86,6 @@ public class LobbyController(IUserService UserService, GameContext db) : Control
         // Add squad data if there are characters
         if (user.Characters.Count > 0)
         {
-            List<CharacterModel> highestLevelCharacters = [.. user.Characters.OrderByDescending(x => x.Level).Take(5)];
-            response.SynchroLv = user.GetSynchroLevel();
-
-            foreach (CharacterModel? item in highestLevelCharacters)
-            {
-                response.SynchroStandardCharacters.Add(item.Csn);
-            }
-
             foreach (KeyValuePair<int, NetUserTeamData> teamInfo in user.UserTeams)
                 response.TypeTeams.Add(teamInfo.Value);
         }
