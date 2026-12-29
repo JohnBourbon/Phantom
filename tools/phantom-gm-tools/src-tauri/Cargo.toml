@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Phantom GM desktop control panel and game activator"
 authors = ["Phantom"]
 edition = "2021"
-license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
+license = "AGPL-3.0-only"
 
 [features]
 # Tauri's release switch: without it `tauri::is_dev()` is true and the webview navigates to
