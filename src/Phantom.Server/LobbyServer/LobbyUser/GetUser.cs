@@ -21,8 +21,14 @@ public class GetUser : LobbyMessage
         response.Gsn = GuildService.FindMembership(user.ID)?.Number ?? 0;
         response.ResetHour = JsonDb.Instance.ResetHourUtcTime;
         response.OutpostBattleTime = battleTime;
-        response.OutpostBattleLevel = user.OutpostBattleLevel;
         response.IsSimple = req.IsSimple;
+
+        // A user refresh replaces the client's Outpost level and cached case rates together.
+        lock (user)
+        {
+            response.OutpostBattleLevel = user.OutpostBattleLevel.Clone();
+            response.TimeRewardBuffs.AddRange(NetUtils.GetOutpostTimeReward(user));
+        }
 
         foreach (KeyValuePair<CurrencyType, long> item in user.Currency)
         {

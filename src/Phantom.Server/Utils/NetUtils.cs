@@ -228,36 +228,30 @@ public class NetUtils
         return user.GetOutpostAcademyBuffs().GetTotalPercentages(type) / 100.0;
     }
 
-    public static long GetOutpostRewardAmount(User user, CurrencyType type, double mins, bool includeBoost)
+    private const int OutpostTimeRewardRateScale = 10_000;
+
+    internal static long GetOutpostCaseRewardAmount(User user, CurrencyType type, int durationSeconds)
     {
-        OutpostBattleRecord battleData = GameData.Instance.OutpostBattle[user.OutpostBattleLevel.Level];
+        var defense = GameData.Instance.OutpostBattle[user.OutpostBattleLevel.Level];
+        long rate = GetOutpostTimeRewardRate(defense, type, academyBonus: 0);
+        return (long)(rate * (decimal)durationSeconds / (60 * OutpostTimeRewardRateScale));
+    }
 
-        int value = 0;
-        double ratio = 0;
-        double boost = 1.0;
-        if (includeBoost)
-            boost += CalculateBoostValueForOutpost(user, type);
-
-        switch (type)
+    private static long GetOutpostTimeRewardRate(OutpostBattleRecord defense, CurrencyType type, int academyBonus)
+    {
+        var (value, minutesRatio) = type switch
         {
-            case CurrencyType.CharacterExp2:
-                value = battleData.CharacterExp2;
-                ratio = 1;
-                break;
-            case CurrencyType.CharacterExp:
-                value = battleData.CharacterExp1;
-                ratio = 3;
-                break;
-            case CurrencyType.Gold:
-                value = battleData.Credit;
-                ratio = 3;
-                break;
-            case CurrencyType.UserExp:
-                value = battleData.UserExp;
-                ratio = 1;
-                break;
-        }
-        return CalcOutpostRewardAmount(value, ratio, boost, mins);
+            CurrencyType.Gold => (defense.Credit, 3),
+            CurrencyType.CharacterExp => (defense.CharacterExp1, 3),
+            CurrencyType.UserExp => (defense.UserExp, 1),
+            CurrencyType.CharacterExp2 => (defense.CharacterExp2, 1),
+            _ => throw new ArgumentOutOfRangeException(nameof(type))
+        };
+
+        // NetTimeReward uses units of 1/10,000 currency per minute.
+        // Keep the existing case multiplier and round only at the protocol's precision.
+        decimal multiplier = (10_100m + academyBonus) / OutpostTimeRewardRateScale;
+        return (long)decimal.Round((decimal)value * minutesRatio * multiplier, MidpointRounding.AwayFromZero);
     }
 
     private static long GetOutpostRewardAmount(User user, CurrencyType type, double mins, bool includeBoost, double ratio)
@@ -379,65 +373,36 @@ public class NetUtils
 
     internal static List<NetTimeReward> GetOutpostTimeReward(User user)
     {
-        List<NetTimeReward> res = [];
-
-        // NetTimeRewardBuff
-        // FunctionType: 1: value increase, 2: percentage increase
-        // Tid: Outpost building ID
-
+        var defense = GameData.Instance.OutpostBattle[user.OutpostBattleLevel.Level];
         var academyBuffs = user.GetOutpostAcademyBuffs();
+        return
+        [
+            CreateRate(2, CurrencyType.CharacterExp),
+            CreateRate(1, CurrencyType.Gold),
+            CreateRate(3, CurrencyType.UserExp),
+            CreateRate(4, CurrencyType.CharacterExp2)
+        ];
 
-        NetTimeReward goldBuff = new()
+        NetTimeReward CreateRate(int useId, CurrencyType currency)
         {
-            UseId = 1,
-            ValuePerMinAfterBuff = GetOutpostRewardAmount(user, CurrencyType.Gold, 1, true) * 10000,
-            ValuePerMinBeforeBuff = GetOutpostRewardAmount(user, CurrencyType.Gold, 1, false) * 10000
-        };
-        foreach (int item in academyBuffs.CreditPercentages)
-        {
-            goldBuff.Buffs.Add(new NetTimeRewardBuff() { Tid = 22401, FunctionType = 2, SourceType = OutpostBuffSourceType.TacticAcademy, Value = item });
+            var rate = new NetTimeReward
+            {
+                UseId = useId,
+                ValuePerMinBeforeBuff = GetOutpostTimeRewardRate(defense, currency, academyBonus: 0),
+                ValuePerMinAfterBuff = GetOutpostTimeRewardRate(defense, currency, academyBuffs.GetTotalPercentages(currency))
+            };
+            foreach (int percentage in academyBuffs.GetPercentages(currency))
+            {
+                rate.Buffs.Add(new NetTimeRewardBuff
+                {
+                    Tid = 22401,
+                    FunctionType = 2,
+                    SourceType = OutpostBuffSourceType.TacticAcademy,
+                    Value = percentage
+                });
+            }
+            return rate;
         }
-
-
-        NetTimeReward battleDataBuff = new()
-        {
-            UseId = 2,
-            ValuePerMinAfterBuff = GetOutpostRewardAmount(user, CurrencyType.CharacterExp, 1, true) * 10000,
-            ValuePerMinBeforeBuff = GetOutpostRewardAmount(user, CurrencyType.CharacterExp, 1, false) * 10000
-        };
-        foreach (int item in academyBuffs.BattleDataPercentages)
-        {
-            battleDataBuff.Buffs.Add(new NetTimeRewardBuff() { Tid = 22401, FunctionType = 2, SourceType = OutpostBuffSourceType.TacticAcademy, Value = item });
-        }
-
-        NetTimeReward xpBuff = new()
-        {
-            UseId = 3,
-            ValuePerMinAfterBuff = GetOutpostRewardAmount(user, CurrencyType.UserExp, 1, true) * 10000,
-            ValuePerMinBeforeBuff = GetOutpostRewardAmount(user, CurrencyType.UserExp, 1, false) * 10000
-        };
-        foreach (int item in academyBuffs.UserExpPercentages)
-        {
-            xpBuff.Buffs.Add(new NetTimeRewardBuff() { Tid = 22401, FunctionType = 2, SourceType = OutpostBuffSourceType.TacticAcademy, Value = item });
-        }
-
-        NetTimeReward coredustBuff = new()
-        {
-            UseId = 4,
-            ValuePerMinAfterBuff = GetOutpostRewardAmount(user, CurrencyType.CharacterExp2, 60, true) * 100,
-            ValuePerMinBeforeBuff = GetOutpostRewardAmount(user, CurrencyType.CharacterExp2, 60, false) * 100
-        };
-        foreach (int item in academyBuffs.CoreDustPercentages)
-        {
-            coredustBuff.Buffs.Add(new NetTimeRewardBuff() { Tid = 22401, FunctionType = 2, SourceType = OutpostBuffSourceType.TacticAcademy, Value = item });
-        }
-
-        res.Add(battleDataBuff);
-        res.Add(goldBuff);
-        res.Add(xpBuff);
-        res.Add(coredustBuff);
-
-        return res;
     }
 
     private static NetWholeTeamSlot? LookupCharacter(User user, long csn, int slot)
