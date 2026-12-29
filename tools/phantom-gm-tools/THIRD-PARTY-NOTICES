@@ -6,6 +6,9 @@ Phantom GM Tools' own code is licensed under the PolyForm Noncommercial
 License 1.0.0. See LICENSE in this directory. The Phantom server is
 licensed under AGPL-3.0. See LICENSE at the repository root.
 
+Third-party materials are subject to their
+respective terms below:
+
 libsodium (ISC)
 ---------------
 
