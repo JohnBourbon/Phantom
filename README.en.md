@@ -166,6 +166,7 @@ npm run tauri:build
 
 - The Phantom server is based in part on code from [EpinelPS](https://github.com/EpinelPS/EpinelPS). Thanks to the EpinelPS team and contributors.
 
-## License
+## Licenses
 
-Phantom is released under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [`LICENSE`](LICENSE).
+- **Phantom server** — [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)
+- **Phantom GM Tools** — [PolyForm Noncommercial License 1.0.0](tools/phantom-gm-tools/LICENSE)

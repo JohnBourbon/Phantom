@@ -168,4 +168,5 @@ npm run tauri:build
 
 ## 许可证
 
-Phantom 根据 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布。详见 [`LICENSE`](LICENSE)。
+- **Phantom 服务器** — [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)
+- **Phantom GM Tools** — [PolyForm Noncommercial License 1.0.0](tools/phantom-gm-tools/LICENSE)
