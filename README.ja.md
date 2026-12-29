@@ -162,8 +162,10 @@ npm run tauri:build
 
 ---
 
+## クレジット
+
+- Phantom のサーバーは、[EpinelPS](https://github.com/EpinelPS/EpinelPS) のコードを一部ベースにしています。EpinelPS の開発チームとコントリビューターの皆さんに感謝します。
+
 ## ライセンス
 
-Phantom は **PolyForm Noncommercial License 1.0.0** で公開されています（[`LICENSE`](LICENSE) を参照）。
-
-個人利用、研究、趣味のプロジェクト、その他の非商用目的での利用は許可されています。**商用利用**（ソフトウェアの販売、有料製品への同梱、有料サービスでの運用）には作者の書面による許可が必要です。
+Phantom は **GNU Affero General Public License v3.0（AGPL-3.0）** の下で公開されています。詳細は [`LICENSE`](LICENSE) を参照してください。

@@ -162,8 +162,10 @@ npm run tauri:build
 
 ---
 
+## 致谢
+
+- Phantom 服务器的部分代码基于 [EpinelPS](https://github.com/EpinelPS/EpinelPS)。感谢 EpinelPS 团队及其贡献者。
+
 ## 许可证
 
-Phantom 采用 **PolyForm Noncommercial License 1.0.0** 发布（见 [`LICENSE`](LICENSE)）。
-
-允许个人使用、研究、业余项目及任何其他非商业用途。**任何商业用途**（出售本软件、将其捆绑进付费产品或用于付费服务）都需要获得作者的书面许可。
+Phantom 根据 **GNU Affero General Public License v3.0（AGPL-3.0）** 发布。详见 [`LICENSE`](LICENSE)。
