@@ -156,12 +156,12 @@ export default function NoRootPanel(props: {
         {tr('Se instala encima y conserva tu cuenta y los datos descargados. Dentro de la app puedes jugar sin internet y actualizar el servidor desde GitHub.')}
       </p>
       <p class="text-[11px] text-ice-500 leading-relaxed">
-        {tr('El APK se descarga de GitHub, se unen sus partes y se comprueba su SHA-256 antes de instalarlo.')}
+        {tr('El APK se descarga del servidor de Phantom, se unen sus partes y se comprueba su SHA-256 antes de instalarlo.')}
       </p>
 
       <div class="flex flex-wrap gap-2 pt-2 border-t border-white/[0.06]">
         <button class="primary-button" disabled={busy() || !props.serial || status()?.app === 'official'} onClick={downloadInstall}>
-          <Download size={14} /> {phantom() ? tr('Actualizar desde GitHub') : tr('Descargar e instalar')}
+          <Download size={14} /> {phantom() ? tr('Actualizar Phantom') : tr('Descargar e instalar')}
         </button>
         <button class="secondary-button" disabled={busy() || !props.serial || !apk() || status()?.app === 'official'} onClick={install}>
           <Upload size={14} /> {phantom() ? tr('Actualizar en el teléfono') : tr('Instalar en el teléfono')}

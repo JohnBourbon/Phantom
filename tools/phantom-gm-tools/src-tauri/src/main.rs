@@ -619,7 +619,7 @@ fn android_noroot_install(
     result.map(str::to_string)
 }
 
-/// Downloads the Phantom APK published on GitHub, joins its parts and checks its SHA-256.
+/// Downloads the Phantom APK published on Cloudflare R2, joins its parts and checks its SHA-256.
 #[tauri::command]
 async fn android_noroot_download(job: State<'_, PhoneJob>) -> Result<android_noroot::DownloadInfo, String> {
     use std::sync::atomic::Ordering;

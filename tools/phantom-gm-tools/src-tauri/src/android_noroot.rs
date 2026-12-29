@@ -13,7 +13,7 @@ use std::time::Duration;
 const PACKAGE: &str = "com.proximabeta.nikke";
 const PHONE_APK: &str = "/sdcard/Download/Phantom-NIKKE.apk";
 const PHONE_COPIES: &str = "/sdcard/Download/Phantom";
-const MANIFEST: &str = "manifest.json";
+const MANIFEST_URL: &str = "https://pub-9146ae50d77e41a2b1a2004af9f2b190.r2.dev/phantom/manifest.json";
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -286,110 +286,69 @@ fn http() -> Result<reqwest::Client, String> {
         .map_err(|e| format!("No se pudo preparar la descarga: {e}"))
 }
 
-/// Finds the newest GitHub release that carries a Phantom APK: `manifest.json` plus its parts.
+/// Fetches the APK manifest published on Cloudflare R2.
 async fn fetch_plan(client: &reqwest::Client) -> Result<Plan, String> {
-    let url = format!(
-        "https://api.github.com/repos/{}/releases?per_page=100",
-        crate::updater::REPO
-    );
+    const BAD: &str = "El servidor del APK devolvió un manifiesto inválido.";
     let resp = client
-        .get(url)
-        .header("Accept", "application/vnd.github+json")
+        .get(MANIFEST_URL)
         .send()
         .await
-        .map_err(|_| "No se pudo consultar GitHub. Vuelve a intentarlo.".to_string())?;
-    if resp.status().as_u16() == 403 {
-        return Err("GitHub limitó las consultas. Vuelve a intentarlo más tarde.".to_string());
-    }
+        .map_err(|_| "No se pudo consultar el servidor del APK. Vuelve a intentarlo.".to_string())?;
     if !resp.status().is_success() {
-        return Err("No se pudo consultar GitHub. Vuelve a intentarlo.".to_string());
+        return Err("No se pudo consultar el servidor del APK. Vuelve a intentarlo.".to_string());
     }
-    let releases: Vec<serde_json::Value> = resp
+    let manifest: serde_json::Value = resp
         .json()
         .await
-        .map_err(|_| "No se pudo consultar GitHub. Vuelve a intentarlo.".to_string())?;
-    for release in releases {
-        let Some(assets) = release["assets"].as_array() else {
-            continue;
+        .map_err(|_| BAD.to_string())?;
+    if manifest["package"].as_str().is_some_and(|p| p != PACKAGE) {
+        return Err("El APK publicado no es de Phantom.".to_string());
+    }
+    let Some(apk_file) = manifest["apk"]["fileName"].as_str() else {
+        return Err(BAD.to_string());
+    };
+    let Some(apk_size) = manifest["apk"]["size"].as_u64() else {
+        return Err(BAD.to_string());
+    };
+    let Some(apk_sha) = manifest["apk"]["sha256"].as_str() else {
+        return Err(BAD.to_string());
+    };
+    let Some(parts) = manifest["parts"].as_array() else {
+        return Err(BAD.to_string());
+    };
+    if parts.is_empty() || !safe_name(apk_file) {
+        return Err(BAD.to_string());
+    }
+    let mut list = Vec::new();
+    for p in parts {
+        let (Some(file), Some(size), Some(sha), Some(url)) = (
+            p["fileName"].as_str(),
+            p["size"].as_u64(),
+            p["sha256"].as_str(),
+            p["url"].as_str(),
+        ) else {
+            return Err(BAD.to_string());
         };
-        let asset_url = |name: &str| -> Option<String> {
-            assets
-                .iter()
-                .find(|a| a["name"].as_str() == Some(name))
-                .and_then(|a| a["browser_download_url"].as_str())
-                .map(str::to_string)
-        };
-        let Some(manifest_url) = asset_url(MANIFEST) else {
-            continue;
-        };
-        let Ok(resp) = client.get(manifest_url).send().await else {
-            continue;
-        };
-        if !resp.status().is_success() {
-            continue;
+        if !safe_name(file) || !url.starts_with("https://") {
+            return Err(BAD.to_string());
         }
-        let Ok(text) = resp.text().await else {
-            continue;
-        };
-        let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) else {
-            continue;
-        };
-        if manifest["package"].as_str().is_some_and(|p| p != PACKAGE) {
-            continue;
-        }
-        let Some(apk_file) = manifest["apk"]["fileName"].as_str() else {
-            continue;
-        };
-        let Some(apk_size) = manifest["apk"]["size"].as_u64() else {
-            continue;
-        };
-        let Some(apk_sha) = manifest["apk"]["sha256"].as_str() else {
-            continue;
-        };
-        let Some(parts) = manifest["parts"].as_array() else {
-            continue;
-        };
-        if parts.is_empty() || !safe_name(apk_file) {
-            continue;
-        }
-        let mut list = Vec::new();
-        let mut ok = true;
-        for p in parts {
-            let (Some(file), Some(size), Some(sha)) = (
-                p["fileName"].as_str(),
-                p["size"].as_u64(),
-                p["sha256"].as_str(),
-            ) else {
-                ok = false;
-                break;
-            };
-            if !safe_name(file) {
-                ok = false;
-                break;
-            }
-            let Some(url) = asset_url(file) else {
-                ok = false;
-                break;
-            };
-            list.push(Part {
-                file: file.to_string(),
-                size,
-                sha: sha.to_string(),
-                url,
-            });
-        }
-        if !ok || list.iter().map(|p| p.size).sum::<u64>() != apk_size {
-            continue;
-        }
-        return Ok(Plan {
-            game_version: manifest["gameVersion"].as_str().unwrap_or("?").to_string(),
-            apk_file: apk_file.to_string(),
-            apk_size,
-            apk_sha: apk_sha.to_string(),
-            parts: list,
+        list.push(Part {
+            file: file.to_string(),
+            size,
+            sha: sha.to_string(),
+            url: url.to_string(),
         });
     }
-    Err("No hay ningún APK de Phantom sin root publicado en GitHub.".to_string())
+    if list.iter().map(|p| p.size).sum::<u64>() != apk_size {
+        return Err(BAD.to_string());
+    }
+    Ok(Plan {
+        game_version: manifest["gameVersion"].as_str().unwrap_or("?").to_string(),
+        apk_file: apk_file.to_string(),
+        apk_size,
+        apk_sha: apk_sha.to_string(),
+        parts: list,
+    })
 }
 
 fn report(state: &UpdaterState, plan: &Plan, done: u64, total: u64, next: &mut u64) {
@@ -409,9 +368,9 @@ fn report(state: &UpdaterState, plan: &Plan, done: u64, total: u64, next: &mut u
     }
 }
 
-/// Downloads the Phantom APK published on GitHub, joins its parts and checks its SHA-256.
+/// Downloads the Phantom APK published on Cloudflare R2, joins its parts and checks its SHA-256.
 pub async fn download(state: &UpdaterState) -> Result<DownloadInfo, String> {
-    state.push("• Buscando la última versión de Phantom en GitHub...");
+    state.push("• Buscando la última versión de Phantom...");
     let client = http()?;
     let plan = fetch_plan(&client).await?;
     let dir = apks_dir()?;
