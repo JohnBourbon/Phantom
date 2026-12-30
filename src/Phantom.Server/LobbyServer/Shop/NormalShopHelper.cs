@@ -52,13 +52,16 @@ public static class NormalShopHelper
     private static ContentsShopRecord SelectShopTier(User user, IEnumerable<ContentsShopRecord> shops)
     {
         var first = shops.MinBy(shop => shop.Id)!;
-        if (first.ShopCategory != ShopCategoryType.ShopNormal)
+        if (!UsesCampaignShopTiers(first.ShopCategory))
             return first;
 
         return shops.Where(shop => shop.StageId <= 0 || user.IsStageCompleted(shop.StageId))
             .OrderByDescending(shop => shop.StageId).ThenBy(shop => shop.Id)
             .FirstOrDefault() ?? first;
     }
+
+    private static bool UsesCampaignShopTiers(ShopCategoryType category) =>
+        category is ShopCategoryType.ShopNormal or ShopCategoryType.ShopPvP;
 
     private static NetShopProductData BuildContentsShopData(User user, ContentsShopRecord shop, bool reroll = false)
     {
@@ -85,9 +88,10 @@ public static class NormalShopHelper
         bool automaticRenewal = state.NextRenewAt > 0 && state.NextRenewAt <= now.Ticks;
         // Infrastructure Core stage 20 grants one extra free reset for the Common Shop.
         bool isCommonShop = shop.ShopCategory == ShopCategoryType.ShopNormal;
-        bool tierChanged = isCommonShop && (state.ShopTid != 0 ? state.ShopTid != shop.Id :
-            state.ProductIdsByOrder.Values.Any(id => GameData.Instance.ContentsShopProductTable.TryGetValue(id, out var row) &&
-                row.BundleId != shop.BundleId));
+        bool tierChanged = UsesCampaignShopTiers(shop.ShopCategory) &&
+            (state.ShopTid != 0 ? state.ShopTid != shop.Id :
+                state.ProductIdsByOrder.Values.Any(id => GameData.Instance.ContentsShopProductTable.TryGetValue(id, out var row) &&
+                    row.BundleId != shop.BundleId));
         state.ShopTid = shop.Id;
         int freeRenewLimit = isCommonShop && user.InfraCoreLvl >= 20 ? 2 : 1;
         if (automaticRenewal && isCommonShop)
@@ -103,6 +107,8 @@ public static class NormalShopHelper
             state.DiscountPercentByOrder = null;
             if (manualReroll && (!automaticRenewal || isCommonShop))
                 state.RenewCount++;
+            if (shop.ShopCategory == ShopCategoryType.ShopPvP)
+                JsonDb.Save();
         }
 
         int? freeCreditOrder = GetFreeCreditOrder(category, state);
