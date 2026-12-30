@@ -1,4 +1,4 @@
-using Google.Protobuf.WellKnownTypes;
+using Phantom.Server.Data;
 
 namespace Phantom.Server.LobbyServer.Arena;
 
@@ -7,17 +7,16 @@ public class GetArena : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqGetArena req = await ReadData<ReqGetArena>();
-        User user = GetUser();
-
-        ResGetArena response = new()
+        await ReadData<ReqGetArena>();
+        var user = GetUser();
+        int defenseType = (int)TeamType.ArenaDefense;
+        await WriteDataAsync(new ResGetArena
         {
-            ArenaCount = UnavailableArena.RookiePlayCount,
-            BanInfo = new NetArenaBanInfo() { Description = "Not Implemented", StartAt = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow), EndAt = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow.AddYears(10)) },
-            User = new NetArenaData() { User = LobbyHandler.CreateWholeUserDataFromDbUser(user) }
-        };
-
-
-        await WriteDataAsync(response);
+            Server = ArenaOverview.ServerId,
+            User = ArenaOverview.Player(user),
+            DefenseTeam = user.UserTeams.GetValueOrDefault(defenseType)?.Clone()
+                ?? new NetUserTeamData { Type = defenseType },
+            Schedules = { ArenaOverview.RookieSeason(DateTime.UtcNow) }
+        });
     }
 }

@@ -9,19 +9,21 @@ public class PermanentContent : LobbyMessage
     protected override async Task HandleAsync()
     {
         await ReadData<ReqPermanentContentBadgeData>();
-        _ = GetUser();
-
-        ResPermanentContentBadgeData response = new();
-        response.ChampionArenaBadgeData = UnavailableArena.ChampionBadge();
-        response.SoloRaidMuseumBadgeData = new();
-        // The Arena entrance and its parent Ark badge use the content entry time
-        // separately from the unlock notices for the individual Arena modes.
-        response.ContentEnterTimes.Add(new NetContentEnterTimeData
+        var user = GetUser();
+        var response = new ResPermanentContentBadgeData
         {
-            ContentType = NetEnteredContentType.Arena,
-            EnteredAt = Timestamp.FromDateTime(DateTime.UtcNow)
-        });
-
+            ChampionArenaBadgeData = ArenaOverview.Champion(DateTime.UtcNow),
+            SoloRaidMuseumBadgeData = new()
+        };
+        lock (user)
+        {
+            if (user.ArenaOverviewEnteredUtc is { } enteredAt)
+                response.ContentEnterTimes.Add(new NetContentEnterTimeData
+                {
+                    ContentType = NetEnteredContentType.Arena,
+                    EnteredAt = Timestamp.FromDateTime(DateTime.SpecifyKind(enteredAt, DateTimeKind.Utc))
+                });
+        }
         await WriteDataAsync(response);
     }
 }

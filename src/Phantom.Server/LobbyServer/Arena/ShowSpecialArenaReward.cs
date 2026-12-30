@@ -1,4 +1,4 @@
-using Google.Protobuf.WellKnownTypes;
+using Phantom.Server.Data;
 
 namespace Phantom.Server.LobbyServer.Arena;
 
@@ -7,13 +7,17 @@ public class ShowSpecialArenaReward : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqShowSpecialArenaReward req = await ReadData<ReqShowSpecialArenaReward>();
-
-        ResShowSpecialArenaReward response = new()
+        await ReadData<ReqShowSpecialArenaReward>();
+        var user = GetUser();
+        var reward = new NetRewardData
         {
-            IsBan = true,
-            BanInfo = new NetArenaBanInfo() { Description = "Not Implemented", StartAt = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow), EndAt = Timestamp.FromDateTimeOffset(DateTimeOffset.UtcNow.AddYears(10)) }
+            Currency = { new NetCurrencyData
+            {
+                Type = (int)CurrencyType.ArenaChip,
+                FinalValue = user.GetCurrencyVal(CurrencyType.ArenaChip)
+            } },
+            Point = { new NetPointData { Tid = (int)PointType.ArenaSpecialPoint } }
         };
-        await WriteDataAsync(response);
+        await WriteDataAsync(new ResShowSpecialArenaReward { Reward = reward });
     }
 }

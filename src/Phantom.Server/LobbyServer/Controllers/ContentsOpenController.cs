@@ -40,20 +40,7 @@ public class ContentsOpen(IUserService db) : Controller
             JsonDb.Save();
         }
 
-        var unlocks = new Dictionary<int, UnlockData>(user.ContentsOpenUnlocked);
-        // Ark can surface both the mode unlocks and the separate Quick Battle unlocks.
-        Data.ContentsOpen[] arenaNotices =
-        [
-            Data.ContentsOpen.Arena,
-            Data.ContentsOpen.SpecialArena,
-            Data.ContentsOpen.ChampionArena,
-            Data.ContentsOpen.ArenaQuickBattle,
-            Data.ContentsOpen.SpecialArenaQuickBattle
-        ];
-        foreach (var content in arenaNotices)
-            unlocks[(int)content] = new(true, true);
-
-        foreach (KeyValuePair<int, UnlockData> item in unlocks.OrderBy(x => x.Key))
+        foreach (KeyValuePair<int, UnlockData> item in user.ContentsOpenUnlocked.OrderBy(x => x.Key))
         {
             response.ContentsOpenUnlockInfoList.Add(new NetContentsOpenUnlockInfo()
             {
