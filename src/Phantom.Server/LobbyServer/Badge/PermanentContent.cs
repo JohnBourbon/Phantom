@@ -1,3 +1,6 @@
+using Google.Protobuf.WellKnownTypes;
+using Phantom.Server.LobbyServer.Arena;
+
 namespace Phantom.Server.LobbyServer.Badge;
 
 [GameRequest("/badge/permanentcontent")]
@@ -5,18 +8,22 @@ public class PermanentContent : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqPermanentContentBadgeData req = await ReadData<ReqPermanentContentBadgeData>();
-        User user = GetUser();
-
-        ResPermanentContentBadgeData response = new();
-        response.ChampionArenaBadgeData = new();
-        response.SoloRaidMuseumBadgeData = new();
-        response.ChampionArenaBadgeData.Schedule = new();
-        response.ChampionArenaBadgeData.NextSchedule = new();
-        response.ChampionArenaBadgeData.ChampionArenaContentsState = ChampionArenaContentsState.SeasonClosed;
-        response.ChampionArenaBadgeData.CurrentOrLastSeasonStartAt = new();
-        // TODO
-
+        await ReadData<ReqPermanentContentBadgeData>();
+        var user = GetUser();
+        var response = new ResPermanentContentBadgeData
+        {
+            ChampionArenaBadgeData = ArenaOverview.Champion(DateTime.UtcNow),
+            SoloRaidMuseumBadgeData = new()
+        };
+        lock (user)
+        {
+            if (user.ArenaOverviewEnteredUtc is { } enteredAt)
+                response.ContentEnterTimes.Add(new NetContentEnterTimeData
+                {
+                    ContentType = NetEnteredContentType.Arena,
+                    EnteredAt = Timestamp.FromDateTime(DateTime.SpecifyKind(enteredAt, DateTimeKind.Utc))
+                });
+        }
         await WriteDataAsync(response);
     }
 }

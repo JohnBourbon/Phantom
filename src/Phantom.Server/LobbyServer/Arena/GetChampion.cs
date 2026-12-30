@@ -5,15 +5,15 @@ public class GetChampion : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        ReqGetChampionArena req = await ReadData<ReqGetChampionArena>();
-
-        ResGetChampionArena response = new()
+        await ReadData<ReqGetChampionArena>();
+        _ = GetUser();
+        var badge = ArenaOverview.Champion(DateTime.UtcNow);
+        await WriteDataAsync(new ResGetChampionArena
         {
-            Schedule = new NetChampionArenaSchedule()
-        };
-
-        // TODO
-
-        await WriteDataAsync(response);
+            Group = 1,
+            ChampionArenaContentsState = badge.ChampionArenaContentsState,
+            Schedule = badge.Schedule.Clone(),
+            BadgeData = badge
+        });
     }
 }

@@ -13,6 +13,7 @@ public class GetUser : LobbyMessage
         ReqGetUserData req = await ReadData<ReqGetUserData>();
         ResGetUserData response = new();
         User user = GetUser();
+        user.ResetDataIfNeeded();
 
         var battleTime = NetUtils.GetOutpostBattleTime(DateTime.UtcNow - user.BattleTime);
 

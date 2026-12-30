@@ -54,6 +54,9 @@ public class User
     public DateTime BanEnd { get; set; }
     public int BanId { get; set; } = 0;
     public DateTime LastReset { get; set; } = DateTime.MinValue;
+    public DateTime? ArenaOverviewEnteredUtc { get; set; }
+    public DateOnly LastArenaVoucherGrantDay { get; set; }
+    public DateOnly ArenaVoucherSeasonStartDay { get; set; }
     public DailySupportUsage SupportUsage { get; set; } = new();
     public DateTime LastWeeklyReset { get; set; } = DateTime.MinValue;
     public int TriggerHistoryVersion { get; set; }
@@ -869,6 +872,31 @@ public class User
     {
         DateTime now = DateTime.UtcNow;
         bool needsSave = ResetWeeklyMissions(GetWeeklyMissionResetTime(now), now);
+        int arenaVouchers = JsonDb.Instance.DailyArenaExchangeVouchers;
+        var day = GetDailyMissionDay(now);
+        if (arenaVouchers > 0 && LastArenaVoucherGrantDay < day)
+        {
+            AddCurrency(CurrencyType.ArenaChip, arenaVouchers);
+            LastArenaVoucherGrantDay = day;
+            needsSave = true;
+        }
+        int seasonVouchers = JsonDb.Instance.ArenaSeasonExchangeVouchers;
+        if (seasonVouchers > 0)
+        {
+            const int seasonLengthDays = 14;
+            if (ArenaVoucherSeasonStartDay == default)
+            {
+                ArenaVoucherSeasonStartDay = day;
+                needsSave = true;
+            }
+            int completedSeasons = (day.DayNumber - ArenaVoucherSeasonStartDay.DayNumber) / seasonLengthDays;
+            if (completedSeasons > 0)
+            {
+                AddCurrency(CurrencyType.ArenaChip, (long)completedSeasons * seasonVouchers);
+                ArenaVoucherSeasonStartDay = ArenaVoucherSeasonStartDay.AddDays(completedSeasons * seasonLengthDays);
+                needsSave = true;
+            }
+        }
         if (InfraCoreExp > 0)
         {
             int correctLvl = GameData.Instance.GetInfraCoreLev(InfraCoreExp);
