@@ -188,12 +188,14 @@ public sealed record CashShopReceipt(string ProductId, int ListTid, byte[] Rewar
 
 public class NormalShopState
 {
+    public int ShopTid { get; set; }
     public int RenewCount { get; set; }
     public long RenewAt { get; set; }
     public long NextRenewAt { get; set; }
     public Dictionary<int, int> ProductIdsByOrder { get; set; } = [];
     public Dictionary<int, int> BuyCountsByOrder { get; set; } = [];
     public Dictionary<int, int> PinnedBuyCounts { get; set; } = [];
+    public Dictionary<int, int>? DiscountPercentByOrder { get; set; }
 }
 
 public class SynchroSlot

@@ -25,10 +25,12 @@ public static class NormalShopHelper
                      // Several records describe later unlock stages of the same category.
                      // The client stores one ShopCategoryData per ShopCategoryType.
                      .GroupBy(s => s.ShopCategory)
-                     .Select(g => g.OrderBy(s => s.Id).First())
+                     .Select(g => SelectShopTier(user, g))
                      .OrderBy(s => s.Id))
         {
-            var data = BuildContentsShopData(user, shop);
+            NetShopProductData data;
+            lock (user)
+                data = BuildContentsShopData(user, shop);
             if (data.List.Count > 0)
                 result.Add(data);
         }
@@ -38,12 +40,24 @@ public static class NormalShopHelper
 
     public static NetShopProductData GetShopData(User user, int shopCategory, bool reroll = false)
     {
-        var shop = GameData.Instance.ContentsShopTable.Values.FirstOrDefault(s =>
-            s.ShopType == ShopType.MainShop && (int)s.ShopCategory == shopCategory);
-        if (shop == null)
+        var shops = GameData.Instance.ContentsShopTable.Values.Where(s =>
+            s.ShopType == ShopType.MainShop && (int)s.ShopCategory == shopCategory).ToArray();
+        if (shops.Length == 0)
             return new NetShopProductData { ShopCategory = shopCategory };
 
-        return BuildContentsShopData(user, shop, reroll);
+        lock (user)
+            return BuildContentsShopData(user, SelectShopTier(user, shops), reroll);
+    }
+
+    private static ContentsShopRecord SelectShopTier(User user, IEnumerable<ContentsShopRecord> shops)
+    {
+        var first = shops.MinBy(shop => shop.Id)!;
+        if (first.ShopCategory != ShopCategoryType.ShopNormal)
+            return first;
+
+        return shops.Where(shop => shop.StageId <= 0 || user.IsStageCompleted(shop.StageId))
+            .OrderByDescending(shop => shop.StageId).ThenBy(shop => shop.Id)
+            .FirstOrDefault() ?? first;
     }
 
     private static NetShopProductData BuildContentsShopData(User user, ContentsShopRecord shop, bool reroll = false)
@@ -71,18 +85,37 @@ public static class NormalShopHelper
         bool automaticRenewal = state.NextRenewAt > 0 && state.NextRenewAt <= now.Ticks;
         // Infrastructure Core stage 20 grants one extra free reset for the Common Shop.
         bool isCommonShop = shop.ShopCategory == ShopCategoryType.ShopNormal;
+        bool tierChanged = isCommonShop && (state.ShopTid != 0 ? state.ShopTid != shop.Id :
+            state.ProductIdsByOrder.Values.Any(id => GameData.Instance.ContentsShopProductTable.TryGetValue(id, out var row) &&
+                row.BundleId != shop.BundleId));
+        state.ShopTid = shop.Id;
         int freeRenewLimit = isCommonShop && user.InfraCoreLvl >= 20 ? 2 : 1;
         if (automaticRenewal && isCommonShop)
             state.RenewCount = 0;
-        if (reroll || automaticRenewal || state.ProductIdsByOrder.Count == 0)
+        if (reroll || automaticRenewal || tierChanged || state.ProductIdsByOrder.Count == 0)
         {
             RollProducts(shop, state, reroll && state.ProductIdsByOrder.Count > 0);
-            state.BuyCountsByOrder.Clear();
+            if (!tierChanged || reroll || automaticRenewal)
+                state.BuyCountsByOrder.Clear();
             if (automaticRenewal) state.PinnedBuyCounts.Clear();
             state.RenewAt = GetRenewAt(shop, now);
             state.NextRenewAt = GetNextRenewAt(shop, now);
+            state.DiscountPercentByOrder = null;
             if (manualReroll && (!automaticRenewal || isCommonShop))
                 state.RenewCount++;
+        }
+
+        int? freeCreditOrder = GetFreeCreditOrder(category, state);
+        if (isCommonShop && state.DiscountPercentByOrder == null)
+        {
+            state.DiscountPercentByOrder = [];
+            foreach (var (order, productId) in state.ProductIdsByOrder)
+            {
+                if (order != freeCreditOrder &&
+                    GameData.Instance.ContentsShopProductTable.TryGetValue(productId, out var product))
+                    state.DiscountPercentByOrder.Add(order, RollDiscountPercent(product.DiscountProbId));
+            }
+            JsonDb.Save();
         }
 
         var result = new NetShopProductData
@@ -99,7 +132,9 @@ public static class NormalShopHelper
         {
             if (!GameData.Instance.ContentsShopProductTable.TryGetValue(selection.Value, out var product))
                 continue;
-            result.List.Add(CreateProductInfo(product, state.BuyCountsByOrder.GetValueOrDefault(product.ProductOrder)));
+            int discount = isCommonShop ? state.DiscountPercentByOrder?.GetValueOrDefault(selection.Key) ?? 0 : 0;
+            result.List.Add(CreateProductInfo(product, state.BuyCountsByOrder.GetValueOrDefault(selection.Key),
+                selection.Key == freeCreditOrder, discount));
         }
         if (isMileage)
         {
@@ -110,23 +145,63 @@ public static class NormalShopHelper
         return result;
     }
 
-    private static NetShopProductInfoData CreateProductInfo(ContentsShopProductRecord product, int buyCount)
+    private static int? GetFreeCreditOrder(int category, NormalShopState state)
+    {
+        if (category != (int)ShopCategoryType.ShopNormal)
+            return null;
+
+        return state.ProductIdsByOrder
+            .Where(entry => GameData.Instance.ContentsShopProductTable.TryGetValue(entry.Value, out var product) &&
+                IsCredit(product))
+            .Select(entry => (int?)entry.Key).Min();
+    }
+
+    private static bool IsCredit(ContentsShopProductRecord product) =>
+        product.GoodsType == RewardType.Currency && product.GoodsId == (int)CurrencyType.Gold;
+
+    private static int RollDiscountPercent(int groupId)
+    {
+        if (groupId <= 0)
+            return 0;
+
+        var options = GameData.Instance.ShopDiscountProbTable.Values
+            .Where(option => option.GroupId == groupId && option.ApplicationProb > 0).ToArray();
+        long weight = options.Sum(option => (long)option.ApplicationProb);
+        if (weight == 0)
+            return 0;
+
+        long roll = Random.Shared.NextInt64(weight);
+        foreach (var option in options)
+        {
+            roll -= option.ApplicationProb;
+            if (roll < 0)
+                return Math.Clamp(option.DiscountRate > 100 ? option.DiscountRate / 100 : option.DiscountRate, 0, 100);
+        }
+        return 0;
+    }
+
+    private static int GetEffectivePrice(int basePrice, int discount, bool free) =>
+        free ? 0 : (int)((long)basePrice * (100 - discount) / 100);
+
+    private static NetShopProductInfoData CreateProductInfo(ContentsShopProductRecord product, int buyCount,
+        bool free = false, int discount = 0)
     {
         // The client uses the response's goods and price fields to render product cards.
         return new NetShopProductInfoData
         {
             Order = product.ProductOrder,
             ProductId = product.Id,
-            BuyLimitCount = product.IsLimit ? product.BuyLimitCount : 0,
+            BuyLimitCount = free ? 1 : product.IsLimit ? product.BuyLimitCount : 0,
             BuyCount = buyCount,
             GoodsType = (int)product.GoodsType,
             GoodsId = product.GoodsId,
             GoodsValue = product.GoodsValue,
             PriceType = (int)product.PriceType,
             PriceId = product.PriceId,
-            PriceValue = product.PriceValue,
-            DiscountedPrice = product.PriceValue,
-            IsLimit = product.IsLimit,
+            PriceValue = free ? 0 : product.PriceValue,
+            DiscountedPrice = GetEffectivePrice(product.PriceValue, discount, free),
+            Discount = discount,
+            IsLimit = free || product.IsLimit,
             BundleId = product.BundleId,
             ProductProb = product.ProductProb,
             DiscountProbId = product.DiscountProbId,
@@ -137,7 +212,7 @@ public static class NormalShopHelper
     private static long GetRenewAt(ContentsShopRecord shop, DateTime now)
     {
         if (shop.RenewType == RenewType.None) return 0;
-        return now.Date.Ticks;
+        return GetRenewalBoundary(shop, now).Ticks;
     }
 
     private static long GetNextRenewAt(ContentsShopRecord shop, DateTime now)
@@ -154,8 +229,14 @@ public static class NormalShopHelper
             _ => 0
         };
 
-        return days == 0 ? 0 : now.Date.AddDays(days).Ticks;
+        return days == 0 ? 0 : GetRenewalBoundary(shop, now).AddDays(days).Ticks;
     }
+
+    private static DateTime GetRenewalBoundary(ContentsShopRecord shop, DateTime now) =>
+        shop.ShopCategory == ShopCategoryType.ShopNormal && shop.RenewType == RenewType.AutoDay
+            ? User.GetDailyMissionDay(now).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+                .AddHours(JsonDb.Instance.ResetHourUtcTime)
+            : now.Date;
 
     public static bool TryGetSelectedProduct(User user, int shopCategory, int order, int productId,
         out ContentsShopProductRecord? product, out NormalShopState? state)
@@ -207,7 +288,7 @@ public static class NormalShopHelper
         if (requests.Count == 0 || requests.Any(x => x.Quantity <= 0))
             return false;
 
-        var resolved = new List<(PurchaseRequest Request, ContentsShopProductRecord Product, NormalShopState State, bool Pinned)>();
+        var resolved = new List<(PurchaseRequest Request, ContentsShopProductRecord Product, NormalShopState State, bool Pinned, int Price)>();
         foreach (var request in requests)
         {
             // Active banner rate-up units (Mileage shop only)
@@ -217,10 +298,13 @@ public static class NormalShopHelper
                 var pinnedState = user.NormalShopStates[shopCategory];
                 pinnedState.PinnedBuyCounts ??= [];
                 int pinnedCount = pinnedState.PinnedBuyCounts.GetValueOrDefault(pinnedProduct.Id);
-                if (pinnedCount + request.Quantity > pinnedProduct.BuyLimitCount)
+                long pending = resolved.Where(entry => entry.Pinned && entry.Product.Id == pinnedProduct.Id)
+                    .Sum(entry => (long)entry.Request.Quantity);
+                if (pinnedCount + pending + request.Quantity > pinnedProduct.BuyLimitCount)
                     return false;
 
-                resolved.Add((request with { Order = pinnedProduct.ProductOrder }, pinnedProduct, pinnedState, true));
+                resolved.Add((request with { Order = pinnedProduct.ProductOrder }, pinnedProduct, pinnedState, true,
+                    pinnedProduct.PriceValue));
                 continue;
             }
 
@@ -231,20 +315,25 @@ public static class NormalShopHelper
             int actualOrder = state.ProductIdsByOrder.First(x => x.Value == product.Id).Key;
             var normalizedRequest = request with { Order = actualOrder };
             int currentBuyCount = state.BuyCountsByOrder.GetValueOrDefault(actualOrder);
-            if (product.IsLimit && currentBuyCount + normalizedRequest.Quantity > product.BuyLimitCount)
+            bool free = actualOrder == GetFreeCreditOrder(shopCategory, state);
+            long pendingAtOrder = resolved.Where(entry => !entry.Pinned && entry.Request.Order == actualOrder)
+                .Sum(entry => (long)entry.Request.Quantity);
+            if ((free || product.IsLimit) && currentBuyCount + pendingAtOrder + request.Quantity > (free ? 1 : product.BuyLimitCount))
                 return false;
 
-            resolved.Add((normalizedRequest, product, state, false));
+            int discount = shopCategory == (int)ShopCategoryType.ShopNormal
+                ? state.DiscountPercentByOrder?.GetValueOrDefault(actualOrder) ?? 0 : 0;
+            resolved.Add((normalizedRequest, product, state, false, GetEffectivePrice(product.PriceValue, discount, free)));
         }
 
         var currencyCosts = resolved
-            .Where(x => x.Product.PriceType == PriceType.Currency)
+            .Where(x => x.Price > 0 && x.Product.PriceType == PriceType.Currency)
             .GroupBy(x => (CurrencyType)x.Product.PriceId)
-            .ToDictionary(x => x.Key, x => x.Sum(y => (long)y.Product.PriceValue * y.Request.Quantity));
+            .ToDictionary(x => x.Key, x => x.Sum(y => (long)y.Price * y.Request.Quantity));
         var itemCosts = resolved
-            .Where(x => x.Product.PriceType == PriceType.Item)
+            .Where(x => x.Price > 0 && x.Product.PriceType == PriceType.Item)
             .GroupBy(x => x.Product.PriceId)
-            .ToDictionary(x => x.Key, x => x.Sum(y => checked(y.Product.PriceValue * y.Request.Quantity)));
+            .ToDictionary(x => x.Key, x => x.Sum(y => checked(y.Price * y.Request.Quantity)));
 
         if (currencyCosts.TryGetValue(CurrencyType.FreeCash, out long gemCost))
         {
@@ -308,9 +397,18 @@ public static class NormalShopHelper
         if ((int)shop.ShopCategory == MileageCategory)
             rows = rows.Where(p => !IsCharacterRow(p)); // characters come only from the pinned rate-up list
 
-        foreach (var group in rows.GroupBy(p => p.ProductOrder))
+        foreach (var group in rows.GroupBy(p => p.ProductOrder).OrderBy(group => group.Key))
         {
             var candidates = group.ToList();
+            if (shop.ShopCategory == ShopCategoryType.ShopNormal && next.Count == 0)
+            {
+                var credit = candidates.Where(IsCredit).OrderBy(product => product.PriceValue).FirstOrDefault();
+                if (credit != null)
+                {
+                    next[group.Key] = credit.Id;
+                    continue;
+                }
+            }
             if (avoidPrevious && candidates.Count > 1 && previous.TryGetValue(group.Key, out int previousId))
                 candidates.RemoveAll(x => x.Id == previousId);
 
