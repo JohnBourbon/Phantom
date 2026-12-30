@@ -41,8 +41,16 @@ public class ContentsOpen(IUserService db) : Controller
         }
 
         var unlocks = new Dictionary<int, UnlockData>(user.ContentsOpenUnlocked);
-        // A closed Arena cannot acknowledge its own unlock animation.
-        foreach (var content in new[] { Data.ContentsOpen.Arena, Data.ContentsOpen.SpecialArena, Data.ContentsOpen.ChampionArena })
+        // Ark can surface both the mode unlocks and the separate Quick Battle unlocks.
+        Data.ContentsOpen[] arenaNotices =
+        [
+            Data.ContentsOpen.Arena,
+            Data.ContentsOpen.SpecialArena,
+            Data.ContentsOpen.ChampionArena,
+            Data.ContentsOpen.ArenaQuickBattle,
+            Data.ContentsOpen.SpecialArenaQuickBattle
+        ];
+        foreach (var content in arenaNotices)
             unlocks[(int)content] = new(true, true);
 
         foreach (KeyValuePair<int, UnlockData> item in unlocks.OrderBy(x => x.Key))
