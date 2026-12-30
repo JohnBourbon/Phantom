@@ -96,6 +96,9 @@ public class GameData
     [LoadRecord("ContentsOpenTable.json", "Id")]
     public readonly Dictionary<ContentsOpen, ContentsOpenRecord> ContentsOpenTable = [];
 
+    [LoadRecord("ArenaTable.json", "Id")]
+    public readonly Dictionary<int, ArenaRecord> ArenaTable = [];
+
     [LoadRecord("CharacterCostumeTable.json", "Id")]
     public readonly Dictionary<int, CharacterCostumeRecord> CharacterCostumeTable = [];
 

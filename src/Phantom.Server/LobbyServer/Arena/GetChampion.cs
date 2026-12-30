@@ -9,7 +9,9 @@ public class GetChampion : LobbyMessage
 
         ResGetChampionArena response = new()
         {
-            Schedule = new NetChampionArenaSchedule()
+            Schedule = new NetChampionArenaSchedule(),
+            ChampionArenaContentsState = ChampionArenaContentsState.SeasonClosed,
+            BadgeData = UnavailableArena.ChampionBadge()
         };
 
         // TODO

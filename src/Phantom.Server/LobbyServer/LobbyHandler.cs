@@ -154,6 +154,8 @@ public static class LobbyHandler
             IconPrism = user.ProfileIconIsPrism,
             InfraCoreExp = user.InfraCoreExp,
             InfraCoreLv = user.InfraCoreLvl,
+            ArenaCount = Arena.UnavailableArena.RookiePlayCount,
+            SpecialArenaCount = Arena.UnavailableArena.SpecialPlayCount,
             Desc = user.Description
         };
 
