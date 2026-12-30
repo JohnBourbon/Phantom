@@ -33,7 +33,7 @@ public class CoreInfo
     public LogType LogLevel { get; set; } = LogType.Debug;
 
     public int MaxInterceptionCount { get; set; } = 3;
-    public int DailyArenaExchangeVouchers { get; set; } = 1250;
+    public int DailyArenaExchangeVouchers { get; set; } = 12500;
     public int ArenaSeasonExchangeVouchers { get; set; } = 15250;
     public int ResetHourUtcTime { get; set; } = 20;
 
