@@ -85,6 +85,19 @@ public static class NormalShopHelper
             products.ForEach(p => state.ProductIdsByOrder.Remove(p));
         }
 
+        bool usesDailyReset = UsesDailyReset(shop);
+        bool needsSave = false;
+        if (usesDailyReset && state.RenewAt > 0 && state.NextRenewAt > 0)
+        {
+            // Re-anchor schedules saved with a midnight UTC boundary before checking expiry.
+            var savedBoundary = new DateTime(state.RenewAt, DateTimeKind.Utc);
+            long renewAt = GetRenewAt(shop, savedBoundary);
+            long nextRenewAt = GetNextRenewAt(shop, savedBoundary);
+            needsSave = state.RenewAt != renewAt || state.NextRenewAt != nextRenewAt;
+            state.RenewAt = renewAt;
+            state.NextRenewAt = nextRenewAt;
+        }
+
         bool automaticRenewal = state.NextRenewAt > 0 && state.NextRenewAt <= now.Ticks;
         // Infrastructure Core stage 20 grants one extra free reset for the Common Shop.
         bool isCommonShop = shop.ShopCategory == ShopCategoryType.ShopNormal;
@@ -94,9 +107,10 @@ public static class NormalShopHelper
                     row.BundleId != shop.BundleId));
         state.ShopTid = shop.Id;
         int freeRenewLimit = isCommonShop && user.InfraCoreLvl >= 20 ? 2 : 1;
-        if (automaticRenewal && isCommonShop)
+        if (automaticRenewal && (isCommonShop || usesDailyReset))
             state.RenewCount = 0;
-        if (reroll || automaticRenewal || tierChanged || state.ProductIdsByOrder.Count == 0)
+        bool offersChanged = reroll || automaticRenewal || tierChanged || state.ProductIdsByOrder.Count == 0;
+        if (offersChanged)
         {
             RollProducts(shop, state, reroll && state.ProductIdsByOrder.Count > 0);
             if (!tierChanged || reroll || automaticRenewal)
@@ -105,10 +119,8 @@ public static class NormalShopHelper
             state.RenewAt = GetRenewAt(shop, now);
             state.NextRenewAt = GetNextRenewAt(shop, now);
             state.DiscountPercentByOrder = null;
-            if (manualReroll && (!automaticRenewal || isCommonShop))
+            if (manualReroll && (!automaticRenewal || isCommonShop || usesDailyReset))
                 state.RenewCount++;
-            if (shop.ShopCategory == ShopCategoryType.ShopPvP)
-                JsonDb.Save();
         }
 
         int? freeCreditOrder = GetFreeCreditOrder(category, state);
@@ -121,8 +133,10 @@ public static class NormalShopHelper
                     GameData.Instance.ContentsShopProductTable.TryGetValue(productId, out var product))
                     state.DiscountPercentByOrder.Add(order, RollDiscountPercent(product.DiscountProbId));
             }
-            JsonDb.Save();
+            needsSave = true;
         }
+        if (needsSave || (offersChanged && shop.ShopCategory == ShopCategoryType.ShopPvP))
+            JsonDb.Save();
 
         var result = new NetShopProductData
         {
@@ -238,8 +252,11 @@ public static class NormalShopHelper
         return days == 0 ? 0 : GetRenewalBoundary(shop, now).AddDays(days).Ticks;
     }
 
+    private static bool UsesDailyReset(ContentsShopRecord shop) =>
+        shop.RenewType == RenewType.AutoDay && UsesCampaignShopTiers(shop.ShopCategory);
+
     private static DateTime GetRenewalBoundary(ContentsShopRecord shop, DateTime now) =>
-        shop.ShopCategory == ShopCategoryType.ShopNormal && shop.RenewType == RenewType.AutoDay
+        UsesDailyReset(shop)
             ? User.GetDailyMissionDay(now).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
                 .AddHours(JsonDb.Instance.ResetHourUtcTime)
             : now.Date;
