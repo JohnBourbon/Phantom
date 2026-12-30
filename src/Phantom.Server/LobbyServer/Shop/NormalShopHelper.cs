@@ -87,15 +87,21 @@ public static class NormalShopHelper
 
         bool usesDailyReset = UsesDailyReset(shop);
         bool needsSave = false;
-        if (usesDailyReset && state.RenewAt > 0 && state.NextRenewAt > 0)
+        if ((usesDailyReset || UsesRecyclingWeeklyReset(shop)) && state.RenewAt > 0 && state.NextRenewAt > 0)
         {
-            // Re-anchor schedules saved with a midnight UTC boundary before checking expiry.
+            // Re-anchor schedules saved with a midnight UTC boundary or an unaligned weekly boundary before checking expiry.
             var savedBoundary = new DateTime(state.RenewAt, DateTimeKind.Utc);
             long renewAt = GetRenewAt(shop, savedBoundary);
             long nextRenewAt = GetNextRenewAt(shop, savedBoundary);
             needsSave = state.RenewAt != renewAt || state.NextRenewAt != nextRenewAt;
             state.RenewAt = renewAt;
             state.NextRenewAt = nextRenewAt;
+        }
+        else if (shop.RenewType is not (RenewType.AutoDay or RenewType.AutoWeek or RenewType.AutoMonth) &&
+                 state.NextRenewAt != 0)
+        {
+            state.NextRenewAt = 0;
+            needsSave = true;
         }
 
         bool automaticRenewal = state.NextRenewAt > 0 && state.NextRenewAt <= now.Ticks;
@@ -135,7 +141,7 @@ public static class NormalShopHelper
             }
             needsSave = true;
         }
-        if (needsSave || (offersChanged && shop.ShopCategory == ShopCategoryType.ShopPvP))
+        if (needsSave || (offersChanged && (state.NextRenewAt > 0 || shop.ShopCategory == ShopCategoryType.ShopPvP)))
             JsonDb.Save();
 
         var result = new NetShopProductData
@@ -253,13 +259,21 @@ public static class NormalShopHelper
     }
 
     private static bool UsesDailyReset(ContentsShopRecord shop) =>
-        shop.RenewType == RenewType.AutoDay && UsesCampaignShopTiers(shop.ShopCategory);
+        shop.RenewType == RenewType.AutoDay;
 
-    private static DateTime GetRenewalBoundary(ContentsShopRecord shop, DateTime now) =>
-        UsesDailyReset(shop)
-            ? User.GetDailyMissionDay(now).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
-                .AddHours(JsonDb.Instance.ResetHourUtcTime)
-            : now.Date;
+    private static bool UsesRecyclingWeeklyReset(ContentsShopRecord shop) =>
+        shop.ShopCategory == ShopCategoryType.ShopCooperationEvent && shop.RenewType == RenewType.AutoWeek;
+
+    private static DateTime GetRenewalBoundary(ContentsShopRecord shop, DateTime now)
+    {
+        if (UsesRecyclingWeeklyReset(shop))
+            // Tuesday at 05:00 in UTC+9 is Monday at the default Phantom reset hour.
+            return User.GetWeeklyMissionResetTime(now);
+        if (UsesDailyReset(shop))
+            return User.GetDailyMissionDay(now).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+                .AddHours(JsonDb.Instance.ResetHourUtcTime);
+        return now.Date;
+    }
 
     public static bool TryGetSelectedProduct(User user, int shopCategory, int order, int productId,
         out ContentsShopProductRecord? product, out NormalShopState? state)
