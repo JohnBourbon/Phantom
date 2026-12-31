@@ -23,6 +23,8 @@ public class CoreInfo
     public Dictionary<int, Phantom.Server.Services.UnionRaidGuildState> UnionRaids { get; set; } = [];
     // Last season tier of each union (UnionRaidRankingTierTable id), keyed by union number.
     public Dictionary<int, int> UnionRaidTiers { get; set; } = [];
+    public System.Collections.Concurrent.ConcurrentDictionary<int, System.Collections.Concurrent.ConcurrentDictionary<long, int>>
+        RaidRushRankingPresets { get; set; } = new();
     // Boss HP the client reported while practicing, keyed by UnionRaidPresetTable id.
     public Dictionary<int, long> UnionRaidBossHp { get; set; } = [];
 

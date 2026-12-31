@@ -348,6 +348,7 @@ public class User
     // solo raid data
     public Dictionary<int, SoloRaidInfo> SoloRaidData = []; // key: raidId
     public Dictionary<int, SoloRaidMuseumStageData> SoloRaidMuseumData { get; set; } = []; // key: stageId
+    public Dictionary<int, RaidRushSeasonState> RaidRushSeasons { get; set; } = []; // key: event ID
     public Dictionary<int, long> ShootingRangeBestScores { get; set; } = []; // key: shooting range id
     public List<ShootingRangeLogEntry> ShootingRangeLogs { get; set; } = [];
     public Dictionary<int, List<UnionRaidPopupEntry>> UnionRaidBossPopups { get; set; } = []; // key: raid id
@@ -404,6 +405,9 @@ public class User
     // Profile Cards
     public List<int> ProfileCardsData { get; set; } = [];
     public ProfileCardDecorationLayout ProfileCardDecoration { get; set; } = new();
+    public Dictionary<int, byte[]> ProfileCardPresets { get; set; } = [];
+    public int RepresentativeProfileCardSlot { get; set; }
+    public HashSet<int> ProfileCardBookmarks { get; set; } = [];
     
     public TriggerModelNew AddTrigger(Trigger type, int value, int conditionId = 0, bool logToConsole = false)
     {

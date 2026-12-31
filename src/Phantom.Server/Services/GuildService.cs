@@ -27,6 +27,9 @@ internal static partial class GuildService
     public static GuildDetails? FindMembership(ulong userId) => Read(guilds =>
         guilds.Find(guild => guild.Members.ContainsKey(userId))?.Details(false));
 
+    internal static GuildDetails[] GetRaidRushGuilds() => Read(guilds =>
+        guilds.Select(guild => guild.Details(false)).ToArray());
+
     public static Dictionary<ulong, string> MemberNames() => Read(guilds => guilds
         .SelectMany(guild => guild.Members.Keys.Select(id => (id, guild.Name)))
         .ToDictionary(entry => entry.id, entry => entry.Name));

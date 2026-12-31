@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package phantom.profilecard;
+option csharp_namespace = "Phantom.Server.Protos.ProfileCard";
+
+import "google/protobuf/timestamp.proto";
+
+message ProfileCardPreset {
+  int32 slot = 1;
+  // Serialized ProfileCardDecorationLayout. Keep fields added by newer clients.
+  bytes layout = 2;
+}
+
+message ProfileCardPresetList {
+  repeated ProfileCardPreset presets = 1;
+  int32 representative_slot = 2;
+  google.protobuf.Timestamp editing_banned_until = 3;
+}
+
+message SaveProfileCardPresetRequest {
+  ProfileCardPreset preset = 1;
+}
+
+message SetRepresentativeProfileCardPresetRequest {
+  int32 slot = 1;
+}
+
+message ProfileCardEditingStatus {
+  google.protobuf.Timestamp editing_banned_until = 1;
+}
+
+message SetProfileCardBookmarkRequest {
+  int32 profile_card_object_table_id = 1;
+  bool is_bookmarked = 2;
+}
+
+// Additional fields of the legacy possession response.
+message ProfileCardBookmarkFields {
+  repeated int32 bookmarked_ids = 3;
+}
