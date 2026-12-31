@@ -37,7 +37,7 @@ Questions, bugs or ideas? Join the **Discord server**: news are announced there,
 
 ---
 
-A private **NIKKE** server for the PC client **154.8.6**, written in C# (.NET 10) with an SQLite database, plus **Phantom GM Tools**, a desktop app (Tauri + Rust + SolidJS) that installs, updates and manages everything.
+A private **NIKKE** server for the PC client **155.6.11**, written in C# (.NET 10) with an SQLite database, plus **Phantom GM Tools**, a desktop app (Tauri + Rust + SolidJS) that installs, updates and manages everything.
 
 > Nonprofit project made for educational and preservation purposes. It is not affiliated with SHIFT UP or Level Infinite and **does not include any game files**: you need your own PC client installed.
 

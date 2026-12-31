@@ -37,7 +37,7 @@
 
 ---
 
-Servidor privado de **NIKKE** para el cliente de PC **154.8.6**, escrito en C# (.NET 10) con base de datos SQLite, y **Phantom GM Tools**, una app de escritorio (Tauri + Rust + SolidJS) que instala, actualiza y administra todo.
+Servidor privado de **NIKKE** para el cliente de PC **155.6.11**, escrito en C# (.NET 10) con base de datos SQLite, y **Phantom GM Tools**, una app de escritorio (Tauri + Rust + SolidJS) que instala, actualiza y administra todo.
 
 > Proyecto sin ánimo de lucro, hecho con fines educativos y de preservación. No está afiliado a SHIFT UP ni a Level Infinite y **no incluye archivos del juego**: necesitas tu propio cliente de PC instalado.
 
