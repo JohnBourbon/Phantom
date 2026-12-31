@@ -13,11 +13,13 @@ public class BuyProduct : LobbyMessage
         User user = GetUser();
         try
         {
-            EventShopHelper.BuyShopProduct(user, ref response, req);
+            lock (user)
+                EventShopHelper.BuyShopProduct(user, ref response, req);
         }
         catch (Exception ex)
         {
             Logging.WriteLine($"Error buying shop product: {ex.Message}", LogType.Error);
+            response.Result = EventShopBuyProductResult.Expired;
         }
 
         await WriteDataAsync(response);

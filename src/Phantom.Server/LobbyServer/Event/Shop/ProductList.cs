@@ -15,7 +15,11 @@ public class ProductList : LobbyMessage
 
         try
         {
-            response.Shops.Add(EventShopHelper.InitShopData(user, req.EventId));
+            NetEventShopProductData eventShop;
+            lock (user)
+                eventShop = EventShopHelper.InitShopData(user, req.EventId);
+            if (eventShop.ShopTid > 0)
+                response.Shops.Add(eventShop);
 
             // Initialize ShopNormal's ShopCategoryData to prevent client errors.
             if (!GameData.Instance.ShopTable.Values.Any(s => (int)s.ShopCategory == 1))

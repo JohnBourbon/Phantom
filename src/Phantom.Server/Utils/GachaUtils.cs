@@ -163,7 +163,7 @@ public class GachaUtils
     /// <summary>
     /// Rate-up units of the currently active event banners, in display order:
     /// newest event first (highest pickup gacha event id), and inside an event pickup units before selectup units.
-    /// Chain: banner event -> child events -> shared banner resource table -> pickup gacha event -> GachaType.PickupCharGroupId -> GachaListProb.GroupId
+    /// Pickup events can be linked directly to the banner or through a shared banner resource table.
     /// Selectup banners use GachaSelectupListTable (all choices, not the user's pick).
     /// </summary>
     public static List<int> GetActiveRateUpIdsOrdered(User user)
@@ -183,8 +183,9 @@ public class GachaUtils
 
             var gachaEventIds = eventManagers
                 .Where(em => em.EventSystemType == EventSystemType.PickupGachaEvent
-                             && em.EventBannerResourceTable != null
-                             && resourceTables.Contains(em.EventBannerResourceTable))
+                             && (em.Id == banner.EventId || em.ParentsEventId == banner.EventId
+                                 || em.SetField == banner.EventId
+                                 || (em.EventBannerResourceTable != null && resourceTables.Contains(em.EventBannerResourceTable))))
                 .Select(em => em.Id)
                 .ToHashSet();
 

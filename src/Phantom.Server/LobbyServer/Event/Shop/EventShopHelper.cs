@@ -15,11 +15,12 @@ public static class EventShopHelper
     {
         ResEventShopMultipleBuyProduct MultipleResponse = new();
         List<NetBuyProductRequestData> buyProducts = [new() { ShopProductTid = req.ShopProductTid, Quantity = req.Quantity, Order = req.Order }];
-        bool isSuccess = ExecuteBuyProduct(user, ref MultipleResponse, buyProducts);
-
-        if (!isSuccess) return;
+        if (!ExecuteBuyProduct(user, req.EventId, ref MultipleResponse, buyProducts))
+        {
+            response.Result = EventShopBuyProductResult.Expired;
+            return;
+        }
         AddEventShopBuyCount(user, ref MultipleResponse, req.EventId, req.ShopProductTid, req.Quantity, req.Order);
-        JsonDb.Save();
 
         // Update currency data
         if (MultipleResponse.Currencies.Count > 0)
@@ -53,9 +54,11 @@ public static class EventShopHelper
 
     public static void BuyShopMultipleProduct(User user, ref ResEventShopMultipleBuyProduct response, ReqEventShopMultipleBuyProduct req)
     {
-        bool isSuccess = ExecuteBuyProduct(user, ref response, [.. req.Products]);
-
-        if (!isSuccess) return;
+        if (!ExecuteBuyProduct(user, req.EventId, ref response, [.. req.Products]))
+        {
+            response.Result = EventShopBuyProductResult.Expired;
+            return;
+        }
         foreach (var item in req.Products)
         {
             AddEventShopBuyCount(user, ref response, req.EventId, item.ShopProductTid, item.Quantity, item.Order);
@@ -85,14 +88,36 @@ public static class EventShopHelper
         user.EventShopBuyCountInfo[eventId] = buyCountInfo;
     }
 
-    private static bool ExecuteBuyProduct(User user, ref ResEventShopMultipleBuyProduct response, List<NetBuyProductRequestData> buyProducts)
+    private static bool ExecuteBuyProduct(User user, int eventId, ref ResEventShopMultipleBuyProduct response, List<NetBuyProductRequestData> buyProducts)
     {
-        if (buyProducts == null || buyProducts.Count == 0) return false;
+        if (buyProducts.Count == 0 || buyProducts.Any(product => product.Quantity <= 0) ||
+            buyProducts.Select(product => product.ShopProductTid).Distinct().Count() != buyProducts.Count)
+            return false;
 
         response.Product = new();
 
         var productTids = buyProducts.Select(p => p.ShopProductTid).ToList();
-        var shopProducts = GameData.Instance.ContentsShopProductTable.Values.Where(x => productTids.Contains(x.Id)).ToList();
+        var data = GameData.Instance;
+        var shopProducts = data.ContentsShopProductTable.Values.Where(x => productTids.Contains(x.Id)).ToList();
+        if (shopProducts.Count != buyProducts.Count) return false;
+
+        var shop = data.ContentsShopTable.GetValueOrDefault(GetEventShopId(eventId));
+        if (shop != null && shopProducts.Any(product => product.BundleId != shop.BundleId))
+            return false;
+        if (shop == null && data.ContentsShopTable.TryGetValue(FairyTalesEndShopFallbacks.ShopId, out var fairyTalesShop) &&
+            shopProducts.Any(product => product.BundleId == fairyTalesShop.BundleId))
+            return false;
+
+        var buyCounts = user.EventShopBuyCountInfo.GetValueOrDefault(eventId)?.datas;
+        foreach (var product in shopProducts)
+        {
+            var request = buyProducts.First(item => item.ShopProductTid == product.Id);
+            int alreadyBought = buyCounts?.FirstOrDefault(item => item.ProductTid == product.Id)?.BuyCount ?? 0;
+            if ((product.IsLimit && (long)alreadyBought + request.Quantity > product.BuyLimitCount) ||
+                (long)product.GoodsValue * request.Quantity > int.MaxValue ||
+                (long)product.PriceValue * request.Quantity > int.MaxValue)
+                return false;
+        }
 
         // Check user currency and item balance
         if (CheckUserCurrencyAndItemBalance(user, shopProducts, buyProducts, out Dictionary<int, int> totalCurrencyPrice, out Dictionary<int, int> totalItemPrice))
@@ -139,8 +164,6 @@ public static class EventShopHelper
                 Logging.WriteLine($"Unsupported GoodsType: {shopProduct.GoodsType}");
             }
         }
-
-        JsonDb.Save();
 
         return true;
     }
@@ -210,14 +233,40 @@ public static class EventShopHelper
     {
         if (eventId <= 0) return 0;
 
-        if (GameData.Instance.eventManagers.TryGetValue(eventId, out var eventRecord))
-        {
-            if (eventRecord.EventShortcutId is not null && eventRecord.EventShortcutId != "")
-            {
-                return Convert.ToInt32(eventRecord.EventShortcutId);
-            }
-        }
-        log.Warn($"EventManager not found for EventId: {eventId}");
+        var data = GameData.Instance;
+        var productBundles = data.ContentsShopProductTable.Values.Select(product => product.BundleId).ToHashSet();
+
+        bool HasCatalog(int id) => id > 0 && data.ContentsShopTable.TryGetValue(id, out var shop) &&
+            (shop.ShopCategory == ShopCategoryType.ShopStoryEvent || shop.ShopType == ShopType.EventShop) &&
+            productBundles.Contains(shop.BundleId);
+
+        int ShortcutShopId(EventManagerRecord? manager) =>
+            int.TryParse(manager?.EventShortcutId, out int id) && HasCatalog(id) ? id : 0;
+
+        var selected = data.eventManagers.GetValueOrDefault(eventId);
+        int shortcut = ShortcutShopId(selected);
+        if (selected?.EventSystemType == EventSystemType.ShopEvent && shortcut > 0)
+            return shortcut;
+
+        var storyShops = data.EventStoryTable.Values.Where(story => story.EventId == eventId)
+            .Select(story => story.ContentsShopId).Where(HasCatalog).Distinct().Take(2).ToArray();
+        if (storyShops.Length == 1)
+            return storyShops[0];
+        if (shortcut > 0)
+            return shortcut;
+
+        // A story part can share a shop configured on its parent event or another part.
+        var family = EventHelper.GetEventFamilyIds(data, eventId);
+        var familyShops = data.EventStoryTable.Values.Where(story => family.Contains(story.EventId))
+            .Select(story => story.ContentsShopId).Where(HasCatalog)
+            .Concat(data.eventManagers.Values
+                .Where(manager => family.Contains(manager.Id) && manager.EventSystemType == EventSystemType.ShopEvent)
+                .Select(ShortcutShopId).Where(id => id > 0))
+            .Distinct().Take(2).ToArray();
+        if (familyShops.Length == 1)
+            return familyShops[0];
+
+        log.Warn($"No unique event shop catalog for event {eventId}.");
         return 0;
     }
 

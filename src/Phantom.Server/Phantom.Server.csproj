@@ -51,7 +51,8 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Protobuf Include="Protos\*.*" GrpcServices="Server" />
+		<!-- Raid Rush uses checked-in C# so ARM64 builds do not run protoc for this schema. -->
+		<Protobuf Include="Protos\*.proto" Exclude="Protos\raid_rush_navigation.proto" GrpcServices="Server" />
 	</ItemGroup>
 
 	<ItemGroup>

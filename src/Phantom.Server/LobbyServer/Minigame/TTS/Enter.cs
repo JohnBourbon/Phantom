@@ -56,19 +56,30 @@ public class TTSEnter : LobbyMessage
         //response.NewBadgeEventTtsSongManagerTableIds.AddRange(ttsData.BadgeSongId);
         response.NewUnlockedEventTtsSongManagerTableIds.AddRange(newSongIds);
         response.PlayCount = ttsData.AllPlayCount;
-        response.PurchasedAlbumIds.AddRange(ttsData.PurchasedAlbumIds);
-        response.ServerTimeStamp = Timestamp.FromDateTime(DateTime.UtcNow);
+        var unlockedSongs = ttsData.UnlockSongId.ToHashSet();
+        var songsByGroup = GameData.Instance.EventTTSSongManagerTable.Values.ToLookup(song => song.GroupId);
+        // Reflect the songs already available on Phantom in the shop UI.
+        var availableAlbums = GameData.Instance.TTSAlbumShopTable.Values
+            .Where(album => album.IsActive && songsByGroup.Contains(album.SongGroupId) &&
+                songsByGroup[album.SongGroupId].All(song => unlockedSongs.Contains(song.Id)))
+            .Select(album => album.Id);
+        response.PurchasedAlbumIds.AddRange(ttsData.PurchasedAlbumIds.Union(availableAlbums));
+        var now = DateTime.UtcNow;
+        response.ServerTimeStamp = Timestamp.FromDateTime(now);
         var songPlayList = MiniGameHelper.ToProtoList<NetMiniGameTtsSongPlayData, MiniGameTtsSongPlayData>(ttsData.SongPlayData);
         response.SongPlayDataList.AddRange(songPlayList);
         response.TotalPlayTime = ttsData.TotalPlayTime;
         response.AvailableEventTtsSongManagerTableIds.AddRange(ttsData.UnlockSongId);
-        //response.AlbumRedDotCutoffDateFromShop = ttsData.DateFromShop;
+        response.AlbumRedDotCutoffDateFromShop = ttsData.DateFromShop;
         response.HasSelectProceedOnExpertAlertPopUp = true;
-        EventTTSProductNoticeManagerRecord_Raw? noticeid = GameData.Instance.EventTTSProductNoticeManagerTable.Values
-            .Where(x => x.NoticeDate.AddDays(1) > DateTime.Now).FirstOrDefault();
-        if (noticeid != null)
+        var notice = GameData.Instance.EventTTSProductNoticeManagerTable.Values
+            .Where(entry => entry.NoticeDate <= now && entry.NoticeDate > now.AddDays(-1))
+            .OrderByDescending(entry => entry.NoticeDate)
+            .ThenByDescending(entry => entry.Id)
+            .FirstOrDefault();
+        if (notice != null && ttsData.ShownProductNoticeIds.Add(notice.Id))
         {
-            response.NewEventTtsProductNoticeManagerTableId = noticeid.Id;
+            response.NewEventTtsProductNoticeManagerTableId = notice.Id;
         }
         if (ttsData.SkinData.BackgroundSkinObjectId == 0)
         {

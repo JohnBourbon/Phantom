@@ -1,6 +1,7 @@
 namespace Phantom.Server.LobbyServer.LobbyUser;
 
-[GameRequest("/ProfileCard/DecorationLayout/Get")]
+// The 155 client reads the representative preset using the same request and layout fields.
+[GameRequest("/ProfileCard/DecorationLayout/Get", "/ProfileCard/Preset/GetRepresentative")]
 public class GetProfileDecoration : LobbyMessage
 {
     protected override async Task HandleAsync()
