@@ -8,8 +8,6 @@ namespace Phantom.Server.LobbyServer.LobbyUser.ProfileCard;
 
 internal static class ProfileCardPresets
 {
-    internal static Timestamp EditingBannedUntil() => Timestamp.FromDateTimeOffset(DateTimeOffset.UnixEpoch);
-
     internal static ProfileCardDecorationLayout GetRepresentative(User? user)
     {
         if (user == null)
@@ -25,11 +23,7 @@ internal static class ProfileCardPresets
 
     internal static ProfileCardPresetList GetAll(User user)
     {
-        var response = new ProfileCardPresetList
-        {
-            RepresentativeSlot = user.RepresentativeProfileCardSlot,
-            EditingBannedUntil = EditingBannedUntil()
-        };
+        var response = new ProfileCardPresetList { RepresentativeSlot = user.RepresentativeProfileCardSlot };
         foreach (var (slot, bytes) in user.ProfileCardPresets.OrderBy(entry => entry.Key))
             response.Presets.Add(new ProfileCardPreset { Slot = slot, Layout = ByteString.CopyFrom(bytes) });
 
@@ -98,7 +92,8 @@ public sealed class GetProfileCardEditingStatus : LobbyMessage
     {
         await ReadData<Empty>();
         _ = GetUser();
-        await WriteDataAsync(new ProfileCardEditingStatus { EditingBannedUntil = ProfileCardPresets.EditingBannedUntil() });
+        // The client treats the presence of this timestamp as a ban, even when it is in the past.
+        await WriteDataAsync(new ProfileCardEditingStatus());
     }
 }
 
@@ -115,7 +110,7 @@ public sealed class SaveProfileCardPreset : LobbyMessage
                 if (ProfileCardPresets.Save(user, preset.Slot, preset.Layout))
                     JsonDb.Save();
         }
-        await WriteDataAsync(new ProfileCardEditingStatus { EditingBannedUntil = ProfileCardPresets.EditingBannedUntil() });
+        await WriteDataAsync(new ProfileCardEditingStatus());
     }
 }
 
@@ -130,7 +125,7 @@ public sealed class SetRepresentativeProfileCardPreset : LobbyMessage
             if (ProfileCardPresets.Select(user, request.Slot))
                 JsonDb.Save();
 
-        await WriteDataAsync(new ProfileCardEditingStatus { EditingBannedUntil = ProfileCardPresets.EditingBannedUntil() });
+        await WriteDataAsync(new ProfileCardEditingStatus());
     }
 }
 
