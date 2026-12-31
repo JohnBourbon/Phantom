@@ -8,6 +8,52 @@ namespace Phantom.Server.LobbyServer.Event;
 
 internal static class RaidRushBattle
 {
+    internal static IReadOnlyList<NetTeamData> Teams(User user, int presetId) =>
+        RaidRushService.Find(user)?.BossTeams.GetValueOrDefault(presetId)
+        ?? user.UserTeams.GetValueOrDefault(RaidRushNavigation.TeamType)?.Teams.ToList() ?? [];
+
+    internal static void SaveTeams(User user, int presetId, IEnumerable<NetTeamData> updates)
+    {
+        var state = RaidRushService.GetState(user);
+        var teams = Teams(user, presetId).ToDictionary(team => team.TeamNumber, team => team.Clone());
+        foreach (var team in updates.Where(team => team.TeamNumber is >= 1 and <= 5))
+            teams[team.TeamNumber] = team.Clone();
+        state.BossTeams[presetId] = teams.Values.OrderBy(team => team.TeamNumber).ToList();
+    }
+
+    // Start Battle on 155 calls enter directly. Open remains available for clients that stage all teams first.
+    internal static RaidRushAttempt? TryEnter(User user, int presetId, int teamNumber, long guildNumber)
+    {
+        if (teamNumber is < 1 or > 5 || !RaidRushService.Presets.Any(preset => preset.Id == presetId))
+            return null;
+
+        var existing = RaidRushService.Find(user)?.Attempt;
+        var attempt = existing?.PresetId == presetId ? existing : null;
+        if (existing?.PendingTeam != null && (attempt == null || attempt.PendingTeam != teamNumber))
+            return null;
+
+        var team = attempt?.Teams.FirstOrDefault(team => team.TeamNumber == teamNumber);
+        if (attempt == null || (attempt.StartedFromEnter && attempt.PendingTeam == null))
+            team = Teams(user, presetId).FirstOrDefault(team => team.TeamNumber == teamNumber);
+
+        attempt ??= new RaidRushAttempt { PresetId = presetId, GuildNumber = guildNumber, StartedFromEnter = true };
+        if (team == null || attempt.Results.Any(run => run.TeamNumber == teamNumber) ||
+            !RaidRushService.CanRunTeam(user, team, attempt))
+            return null;
+
+        var state = RaidRushService.GetState(user);
+        if (existing != null && existing != attempt)
+            RaidRushService.Finish(state, existing);
+        if (attempt.StartedFromEnter && attempt.PendingTeam == null)
+        {
+            attempt.Teams.RemoveAll(entry => entry.TeamNumber == teamNumber);
+            attempt.Teams.Add(team.Clone());
+        }
+        attempt.PendingTeam = teamNumber;
+        state.Attempt = attempt;
+        return attempt;
+    }
+
     internal static ResGetRaidRushSingleRaidData GetStatus(RaidRushAttempt? attempt, int presetId)
     {
         var response = new ResGetRaidRushSingleRaidData { JoinData = new() };
@@ -74,8 +120,13 @@ public sealed class RaidRushSingle : LobbyMessage
             lock (user)
             {
                 response = RaidRushBattle.GetStatus(RaidRushService.Find(user)?.Attempt, request.SelectionId);
-                if (response.Teams.Count == 0 && user.UserTeams.TryGetValue(RaidRushNavigation.TeamType, out var teams))
-                    response.Teams.AddRange(teams.Teams.Select(team => team.ToByteString()));
+                var shownTeams = RaidRushBattle.Teams(user, request.SelectionId)
+                    .ToDictionary(team => team.TeamNumber);
+                foreach (var team in response.Teams.Select(NetTeamData.Parser.ParseFrom))
+                    if (!shownTeams.ContainsKey(team.TeamNumber))
+                        shownTeams.Add(team.TeamNumber, team);
+                response.Teams.Clear();
+                response.Teams.AddRange(shownTeams.Values.OrderBy(team => team.TeamNumber).Select(team => team.ToByteString()));
             }
         }
         await WriteDataAsync(response);
@@ -100,14 +151,13 @@ public sealed class RaidRushOpen : LobbyMessage
                 if (existing?.PresetId == request.PresetId)
                     response = RaidRushBattle.GetStatus(existing, request.PresetId);
                 else if (existing == null && request.TeamList.Count is > 0 and <= 5 &&
-                    request.TeamList.Distinct().Count() == request.TeamList.Count &&
-                    user.UserTeams.TryGetValue(RaidRushNavigation.TeamType, out var teams))
+                    request.TeamList.Distinct().Count() == request.TeamList.Count)
                 {
                     var attempt = new RaidRushAttempt
                     {
                         PresetId = request.PresetId,
                         GuildNumber = guildNumber,
-                        Teams = teams.Teams.Where(team => request.TeamList.Contains(team.TeamNumber))
+                        Teams = RaidRushBattle.Teams(user, request.PresetId).Where(team => request.TeamList.Contains(team.TeamNumber))
                             .OrderBy(team => request.TeamList.IndexOf(team.TeamNumber)).Select(team => team.Clone()).ToList()
                     };
                     var members = attempt.Teams.SelectMany(RaidRushService.Characters).ToArray();
@@ -133,19 +183,14 @@ public sealed class RaidRushEnterBattle : LobbyMessage
     {
         var request = await ReadData<ReqEnterRaidRushRaid>();
         var user = GetUser();
+        long guildNumber = GuildService.FindMembership(user.ID)?.Number ?? 0;
         var response = new ResEnterRaidRushRaid { PeriodResult = RaidRushPeriodResult.Failure };
         if (RaidRushService.AcceptsBattle(request.RaidRushManagerId))
         {
             lock (user)
             {
-                var attempt = RaidRushService.Find(user)?.Attempt;
-                if (attempt?.PresetId == request.PresetId &&
-                    (attempt.PendingTeam == null || attempt.PendingTeam == request.Team) &&
-                    !attempt.Results.Any(result => result.TeamNumber == request.Team) &&
-                    attempt.Teams.FirstOrDefault(team => team.TeamNumber == request.Team) is { } team &&
-                    RaidRushService.CanRunTeam(user, team, attempt))
+                if (RaidRushBattle.TryEnter(user, request.PresetId, request.Team, guildNumber) is { } attempt)
                 {
-                    attempt.PendingTeam = request.Team;
                     JsonDb.Save();
                     response = new()
                     {
@@ -183,13 +228,22 @@ public sealed class RaidRushSetDamage : LobbyMessage
                     if (request.BattleResult is not (4 or 6))
                     {
                         int maximumPoints = (RaidRushService.BattleManager?.RushPointValue ?? 0) + preset.RushPointBattleBonus;
+                        var members = attempt.Teams.Single(team => team.TeamNumber == battle.TeamNumber).Slots
+                            .Where(slot => slot.ValueType == 0 && slot.Value > 0)
+                            .Select(slot => (slot, character: user.Characters.FirstOrDefault(character => character.Csn == slot.Value)))
+                            .Where(pair => pair.character != null)
+                            .Select(pair => new RaidRushTeamMember(pair.slot.Slot, pair.character!.Tid,
+                                preset.CharacterLevel, pair.character.CostumeId)).ToList();
                         attempt.Results.Add(new RaidRushBattleResult(battle.TeamNumber,
-                            Math.Min(battle.Damage, preset.RushPointMaxValue), Math.Min(battle.RushPoint, maximumPoints)));
+                            Math.Min(battle.Damage, preset.RushPointMaxValue), Math.Min(battle.RushPoint, maximumPoints))
+                        {
+                            Members = members
+                        });
                     }
 
                     var status = RaidRushBattle.GetStatus(attempt, request.PresetId);
                     response = DamageResponse(status);
-                    if (attempt.Results.Count == attempt.Teams.Count)
+                    if (attempt.Results.Count == (attempt.StartedFromEnter ? 5 : attempt.Teams.Count))
                     {
                         RaidRushService.Finish(state, attempt);
                         var medal = RaidRushService.Trophies(state).FirstOrDefault(item => item.ElementId == preset.ElementId);
@@ -275,15 +329,25 @@ public sealed class RaidRushLog : LobbyMessage
                     ? state.Attempt : state?.LastCompletedAttempt;
                 if (attempt?.PresetId == request.SelectionId)
                     response.LogList.AddRange(attempt.Results.Select(ToLog));
+                else if (state?.LatestResults.GetValueOrDefault(request.SelectionId) is { } results)
+                    response.LogList.AddRange(results.Select(ToLog));
             }
         }
         await WriteDataAsync(response);
     }
 
-    internal static NetRaidRushRaidLog ToLog(RaidRushBattleResult result) => new()
+    internal static NetRaidRushRaidLog ToLog(RaidRushBattleResult result)
     {
-        TeamNumber = result.TeamNumber, Damage = result.Damage, RushPoint = result.Points
-    };
+        var log = new NetRaidRushRaidLog
+        {
+            TeamNumber = result.TeamNumber, Damage = result.Damage, RushPoint = result.Points
+        };
+        log.Team.AddRange(result.Members.Select(member => new NetRaidRushRaidTeamCharacter
+        {
+            Slot = member.Slot, Tid = member.Tid, Lv = member.Level, CostumeId = member.CostumeId
+        }));
+        return log;
+    }
 }
 
 [GameRequest("/raidrush/raid/get/bestlog")]

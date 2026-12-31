@@ -10,8 +10,11 @@ public sealed class RaidRushLoginReceive : LobbyMessage
     {
         var request = await ReadData<ReqObtainLoginEventReward>();
         var user = GetUser();
-        var reward = request.EventId == RaidRushNavigation.LoginEventId
-            ? LoginStamps.Claim(user, request.EventId, request.Day)
+        // The 155 client sends only field 1 (the day) when claiming from the Raid Rush calendar.
+        int day = request.EventId == RaidRushNavigation.LoginEventId ? request.Day
+            : request.Day == 0 ? request.EventId : 0;
+        var reward = day > 0
+            ? LoginStamps.Claim(user, RaidRushNavigation.LoginEventId, day)
             : new NetRewardData();
         await WriteDataAsync(new ResObtainLoginEventReward { Reward = reward });
     }

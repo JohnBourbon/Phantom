@@ -184,15 +184,38 @@ namespace Phantom.Server.Protos.RaidRush {
             "dFJhaWRSdXNoVGFyZ2V0Qm9zc0RhdGESGwoOYmVzdF9wcmVzZXRfaWQYAyAB",
             "KAVIAIgBAUIRCg9fYmVzdF9wcmVzZXRfaWQiRQocTmV0VXNlclJhaWRSdXNo",
             "UmFpZFVuaW9uRGF0YRIRCglwcmVzZXRfaWQYASABKAUSEgoKcnVzaF9wb2lu",
-            "dBgCIAEoBSLqAQogUmVzR2V0UmFpZFJ1c2hSYWlkVW5pb25Ub3RhbERhdGES",
-            "RwoPdW5pb25fZGF0YV9saXN0GAEgAygLMi4ucGhhbnRvbS5yYWlkcnVzaC5O",
-            "ZXRVc2VyUmFpZFJ1c2hSYWlkVW5pb25EYXRhEiMKFnJhbmtpbmdfcmFpZF9w",
-            "cmVzZXRfaWQYAiABKAVIAIgBARI9Cg1wZXJpb2RfcmVzdWx0GAMgASgOMiYu",
-            "cGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdEIZChdfcmFu",
-            "a2luZ19yYWlkX3ByZXNldF9pZCowChRSYWlkUnVzaFBlcmlvZFJlc3VsdBIL",
-            "CgdTVUNDRVNTEAASCwoHRkFJTFVSRRABKj4KE1JhaWRSdXNoVW5pb25SZXN1",
-            "bHQSEQoNVU5JT05fU1VDQ0VTUxAAEhQKEE5PVF9KT0lORURfVU5JT04QAkIh",
-            "qgIeUGhhbnRvbS5TZXJ2ZXIuUHJvdG9zLlJhaWRSdXNoYgZwcm90bzM="));
+            "dBgCIAEoBSJbChVSYWlkUnVzaFJlY29yZFJlcXVlc3QSHAoUcmFpZF9ydXNo",
+            "X21hbmFnZXJfaWQYASABKAUSEQoJcHJlc2V0X2lkGAIgASgFEhEKCXBsYXll",
+            "cl9pZBgDIAEoAyJcCiJOZXRSYWlkUnVzaFJhaWRSZWNvbW1lbmRlZFVzZXJE",
+            "YXRhEg8KB2luZm9faWQYASABKAMSEgoKcnVzaF9wb2ludBgCIAEoBRIRCgl1",
+            "c2VyX2RhdGEYAyABKAwivAEKIVJlc0dldFJhaWRSdXNoUmFpZFJlY29tbWVu",
+            "ZGVkVXNlchJYChpyZWNvbW1lbmRlZF91c2VyX2RhdGFfbGlzdBgBIAMoCzI0",
+            "LnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hSYWlkUmVjb21tZW5kZWRV",
+            "c2VyRGF0YRI9Cg1wZXJpb2RfcmVzdWx0GAIgASgOMiYucGhhbnRvbS5yYWlk",
+            "cnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdCJVCh5OZXRSYWlkUnVzaFJhaWRV",
+            "bmlvbk1lbWJlckRhdGESDAoEcmFuaxgBIAEoBRISCgpydXNoX3BvaW50GAIg",
+            "ASgFEhEKCXVzZXJfZGF0YRgDIAEoDCKgAgohUmVzR2V0UmFpZFJ1c2hSYWlk",
+            "VW5pb25NZW1iZXJEYXRhEhgKEHRvdGFsX3J1c2hfcG9pbnQYASABKAUSUAoW",
+            "dXNlcl91bmlvbl9tZW1iZXJfZGF0YRgCIAEoCzIwLnBoYW50b20ucmFpZHJ1",
+            "c2guTmV0UmFpZFJ1c2hSYWlkVW5pb25NZW1iZXJEYXRhElAKFnVuaW9uX21l",
+            "bWJlcl9kYXRhX2xpc3QYAyADKAsyMC5waGFudG9tLnJhaWRydXNoLk5ldFJh",
+            "aWRSdXNoUmFpZFVuaW9uTWVtYmVyRGF0YRI9Cg1wZXJpb2RfcmVzdWx0GAQg",
+            "ASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdCL6",
+            "AQokUmVzR2V0UmFpZFJ1c2hSYWlkVW5pb25NZW1iZXJCZXN0TG9nEjYKCGxv",
+            "Z19saXN0GAEgAygLMiQucGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlkUnVzaFJh",
+            "aWRMb2cSQgoSY3VycmVudF9ndWlsZF9pbmZvGAIgASgLMiYucGhhbnRvbS5y",
+            "YWlkcnVzaC5SYWlkUnVzaEN1cnJlbnRHdWlsZBI9Cg1wZXJpb2RfcmVzdWx0",
+            "GAMgASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBlcmlvZFJlc3Vs",
+            "dBIXCg9iZXN0X2xvZ19yZXN1bHQYBCABKAUi6gEKIFJlc0dldFJhaWRSdXNo",
+            "UmFpZFVuaW9uVG90YWxEYXRhEkcKD3VuaW9uX2RhdGFfbGlzdBgBIAMoCzIu",
+            "LnBoYW50b20ucmFpZHJ1c2guTmV0VXNlclJhaWRSdXNoUmFpZFVuaW9uRGF0",
+            "YRIjChZyYW5raW5nX3JhaWRfcHJlc2V0X2lkGAIgASgFSACIAQESPQoNcGVy",
+            "aW9kX3Jlc3VsdBgDIAEoDjImLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hQ",
+            "ZXJpb2RSZXN1bHRCGQoXX3JhbmtpbmdfcmFpZF9wcmVzZXRfaWQqMAoUUmFp",
+            "ZFJ1c2hQZXJpb2RSZXN1bHQSCwoHU1VDQ0VTUxAAEgsKB0ZBSUxVUkUQASo+",
+            "ChNSYWlkUnVzaFVuaW9uUmVzdWx0EhEKDVVOSU9OX1NVQ0NFU1MQABIUChBO",
+            "T1RfSk9JTkVEX1VOSU9OEAJCIaoCHlBoYW50b20uU2VydmVyLlByb3Rvcy5S",
+            "YWlkUnVzaGIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult), typeof(global::Phantom.Server.Protos.RaidRush.RaidRushUnionResult), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -240,6 +263,12 @@ namespace Phantom.Server.Protos.RaidRush {
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.NetRaidRushTargetBossData), global::Phantom.Server.Protos.RaidRush.NetRaidRushTargetBossData.Parser, new[]{ "PresetId", "BestRushPoint" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.ResGetRaidRushTargetBossList), global::Phantom.Server.Protos.RaidRush.ResGetRaidRushTargetBossList.Parser, new[]{ "ElementData", "TargetBossList", "BestPresetId" }, new[]{ "BestPresetId" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.NetUserRaidRushRaidUnionData), global::Phantom.Server.Protos.RaidRush.NetUserRaidRushRaidUnionData.Parser, new[]{ "PresetId", "RushPoint" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.RaidRushRecordRequest), global::Phantom.Server.Protos.RaidRush.RaidRushRecordRequest.Parser, new[]{ "RaidRushManagerId", "PresetId", "PlayerId" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidRecommendedUserData), global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidRecommendedUserData.Parser, new[]{ "InfoId", "RushPoint", "UserData" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.ResGetRaidRushRaidRecommendedUser), global::Phantom.Server.Protos.RaidRush.ResGetRaidRushRaidRecommendedUser.Parser, new[]{ "RecommendedUserDataList", "PeriodResult" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData), global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData.Parser, new[]{ "Rank", "RushPoint", "UserData" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.ResGetRaidRushRaidUnionMemberData), global::Phantom.Server.Protos.RaidRush.ResGetRaidRushRaidUnionMemberData.Parser, new[]{ "TotalRushPoint", "UserUnionMemberData", "UnionMemberDataList", "PeriodResult" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.ResGetRaidRushRaidUnionMemberBestLog), global::Phantom.Server.Protos.RaidRush.ResGetRaidRushRaidUnionMemberBestLog.Parser, new[]{ "LogList", "CurrentGuildInfo", "PeriodResult", "BestLogResult" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.ResGetRaidRushRaidUnionTotalData), global::Phantom.Server.Protos.RaidRush.ResGetRaidRushRaidUnionTotalData.Parser, new[]{ "UnionDataList", "RankingRaidPresetId", "PeriodResult" }, new[]{ "RankingRaidPresetId" }, null, null, null)
           }));
     }
@@ -12877,6 +12906,1660 @@ namespace Phantom.Server.Protos.RaidRush {
   }
 
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class RaidRushRecordRequest : pb::IMessage<RaidRushRecordRequest>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<RaidRushRecordRequest> _parser = new pb::MessageParser<RaidRushRecordRequest>(() => new RaidRushRecordRequest());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<RaidRushRecordRequest> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[44]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushRecordRequest() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushRecordRequest(RaidRushRecordRequest other) : this() {
+      raidRushManagerId_ = other.raidRushManagerId_;
+      presetId_ = other.presetId_;
+      playerId_ = other.playerId_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushRecordRequest Clone() {
+      return new RaidRushRecordRequest(this);
+    }
+
+    /// <summary>Field number for the "raid_rush_manager_id" field.</summary>
+    public const int RaidRushManagerIdFieldNumber = 1;
+    private int raidRushManagerId_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int RaidRushManagerId {
+      get { return raidRushManagerId_; }
+      set {
+        raidRushManagerId_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "preset_id" field.</summary>
+    public const int PresetIdFieldNumber = 2;
+    private int presetId_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int PresetId {
+      get { return presetId_; }
+      set {
+        presetId_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "player_id" field.</summary>
+    public const int PlayerIdFieldNumber = 3;
+    private long playerId_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public long PlayerId {
+      get { return playerId_; }
+      set {
+        playerId_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as RaidRushRecordRequest);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(RaidRushRecordRequest other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (RaidRushManagerId != other.RaidRushManagerId) return false;
+      if (PresetId != other.PresetId) return false;
+      if (PlayerId != other.PlayerId) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (RaidRushManagerId != 0) hash ^= RaidRushManagerId.GetHashCode();
+      if (PresetId != 0) hash ^= PresetId.GetHashCode();
+      if (PlayerId != 0L) hash ^= PlayerId.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (RaidRushManagerId != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(RaidRushManagerId);
+      }
+      if (PresetId != 0) {
+        output.WriteRawTag(16);
+        output.WriteInt32(PresetId);
+      }
+      if (PlayerId != 0L) {
+        output.WriteRawTag(24);
+        output.WriteInt64(PlayerId);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (RaidRushManagerId != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(RaidRushManagerId);
+      }
+      if (PresetId != 0) {
+        output.WriteRawTag(16);
+        output.WriteInt32(PresetId);
+      }
+      if (PlayerId != 0L) {
+        output.WriteRawTag(24);
+        output.WriteInt64(PlayerId);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (RaidRushManagerId != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(RaidRushManagerId);
+      }
+      if (PresetId != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(PresetId);
+      }
+      if (PlayerId != 0L) {
+        size += 1 + pb::CodedOutputStream.ComputeInt64Size(PlayerId);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(RaidRushRecordRequest other) {
+      if (other == null) {
+        return;
+      }
+      if (other.RaidRushManagerId != 0) {
+        RaidRushManagerId = other.RaidRushManagerId;
+      }
+      if (other.PresetId != 0) {
+        PresetId = other.PresetId;
+      }
+      if (other.PlayerId != 0L) {
+        PlayerId = other.PlayerId;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            RaidRushManagerId = input.ReadInt32();
+            break;
+          }
+          case 16: {
+            PresetId = input.ReadInt32();
+            break;
+          }
+          case 24: {
+            PlayerId = input.ReadInt64();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            RaidRushManagerId = input.ReadInt32();
+            break;
+          }
+          case 16: {
+            PresetId = input.ReadInt32();
+            break;
+          }
+          case 24: {
+            PlayerId = input.ReadInt64();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class NetRaidRushRaidRecommendedUserData : pb::IMessage<NetRaidRushRaidRecommendedUserData>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<NetRaidRushRaidRecommendedUserData> _parser = new pb::MessageParser<NetRaidRushRaidRecommendedUserData>(() => new NetRaidRushRaidRecommendedUserData());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<NetRaidRushRaidRecommendedUserData> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[45]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public NetRaidRushRaidRecommendedUserData() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public NetRaidRushRaidRecommendedUserData(NetRaidRushRaidRecommendedUserData other) : this() {
+      infoId_ = other.infoId_;
+      rushPoint_ = other.rushPoint_;
+      userData_ = other.userData_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public NetRaidRushRaidRecommendedUserData Clone() {
+      return new NetRaidRushRaidRecommendedUserData(this);
+    }
+
+    /// <summary>Field number for the "info_id" field.</summary>
+    public const int InfoIdFieldNumber = 1;
+    private long infoId_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public long InfoId {
+      get { return infoId_; }
+      set {
+        infoId_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "rush_point" field.</summary>
+    public const int RushPointFieldNumber = 2;
+    private int rushPoint_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int RushPoint {
+      get { return rushPoint_; }
+      set {
+        rushPoint_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "user_data" field.</summary>
+    public const int UserDataFieldNumber = 3;
+    private pb::ByteString userData_ = pb::ByteString.Empty;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pb::ByteString UserData {
+      get { return userData_; }
+      set {
+        userData_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as NetRaidRushRaidRecommendedUserData);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(NetRaidRushRaidRecommendedUserData other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (InfoId != other.InfoId) return false;
+      if (RushPoint != other.RushPoint) return false;
+      if (UserData != other.UserData) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (InfoId != 0L) hash ^= InfoId.GetHashCode();
+      if (RushPoint != 0) hash ^= RushPoint.GetHashCode();
+      if (UserData.Length != 0) hash ^= UserData.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (InfoId != 0L) {
+        output.WriteRawTag(8);
+        output.WriteInt64(InfoId);
+      }
+      if (RushPoint != 0) {
+        output.WriteRawTag(16);
+        output.WriteInt32(RushPoint);
+      }
+      if (UserData.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteBytes(UserData);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (InfoId != 0L) {
+        output.WriteRawTag(8);
+        output.WriteInt64(InfoId);
+      }
+      if (RushPoint != 0) {
+        output.WriteRawTag(16);
+        output.WriteInt32(RushPoint);
+      }
+      if (UserData.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteBytes(UserData);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (InfoId != 0L) {
+        size += 1 + pb::CodedOutputStream.ComputeInt64Size(InfoId);
+      }
+      if (RushPoint != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(RushPoint);
+      }
+      if (UserData.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeBytesSize(UserData);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(NetRaidRushRaidRecommendedUserData other) {
+      if (other == null) {
+        return;
+      }
+      if (other.InfoId != 0L) {
+        InfoId = other.InfoId;
+      }
+      if (other.RushPoint != 0) {
+        RushPoint = other.RushPoint;
+      }
+      if (other.UserData.Length != 0) {
+        UserData = other.UserData;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            InfoId = input.ReadInt64();
+            break;
+          }
+          case 16: {
+            RushPoint = input.ReadInt32();
+            break;
+          }
+          case 26: {
+            UserData = input.ReadBytes();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            InfoId = input.ReadInt64();
+            break;
+          }
+          case 16: {
+            RushPoint = input.ReadInt32();
+            break;
+          }
+          case 26: {
+            UserData = input.ReadBytes();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class ResGetRaidRushRaidRecommendedUser : pb::IMessage<ResGetRaidRushRaidRecommendedUser>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<ResGetRaidRushRaidRecommendedUser> _parser = new pb::MessageParser<ResGetRaidRushRaidRecommendedUser>(() => new ResGetRaidRushRaidRecommendedUser());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<ResGetRaidRushRaidRecommendedUser> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[46]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidRecommendedUser() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidRecommendedUser(ResGetRaidRushRaidRecommendedUser other) : this() {
+      recommendedUserDataList_ = other.recommendedUserDataList_.Clone();
+      periodResult_ = other.periodResult_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidRecommendedUser Clone() {
+      return new ResGetRaidRushRaidRecommendedUser(this);
+    }
+
+    /// <summary>Field number for the "recommended_user_data_list" field.</summary>
+    public const int RecommendedUserDataListFieldNumber = 1;
+    private static readonly pb::FieldCodec<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidRecommendedUserData> _repeated_recommendedUserDataList_codec
+        = pb::FieldCodec.ForMessage(10, global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidRecommendedUserData.Parser);
+    private readonly pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidRecommendedUserData> recommendedUserDataList_ = new pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidRecommendedUserData>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidRecommendedUserData> RecommendedUserDataList {
+      get { return recommendedUserDataList_; }
+    }
+
+    /// <summary>Field number for the "period_result" field.</summary>
+    public const int PeriodResultFieldNumber = 2;
+    private global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult periodResult_ = global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult PeriodResult {
+      get { return periodResult_; }
+      set {
+        periodResult_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as ResGetRaidRushRaidRecommendedUser);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(ResGetRaidRushRaidRecommendedUser other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if(!recommendedUserDataList_.Equals(other.recommendedUserDataList_)) return false;
+      if (PeriodResult != other.PeriodResult) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      hash ^= recommendedUserDataList_.GetHashCode();
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) hash ^= PeriodResult.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      recommendedUserDataList_.WriteTo(output, _repeated_recommendedUserDataList_codec);
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        output.WriteRawTag(16);
+        output.WriteEnum((int) PeriodResult);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      recommendedUserDataList_.WriteTo(ref output, _repeated_recommendedUserDataList_codec);
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        output.WriteRawTag(16);
+        output.WriteEnum((int) PeriodResult);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      size += recommendedUserDataList_.CalculateSize(_repeated_recommendedUserDataList_codec);
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) PeriodResult);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(ResGetRaidRushRaidRecommendedUser other) {
+      if (other == null) {
+        return;
+      }
+      recommendedUserDataList_.Add(other.recommendedUserDataList_);
+      if (other.PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        PeriodResult = other.PeriodResult;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            recommendedUserDataList_.AddEntriesFrom(input, _repeated_recommendedUserDataList_codec);
+            break;
+          }
+          case 16: {
+            PeriodResult = (global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult) input.ReadEnum();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            recommendedUserDataList_.AddEntriesFrom(ref input, _repeated_recommendedUserDataList_codec);
+            break;
+          }
+          case 16: {
+            PeriodResult = (global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult) input.ReadEnum();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class NetRaidRushRaidUnionMemberData : pb::IMessage<NetRaidRushRaidUnionMemberData>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<NetRaidRushRaidUnionMemberData> _parser = new pb::MessageParser<NetRaidRushRaidUnionMemberData>(() => new NetRaidRushRaidUnionMemberData());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<NetRaidRushRaidUnionMemberData> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[47]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public NetRaidRushRaidUnionMemberData() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public NetRaidRushRaidUnionMemberData(NetRaidRushRaidUnionMemberData other) : this() {
+      rank_ = other.rank_;
+      rushPoint_ = other.rushPoint_;
+      userData_ = other.userData_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public NetRaidRushRaidUnionMemberData Clone() {
+      return new NetRaidRushRaidUnionMemberData(this);
+    }
+
+    /// <summary>Field number for the "rank" field.</summary>
+    public const int RankFieldNumber = 1;
+    private int rank_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int Rank {
+      get { return rank_; }
+      set {
+        rank_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "rush_point" field.</summary>
+    public const int RushPointFieldNumber = 2;
+    private int rushPoint_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int RushPoint {
+      get { return rushPoint_; }
+      set {
+        rushPoint_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "user_data" field.</summary>
+    public const int UserDataFieldNumber = 3;
+    private pb::ByteString userData_ = pb::ByteString.Empty;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pb::ByteString UserData {
+      get { return userData_; }
+      set {
+        userData_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as NetRaidRushRaidUnionMemberData);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(NetRaidRushRaidUnionMemberData other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (Rank != other.Rank) return false;
+      if (RushPoint != other.RushPoint) return false;
+      if (UserData != other.UserData) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (Rank != 0) hash ^= Rank.GetHashCode();
+      if (RushPoint != 0) hash ^= RushPoint.GetHashCode();
+      if (UserData.Length != 0) hash ^= UserData.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (Rank != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(Rank);
+      }
+      if (RushPoint != 0) {
+        output.WriteRawTag(16);
+        output.WriteInt32(RushPoint);
+      }
+      if (UserData.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteBytes(UserData);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (Rank != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(Rank);
+      }
+      if (RushPoint != 0) {
+        output.WriteRawTag(16);
+        output.WriteInt32(RushPoint);
+      }
+      if (UserData.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteBytes(UserData);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (Rank != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(Rank);
+      }
+      if (RushPoint != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(RushPoint);
+      }
+      if (UserData.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeBytesSize(UserData);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(NetRaidRushRaidUnionMemberData other) {
+      if (other == null) {
+        return;
+      }
+      if (other.Rank != 0) {
+        Rank = other.Rank;
+      }
+      if (other.RushPoint != 0) {
+        RushPoint = other.RushPoint;
+      }
+      if (other.UserData.Length != 0) {
+        UserData = other.UserData;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            Rank = input.ReadInt32();
+            break;
+          }
+          case 16: {
+            RushPoint = input.ReadInt32();
+            break;
+          }
+          case 26: {
+            UserData = input.ReadBytes();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            Rank = input.ReadInt32();
+            break;
+          }
+          case 16: {
+            RushPoint = input.ReadInt32();
+            break;
+          }
+          case 26: {
+            UserData = input.ReadBytes();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class ResGetRaidRushRaidUnionMemberData : pb::IMessage<ResGetRaidRushRaidUnionMemberData>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<ResGetRaidRushRaidUnionMemberData> _parser = new pb::MessageParser<ResGetRaidRushRaidUnionMemberData>(() => new ResGetRaidRushRaidUnionMemberData());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<ResGetRaidRushRaidUnionMemberData> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[48]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidUnionMemberData() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidUnionMemberData(ResGetRaidRushRaidUnionMemberData other) : this() {
+      totalRushPoint_ = other.totalRushPoint_;
+      userUnionMemberData_ = other.userUnionMemberData_ != null ? other.userUnionMemberData_.Clone() : null;
+      unionMemberDataList_ = other.unionMemberDataList_.Clone();
+      periodResult_ = other.periodResult_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidUnionMemberData Clone() {
+      return new ResGetRaidRushRaidUnionMemberData(this);
+    }
+
+    /// <summary>Field number for the "total_rush_point" field.</summary>
+    public const int TotalRushPointFieldNumber = 1;
+    private int totalRushPoint_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int TotalRushPoint {
+      get { return totalRushPoint_; }
+      set {
+        totalRushPoint_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "user_union_member_data" field.</summary>
+    public const int UserUnionMemberDataFieldNumber = 2;
+    private global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData userUnionMemberData_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData UserUnionMemberData {
+      get { return userUnionMemberData_; }
+      set {
+        userUnionMemberData_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "union_member_data_list" field.</summary>
+    public const int UnionMemberDataListFieldNumber = 3;
+    private static readonly pb::FieldCodec<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData> _repeated_unionMemberDataList_codec
+        = pb::FieldCodec.ForMessage(26, global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData.Parser);
+    private readonly pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData> unionMemberDataList_ = new pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData> UnionMemberDataList {
+      get { return unionMemberDataList_; }
+    }
+
+    /// <summary>Field number for the "period_result" field.</summary>
+    public const int PeriodResultFieldNumber = 4;
+    private global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult periodResult_ = global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult PeriodResult {
+      get { return periodResult_; }
+      set {
+        periodResult_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as ResGetRaidRushRaidUnionMemberData);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(ResGetRaidRushRaidUnionMemberData other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (TotalRushPoint != other.TotalRushPoint) return false;
+      if (!object.Equals(UserUnionMemberData, other.UserUnionMemberData)) return false;
+      if(!unionMemberDataList_.Equals(other.unionMemberDataList_)) return false;
+      if (PeriodResult != other.PeriodResult) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (TotalRushPoint != 0) hash ^= TotalRushPoint.GetHashCode();
+      if (userUnionMemberData_ != null) hash ^= UserUnionMemberData.GetHashCode();
+      hash ^= unionMemberDataList_.GetHashCode();
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) hash ^= PeriodResult.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (TotalRushPoint != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(TotalRushPoint);
+      }
+      if (userUnionMemberData_ != null) {
+        output.WriteRawTag(18);
+        output.WriteMessage(UserUnionMemberData);
+      }
+      unionMemberDataList_.WriteTo(output, _repeated_unionMemberDataList_codec);
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        output.WriteRawTag(32);
+        output.WriteEnum((int) PeriodResult);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (TotalRushPoint != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(TotalRushPoint);
+      }
+      if (userUnionMemberData_ != null) {
+        output.WriteRawTag(18);
+        output.WriteMessage(UserUnionMemberData);
+      }
+      unionMemberDataList_.WriteTo(ref output, _repeated_unionMemberDataList_codec);
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        output.WriteRawTag(32);
+        output.WriteEnum((int) PeriodResult);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (TotalRushPoint != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(TotalRushPoint);
+      }
+      if (userUnionMemberData_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(UserUnionMemberData);
+      }
+      size += unionMemberDataList_.CalculateSize(_repeated_unionMemberDataList_codec);
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) PeriodResult);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(ResGetRaidRushRaidUnionMemberData other) {
+      if (other == null) {
+        return;
+      }
+      if (other.TotalRushPoint != 0) {
+        TotalRushPoint = other.TotalRushPoint;
+      }
+      if (other.userUnionMemberData_ != null) {
+        if (userUnionMemberData_ == null) {
+          UserUnionMemberData = new global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData();
+        }
+        UserUnionMemberData.MergeFrom(other.UserUnionMemberData);
+      }
+      unionMemberDataList_.Add(other.unionMemberDataList_);
+      if (other.PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        PeriodResult = other.PeriodResult;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            TotalRushPoint = input.ReadInt32();
+            break;
+          }
+          case 18: {
+            if (userUnionMemberData_ == null) {
+              UserUnionMemberData = new global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData();
+            }
+            input.ReadMessage(UserUnionMemberData);
+            break;
+          }
+          case 26: {
+            unionMemberDataList_.AddEntriesFrom(input, _repeated_unionMemberDataList_codec);
+            break;
+          }
+          case 32: {
+            PeriodResult = (global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult) input.ReadEnum();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            TotalRushPoint = input.ReadInt32();
+            break;
+          }
+          case 18: {
+            if (userUnionMemberData_ == null) {
+              UserUnionMemberData = new global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidUnionMemberData();
+            }
+            input.ReadMessage(UserUnionMemberData);
+            break;
+          }
+          case 26: {
+            unionMemberDataList_.AddEntriesFrom(ref input, _repeated_unionMemberDataList_codec);
+            break;
+          }
+          case 32: {
+            PeriodResult = (global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult) input.ReadEnum();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class ResGetRaidRushRaidUnionMemberBestLog : pb::IMessage<ResGetRaidRushRaidUnionMemberBestLog>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<ResGetRaidRushRaidUnionMemberBestLog> _parser = new pb::MessageParser<ResGetRaidRushRaidUnionMemberBestLog>(() => new ResGetRaidRushRaidUnionMemberBestLog());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<ResGetRaidRushRaidUnionMemberBestLog> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[49]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidUnionMemberBestLog() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidUnionMemberBestLog(ResGetRaidRushRaidUnionMemberBestLog other) : this() {
+      logList_ = other.logList_.Clone();
+      currentGuildInfo_ = other.currentGuildInfo_ != null ? other.currentGuildInfo_.Clone() : null;
+      periodResult_ = other.periodResult_;
+      bestLogResult_ = other.bestLogResult_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ResGetRaidRushRaidUnionMemberBestLog Clone() {
+      return new ResGetRaidRushRaidUnionMemberBestLog(this);
+    }
+
+    /// <summary>Field number for the "log_list" field.</summary>
+    public const int LogListFieldNumber = 1;
+    private static readonly pb::FieldCodec<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidLog> _repeated_logList_codec
+        = pb::FieldCodec.ForMessage(10, global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidLog.Parser);
+    private readonly pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidLog> logList_ = new pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidLog>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidLog> LogList {
+      get { return logList_; }
+    }
+
+    /// <summary>Field number for the "current_guild_info" field.</summary>
+    public const int CurrentGuildInfoFieldNumber = 2;
+    private global::Phantom.Server.Protos.RaidRush.RaidRushCurrentGuild currentGuildInfo_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Phantom.Server.Protos.RaidRush.RaidRushCurrentGuild CurrentGuildInfo {
+      get { return currentGuildInfo_; }
+      set {
+        currentGuildInfo_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "period_result" field.</summary>
+    public const int PeriodResultFieldNumber = 3;
+    private global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult periodResult_ = global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult PeriodResult {
+      get { return periodResult_; }
+      set {
+        periodResult_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "best_log_result" field.</summary>
+    public const int BestLogResultFieldNumber = 4;
+    private int bestLogResult_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int BestLogResult {
+      get { return bestLogResult_; }
+      set {
+        bestLogResult_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as ResGetRaidRushRaidUnionMemberBestLog);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(ResGetRaidRushRaidUnionMemberBestLog other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if(!logList_.Equals(other.logList_)) return false;
+      if (!object.Equals(CurrentGuildInfo, other.CurrentGuildInfo)) return false;
+      if (PeriodResult != other.PeriodResult) return false;
+      if (BestLogResult != other.BestLogResult) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      hash ^= logList_.GetHashCode();
+      if (currentGuildInfo_ != null) hash ^= CurrentGuildInfo.GetHashCode();
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) hash ^= PeriodResult.GetHashCode();
+      if (BestLogResult != 0) hash ^= BestLogResult.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      logList_.WriteTo(output, _repeated_logList_codec);
+      if (currentGuildInfo_ != null) {
+        output.WriteRawTag(18);
+        output.WriteMessage(CurrentGuildInfo);
+      }
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        output.WriteRawTag(24);
+        output.WriteEnum((int) PeriodResult);
+      }
+      if (BestLogResult != 0) {
+        output.WriteRawTag(32);
+        output.WriteInt32(BestLogResult);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      logList_.WriteTo(ref output, _repeated_logList_codec);
+      if (currentGuildInfo_ != null) {
+        output.WriteRawTag(18);
+        output.WriteMessage(CurrentGuildInfo);
+      }
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        output.WriteRawTag(24);
+        output.WriteEnum((int) PeriodResult);
+      }
+      if (BestLogResult != 0) {
+        output.WriteRawTag(32);
+        output.WriteInt32(BestLogResult);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      size += logList_.CalculateSize(_repeated_logList_codec);
+      if (currentGuildInfo_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(CurrentGuildInfo);
+      }
+      if (PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) PeriodResult);
+      }
+      if (BestLogResult != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(BestLogResult);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(ResGetRaidRushRaidUnionMemberBestLog other) {
+      if (other == null) {
+        return;
+      }
+      logList_.Add(other.logList_);
+      if (other.currentGuildInfo_ != null) {
+        if (currentGuildInfo_ == null) {
+          CurrentGuildInfo = new global::Phantom.Server.Protos.RaidRush.RaidRushCurrentGuild();
+        }
+        CurrentGuildInfo.MergeFrom(other.CurrentGuildInfo);
+      }
+      if (other.PeriodResult != global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult.Success) {
+        PeriodResult = other.PeriodResult;
+      }
+      if (other.BestLogResult != 0) {
+        BestLogResult = other.BestLogResult;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            logList_.AddEntriesFrom(input, _repeated_logList_codec);
+            break;
+          }
+          case 18: {
+            if (currentGuildInfo_ == null) {
+              CurrentGuildInfo = new global::Phantom.Server.Protos.RaidRush.RaidRushCurrentGuild();
+            }
+            input.ReadMessage(CurrentGuildInfo);
+            break;
+          }
+          case 24: {
+            PeriodResult = (global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult) input.ReadEnum();
+            break;
+          }
+          case 32: {
+            BestLogResult = input.ReadInt32();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            logList_.AddEntriesFrom(ref input, _repeated_logList_codec);
+            break;
+          }
+          case 18: {
+            if (currentGuildInfo_ == null) {
+              CurrentGuildInfo = new global::Phantom.Server.Protos.RaidRush.RaidRushCurrentGuild();
+            }
+            input.ReadMessage(CurrentGuildInfo);
+            break;
+          }
+          case 24: {
+            PeriodResult = (global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult) input.ReadEnum();
+            break;
+          }
+          case 32: {
+            BestLogResult = input.ReadInt32();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class ResGetRaidRushRaidUnionTotalData : pb::IMessage<ResGetRaidRushRaidUnionTotalData>
   #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
       , pb::IBufferMessage
@@ -12892,7 +14575,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[44]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[50]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]

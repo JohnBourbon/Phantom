@@ -181,7 +181,8 @@ internal static class RaidRushService
 
     internal static int RankingPreset(GuildDetails? guild) =>
         guild == null ? 0 : JsonDb.Instance.RaidRushRankingPresets
-            .GetValueOrDefault(RaidRushNavigation.EventId)?.GetValueOrDefault(guild.Number) ?? 0;
+            .GetValueOrDefault(RaidRushNavigation.EventId)?.GetValueOrDefault(guild.Number) is > 0 and var selected
+            ? selected : Presets.FirstOrDefault()?.Id ?? 0;
 
     internal static bool CanRunTeam(User user, NetTeamData team, RaidRushAttempt attempt)
     {
@@ -211,6 +212,7 @@ internal static class RaidRushService
                 (result.Points == previous.Points && result.Damage > previous.Damage))
                 state.BossResults[attempt.PresetId] = result;
             state.LastCompletedAttempt = attempt;
+            state.LatestResults[attempt.PresetId] = [.. attempt.Results];
         }
         state.Attempt = null;
     }

@@ -8,17 +8,25 @@ public sealed class RaidRushSeasonState
     public int ClaimedRewardStep { get; set; }
     public RaidRushAttempt? Attempt { get; set; }
     public RaidRushAttempt? LastCompletedAttempt { get; set; }
+    public Dictionary<int, List<NetTeamData>> BossTeams { get; set; } = [];
+    public Dictionary<int, List<RaidRushBattleResult>> LatestResults { get; set; } = [];
 }
 
 public sealed class RaidRushAttempt
 {
     public int PresetId { get; set; }
     public long GuildNumber { get; set; }
+    public bool StartedFromEnter { get; set; }
     public List<NetTeamData> Teams { get; set; } = [];
     public int? PendingTeam { get; set; }
     public List<RaidRushBattleResult> Results { get; set; } = [];
 }
 
-public sealed record RaidRushBattleResult(int TeamNumber, long Damage, int Points);
+public sealed record RaidRushBattleResult(int TeamNumber, long Damage, int Points)
+{
+    public List<RaidRushTeamMember> Members { get; init; } = [];
+}
+
+public sealed record RaidRushTeamMember(int Slot, int Tid, int Level, int CostumeId);
 
 public sealed record RaidRushBossResult(long Damage, int Points, List<RaidRushBattleResult> Results, long GuildNumber);

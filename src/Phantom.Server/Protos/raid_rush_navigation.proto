@@ -290,6 +290,43 @@ message NetUserRaidRushRaidUnionData {
   int32 rush_point = 2;
 }
 
+message RaidRushRecordRequest {
+  int32 raid_rush_manager_id = 1;
+  int32 preset_id = 2;
+  int64 player_id = 3;
+}
+
+message NetRaidRushRaidRecommendedUserData {
+  int64 info_id = 1;
+  int32 rush_point = 2;
+  bytes user_data = 3;
+}
+
+message ResGetRaidRushRaidRecommendedUser {
+  repeated NetRaidRushRaidRecommendedUserData recommended_user_data_list = 1;
+  RaidRushPeriodResult period_result = 2;
+}
+
+message NetRaidRushRaidUnionMemberData {
+  int32 rank = 1;
+  int32 rush_point = 2;
+  bytes user_data = 3;
+}
+
+message ResGetRaidRushRaidUnionMemberData {
+  int32 total_rush_point = 1;
+  NetRaidRushRaidUnionMemberData user_union_member_data = 2;
+  repeated NetRaidRushRaidUnionMemberData union_member_data_list = 3;
+  RaidRushPeriodResult period_result = 4;
+}
+
+message ResGetRaidRushRaidUnionMemberBestLog {
+  repeated NetRaidRushRaidLog log_list = 1;
+  RaidRushCurrentGuild current_guild_info = 2;
+  RaidRushPeriodResult period_result = 3;
+  int32 best_log_result = 4;
+}
+
 message ResGetRaidRushRaidUnionTotalData {
   repeated NetUserRaidRushRaidUnionData union_data_list = 1;
   optional int32 ranking_raid_preset_id = 2;

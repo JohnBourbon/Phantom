@@ -1,6 +1,7 @@
 using Phantom.Server.Database;
 
 using Phantom.Server.Data;
+using Phantom.Server.LobbyServer.Event;
 
 namespace Phantom.Server.LobbyServer.Team;
 
@@ -18,6 +19,17 @@ public class SetTeam : LobbyMessage
             Type = req.Type
         };
         response.Teams.AddRange([.. req.Teams]);
+
+        if (req.Type == RaidRushNavigation.TeamType && RaidRushService.Presets.Any(preset => preset.Id == req.ContentsId))
+        {
+            lock (user)
+            {
+                RaidRushBattle.SaveTeams(user, req.ContentsId, req.Teams);
+                JsonDb.Save();
+            }
+            await WriteDataAsync(response);
+            return;
+        }
 
         // Museum teams are scoped by stage. The client uses TeamType 31 and
         // sends MuseumStageTable.Id as ContentsId.
