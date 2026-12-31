@@ -13,7 +13,8 @@ public static class NormalShopHelper
 
     private const int MileageCategory = 8;
     private static bool IsRateUpRow(ContentsShopProductRecord p) =>
-        p.GoodsType == RewardType.Character && p.IsLimit && p.BuyLimitCount == 11;
+        p.GoodsType == RewardType.Character && p.PriceType == PriceType.Currency &&
+        p.PriceId == (int)CurrencyType.GoldMileageTicket;
     private static bool IsCharacterRow(ContentsShopProductRecord p) => p.GoodsType == RewardType.Character;
 
     public static List<NetShopProductData> GetAllShopData(User user)
@@ -337,7 +338,7 @@ public static class NormalShopHelper
                 int pinnedCount = pinnedState.PinnedBuyCounts.GetValueOrDefault(pinnedProduct.Id);
                 long pending = resolved.Where(entry => entry.Pinned && entry.Product.Id == pinnedProduct.Id)
                     .Sum(entry => (long)entry.Request.Quantity);
-                if (pinnedCount + pending + request.Quantity > pinnedProduct.BuyLimitCount)
+                if (pinnedProduct.IsLimit && pinnedCount + pending + request.Quantity > pinnedProduct.BuyLimitCount)
                     return false;
 
                 resolved.Add((request with { Order = pinnedProduct.ProductOrder }, pinnedProduct, pinnedState, true,
