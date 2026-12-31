@@ -791,6 +791,7 @@ public class TtsDatas
     /// 购买的AlbumIds
     /// </summary>
     public List<int> PurchasedAlbumIds { get; set; } = [];
+    public HashSet<int> ShownProductNoticeIds { get; set; } = [];
 
     public Duration TotalPlayTime { get; set; } = new();
 

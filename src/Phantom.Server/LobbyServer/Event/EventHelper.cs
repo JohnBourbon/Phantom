@@ -60,6 +60,8 @@ public class EventHelper
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddEvents(user, ref response, dailyMissionEvents);
         AddEvents(user, ref response, GetCoopEventData(eventManagers));
+        if (RaidRushNavigation.EventData() is { } raidRush)
+            AddEvents(user, ref response, [raidRush]);
     }
 
     public static void AddJoinedEvents(User user, ref ResGetJoinedEvent response)
@@ -97,6 +99,8 @@ public class EventHelper
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddJoinedEvents(user, ref response, dailyMissionEvents, useStartAsJoinDate: true);
         AddJoinedEvents(user, ref response, GetCoopEventData(eventManagers), useStartAsJoinDate: true);
+        if (RaidRushNavigation.EventData() is { } raidRush)
+            AddJoinedEvents(user, ref response, [raidRush]);
     }
 
     /// <summary>

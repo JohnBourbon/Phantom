@@ -1,3 +1,5 @@
+using Phantom.Server.LobbyServer.Event;
+
 namespace Phantom.Server.LobbyServer.LobbyUser;
 
 [GameRequest("/featureflags/all/get")]
@@ -45,6 +47,12 @@ public class GetAllFeatureFlags : LobbyMessage
                 new NetFeatureFlag() { FeatureKind = NetFeatureKind.SoloRaid, IsOpen = true },
                 new NetFeatureFlag() { FeatureKind = NetFeatureKind.SoloRaidMuseum, IsOpen = true },
             ]);
+        response.Flags.Add(new NetFeatureFlag
+        {
+            FeatureKind = RaidRushNavigation.Feature,
+            IsOpen = RaidRushNavigation.IsOpen(DateTime.UtcNow)
+        });
+        response.Flags.Add(new NetFeatureFlag { FeatureKind = RaidRushNavigation.BattleFeature, IsOpen = false });
         await WriteDataAsync(response);
     }
 }

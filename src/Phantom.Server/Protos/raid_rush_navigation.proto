@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package phantom.raidrush;
+option csharp_namespace = "Phantom.Server.Protos.RaidRush";
+
+// The subset of the 155 protocol used to advertise the event and open its hub.
+message RaidRushNavigationRequest {
+  int32 raid_rush_manager_id = 1;
+}
+
+message RaidRushPeriod {
+  int64 visible_date = 1;
+  int64 start_date = 2;
+  int64 union_rank_fix_date = 3;
+  int64 end_date = 4;
+  int64 rank_calculate_date = 5;
+  int64 disable_date = 6;
+}
+
+message RaidRushRedDotResponse {
+  RaidRushPeriod period_data = 2;
+}
+
+enum RaidRushPeriodResult {
+  SUCCESS = 0;
+  FAILURE = 1;
+}
+
+enum RaidRushUnionResult {
+  UNION_SUCCESS = 0;
+  NOT_JOINED_UNION = 2;
+}
+
+message RaidRushMissionProgress {
+  int32 mission_progress = 1;
+  int32 mission_reward_received_step = 2;
+}
+
+message RaidRushCurrentGuild {
+  optional int64 current_gsn = 1;
+  bool is_master_or_manager = 2;
+}
+
+message RaidRushEntryResponse {
+  // Serialized NetSimpleGuildData, which is already defined in the legacy schema.
+  bytes my_guild_data = 4;
+  RaidRushMissionProgress mission_data = 8;
+  RaidRushCurrentGuild current_guild_info = 9;
+  RaidRushPeriodResult period_result = 10;
+  RaidRushUnionResult result = 11;
+}
+
+message RaidRushOverviewResponse {
+  RaidRushMissionProgress mission_data = 3;
+  RaidRushPeriodResult period_result = 5;
+}
