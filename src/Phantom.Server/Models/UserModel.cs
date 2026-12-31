@@ -405,6 +405,9 @@ public class User
     // Profile Cards
     public List<int> ProfileCardsData { get; set; } = [];
     public ProfileCardDecorationLayout ProfileCardDecoration { get; set; } = new();
+    public Dictionary<int, byte[]> ProfileCardPresets { get; set; } = [];
+    public int RepresentativeProfileCardSlot { get; set; }
+    public HashSet<int> ProfileCardBookmarks { get; set; } = [];
     
     public TriggerModelNew AddTrigger(Trigger type, int value, int conditionId = 0, bool logToConsole = false)
     {

@@ -1,3 +1,4 @@
+using Google.Protobuf;
 using Phantom.Server.Database;
 
 namespace Phantom.Server.LobbyServer.LobbyUser.ProfileCard;
@@ -9,9 +10,12 @@ public class SaveDecorationLayout : LobbyMessage
     {
         var req = await ReadData<ReqSaveProfileCardDecorationLayout>();
         var user = GetUser();
-        user.ProfileCardDecoration = req.Layout;
-        var res = new ResSaveProfileCardDecorationLayout();
-        JsonDb.Save();
-        await WriteDataAsync(res);
+        if (req.Layout != null)
+        {
+            lock (user)
+                if (ProfileCardPresets.Save(user, user.RepresentativeProfileCardSlot, req.Layout.ToByteString()))
+                    JsonDb.Save();
+        }
+        await WriteDataAsync(new ResSaveProfileCardDecorationLayout());
     }
 }

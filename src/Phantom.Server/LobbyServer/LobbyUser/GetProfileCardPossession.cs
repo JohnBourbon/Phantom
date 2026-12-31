@@ -1,4 +1,6 @@
+using Google.Protobuf;
 using Phantom.Server.Data;
+using Phantom.Server.Protos.ProfileCard;
 
 namespace Phantom.Server.LobbyServer.LobbyUser;
 
@@ -8,6 +10,7 @@ public class GetProfileCardPossession : LobbyMessage
     protected override async Task HandleAsync()
     {
         await ReadData<ReqProfileCardObjectList>();
+        var user = GetUser();
 
         ResProfileCardObjectList response = new();
 
@@ -26,6 +29,10 @@ public class GetProfileCardPossession : LobbyMessage
             }
         }
 
+        var bookmarks = new ProfileCardBookmarkFields();
+        lock (user)
+            bookmarks.BookmarkedIds.AddRange(user.ProfileCardBookmarks.Order());
+        response.MergeFrom(bookmarks.ToByteString());
         await WriteDataAsync(response);
     }
 }

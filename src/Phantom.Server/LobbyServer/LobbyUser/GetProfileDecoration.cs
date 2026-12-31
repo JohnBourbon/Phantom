@@ -1,3 +1,5 @@
+using Phantom.Server.LobbyServer.LobbyUser.ProfileCard;
+
 namespace Phantom.Server.LobbyServer.LobbyUser;
 
 // The 155 client reads the representative preset using the same request and layout fields.
@@ -13,14 +15,6 @@ public class GetProfileDecoration : LobbyMessage
             > 0 => GetUser((ulong)req.TargetUsn),
             _ => null
         };
-        var layout = user?.ProfileCardDecoration;
-        await WriteDataAsync(new ResProfileCardDecorationLayout
-        {
-            Layout = layout is { BackgroundId: not 0 } ? layout : new ProfileCardDecorationLayout
-            {
-                BackgroundId = 301001,
-                ShowCharacterSpine = true
-            }
-        });
+        await WriteDataAsync(new ResProfileCardDecorationLayout { Layout = ProfileCardPresets.GetRepresentative(user) });
     }
 }

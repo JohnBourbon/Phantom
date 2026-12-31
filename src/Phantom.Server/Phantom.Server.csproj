@@ -52,7 +52,7 @@
 
 	<ItemGroup>
 		<!-- Raid Rush uses checked-in C# so ARM64 builds do not run protoc for this schema. -->
-		<Protobuf Include="Protos\*.proto" Exclude="Protos\raid_rush_navigation.proto" GrpcServices="Server" />
+		<Protobuf Include="Protos\*.proto" Exclude="Protos\raid_rush_navigation.proto;Protos\profile_card_presets.proto" GrpcServices="Server" />
 	</ItemGroup>
 
 	<ItemGroup>
