@@ -30,11 +30,13 @@ public class MultipleBuyProduct : LobbyMessage
 
         try
         {
-            EventShopHelper.BuyShopMultipleProduct(user, ref response, req);
+            lock (user)
+                EventShopHelper.BuyShopMultipleProduct(user, ref response, req);
         }
         catch (Exception ex)
         {
             Logging.WriteLine($"Error buying shop product: {ex.Message}", LogType.Error);
+            response.Result = EventShopBuyProductResult.Expired;
         }
 
 

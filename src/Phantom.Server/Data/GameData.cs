@@ -846,6 +846,7 @@ public class GameData
         Stopwatch stopWatch = new();
         stopWatch.Start();
         await data.Parse();
+        FairyTalesEndShopFallbacks.Apply(data);
         data.RepairMissingSubquestOpeners();
 
         stopWatch.Stop();

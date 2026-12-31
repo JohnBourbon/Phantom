@@ -15,11 +15,12 @@ public static class EventShopHelper
     {
         ResEventShopMultipleBuyProduct MultipleResponse = new();
         List<NetBuyProductRequestData> buyProducts = [new() { ShopProductTid = req.ShopProductTid, Quantity = req.Quantity, Order = req.Order }];
-        bool isSuccess = ExecuteBuyProduct(user, ref MultipleResponse, buyProducts);
-
-        if (!isSuccess) return;
+        if (!ExecuteBuyProduct(user, req.EventId, ref MultipleResponse, buyProducts))
+        {
+            response.Result = EventShopBuyProductResult.Expired;
+            return;
+        }
         AddEventShopBuyCount(user, ref MultipleResponse, req.EventId, req.ShopProductTid, req.Quantity, req.Order);
-        JsonDb.Save();
 
         // Update currency data
         if (MultipleResponse.Currencies.Count > 0)
@@ -53,9 +54,11 @@ public static class EventShopHelper
 
     public static void BuyShopMultipleProduct(User user, ref ResEventShopMultipleBuyProduct response, ReqEventShopMultipleBuyProduct req)
     {
-        bool isSuccess = ExecuteBuyProduct(user, ref response, [.. req.Products]);
-
-        if (!isSuccess) return;
+        if (!ExecuteBuyProduct(user, req.EventId, ref response, [.. req.Products]))
+        {
+            response.Result = EventShopBuyProductResult.Expired;
+            return;
+        }
         foreach (var item in req.Products)
         {
             AddEventShopBuyCount(user, ref response, req.EventId, item.ShopProductTid, item.Quantity, item.Order);
@@ -85,14 +88,36 @@ public static class EventShopHelper
         user.EventShopBuyCountInfo[eventId] = buyCountInfo;
     }
 
-    private static bool ExecuteBuyProduct(User user, ref ResEventShopMultipleBuyProduct response, List<NetBuyProductRequestData> buyProducts)
+    private static bool ExecuteBuyProduct(User user, int eventId, ref ResEventShopMultipleBuyProduct response, List<NetBuyProductRequestData> buyProducts)
     {
-        if (buyProducts == null || buyProducts.Count == 0) return false;
+        if (buyProducts.Count == 0 || buyProducts.Any(product => product.Quantity <= 0) ||
+            buyProducts.Select(product => product.ShopProductTid).Distinct().Count() != buyProducts.Count)
+            return false;
 
         response.Product = new();
 
         var productTids = buyProducts.Select(p => p.ShopProductTid).ToList();
-        var shopProducts = GameData.Instance.ContentsShopProductTable.Values.Where(x => productTids.Contains(x.Id)).ToList();
+        var data = GameData.Instance;
+        var shopProducts = data.ContentsShopProductTable.Values.Where(x => productTids.Contains(x.Id)).ToList();
+        if (shopProducts.Count != buyProducts.Count) return false;
+
+        var shop = data.ContentsShopTable.GetValueOrDefault(GetEventShopId(eventId));
+        if (shop != null && shopProducts.Any(product => product.BundleId != shop.BundleId))
+            return false;
+        if (shop == null && data.ContentsShopTable.TryGetValue(FairyTalesEndShopFallbacks.ShopId, out var fairyTalesShop) &&
+            shopProducts.Any(product => product.BundleId == fairyTalesShop.BundleId))
+            return false;
+
+        var buyCounts = user.EventShopBuyCountInfo.GetValueOrDefault(eventId)?.datas;
+        foreach (var product in shopProducts)
+        {
+            var request = buyProducts.First(item => item.ShopProductTid == product.Id);
+            int alreadyBought = buyCounts?.FirstOrDefault(item => item.ProductTid == product.Id)?.BuyCount ?? 0;
+            if ((product.IsLimit && (long)alreadyBought + request.Quantity > product.BuyLimitCount) ||
+                (long)product.GoodsValue * request.Quantity > int.MaxValue ||
+                (long)product.PriceValue * request.Quantity > int.MaxValue)
+                return false;
+        }
 
         // Check user currency and item balance
         if (CheckUserCurrencyAndItemBalance(user, shopProducts, buyProducts, out Dictionary<int, int> totalCurrencyPrice, out Dictionary<int, int> totalItemPrice))
@@ -139,8 +164,6 @@ public static class EventShopHelper
                 Logging.WriteLine($"Unsupported GoodsType: {shopProduct.GoodsType}");
             }
         }
-
-        JsonDb.Save();
 
         return true;
     }

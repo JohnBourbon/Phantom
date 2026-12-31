@@ -15,7 +15,9 @@ public class ProductList : LobbyMessage
 
         try
         {
-            var eventShop = EventShopHelper.InitShopData(user, req.EventId);
+            NetEventShopProductData eventShop;
+            lock (user)
+                eventShop = EventShopHelper.InitShopData(user, req.EventId);
             if (eventShop.ShopTid > 0)
                 response.Shops.Add(eventShop);
 
