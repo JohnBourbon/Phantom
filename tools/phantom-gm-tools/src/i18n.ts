@@ -45,7 +45,7 @@ const T: Record<string, [string, string, string]> = {
   'BlaBla Messenger': ['BlaBla Messenger', 'BlaBlaメッセンジャー', 'BlaBla 信使'],
   'Conectado': ['Connected', '接続済み', '已连接'],
   'Sin conexión': ['Disconnected', '未接続', '未连接'],
-  'Control del servidor, activador PC y panel GM (154.8.6)': ['Server control, PC activator & GM panel (154.8.6)', 'サーバー管理・PCアクティベーター・GMパネル (154.8.6)', '服务器控制、PC 激活器与 GM 面板 (154.8.6)'],
+  'Control del servidor, activador PC y panel GM (155.6.11)': ['Server control, PC activator & GM panel (155.6.11)', 'サーバー管理・PCアクティベーター・GMパネル (155.6.11)', '服务器控制、PC 激活器与 GM 面板 (155.6.11)'],
   'GM CONTROL': ['GM CONTROL', 'GM コントロール', 'GM 控制台'],
   'WORKSPACE': ['WORKSPACE', 'ワークスペース', '工作区'],
   'SERVIDOR': ['SERVER', 'サーバー', '服务器'],

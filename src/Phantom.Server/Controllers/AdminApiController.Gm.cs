@@ -109,7 +109,7 @@ public partial class AdminApiController
         if (!CheckAuth(HttpContext)) return Unauthorized(new { error = "unauthorized" });
         return Ok(new
         {
-            serverVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.154.8.6",
+            serverVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.155.6.11",
             targetVersion = GameConfig.Root.TargetVersion,
             gitCommit = GitUpdateCheck.GitCommit,
             uptimeSeconds = (long)(DateTime.UtcNow - StartedAtUtc).TotalSeconds,

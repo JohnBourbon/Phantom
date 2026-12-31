@@ -14,6 +14,8 @@ import ActivatorPanel from './ActivatorPanel';
 import AndroidPanel from './AndroidPanel';
 import OrdinaryRecruitPanel from './OrdinaryRecruitPanel';
 
+const bundledTargetVersion = '155.6.11';
+
 type Tab = 'activator' | 'android' | 'overview' | 'accounts' | 'characters' | 'ordinary-recruit' | 'operations' | 'events' | 'messenger';
 
 type ServerStatus = {
@@ -828,7 +830,7 @@ export default function GMApp() {
 
         <div class="mt-3 flex items-center justify-between px-2 text-[10px] text-ice-500">
           <span>{tr('Phantom Build')}</span>
-          <span class="font-mono">154.8.6</span>
+          <span class="font-mono">{status()?.targetVersion ?? bundledTargetVersion}</span>
         </div>
       </aside>
 
@@ -936,7 +938,7 @@ export default function GMApp() {
             </div>
 
             <div class="mb-6 grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <StatCard icon={Gauge} label={tr('Versión')} value={status()?.serverVersion ?? '—'} hint={`Target ${status()?.targetVersion ?? '154.8.6'}`} tone="gold" />
+              <StatCard icon={Gauge} label={tr('Versión')} value={status()?.serverVersion ?? '—'} hint={`Target ${status()?.targetVersion ?? bundledTargetVersion}`} tone="gold" />
               <StatCard icon={Users} label={tr('Cuentas')} value={String(status()?.accounts ?? 0)} hint={tr('{n} Nikkes cargadas', { n: status()?.charactersLoaded ?? 0 })} tone="steel" />
               <StatCard icon={CalendarDays} label={tr('Eventos Activos')} value={String(status()?.activeEventsCount ?? 0)} hint={`Log: ${status()?.logLevel ?? 'Info'}`} tone="mint" />
               <StatCard icon={Database} label={tr('Uptime')} value={`${Math.floor((status()?.uptimeSeconds ?? 0) / 60)}m`} hint={`Commit ${status()?.gitCommit ?? 'local'}`} tone="rust" />

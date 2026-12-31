@@ -37,7 +37,7 @@
 
 ---
 
-适用于 **NIKKE** PC 客户端 **154.8.6** 的私服，使用 C#（.NET 10）和 SQLite 数据库编写；另附 **Phantom GM Tools**，一款负责安装、更新和管理一切的桌面应用（Tauri + Rust + SolidJS）。
+适用于 **NIKKE** PC 客户端 **155.6.11** 的私服，使用 C#（.NET 10）和 SQLite 数据库编写；另附 **Phantom GM Tools**，一款负责安装、更新和管理一切的桌面应用（Tauri + Rust + SolidJS）。
 
 > 本项目为非营利项目，仅用于学习与保存目的。与 SHIFT UP 及 Level Infinite 无任何关联，且**不包含任何游戏文件**：你需要自行安装 PC 客户端。
 
