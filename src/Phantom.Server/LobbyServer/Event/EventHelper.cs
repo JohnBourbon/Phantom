@@ -10,6 +10,22 @@ public class EventHelper
 {
     private static readonly ILog log = LogManager.GetLogger(typeof(EventHelper));
 
+    internal static HashSet<int> GetEventFamilyIds(GameData data, int eventId)
+    {
+        var roots = new HashSet<int> { eventId };
+        if (data.eventManagers.TryGetValue(eventId, out var selected))
+        {
+            if (selected.ParentsEventId > 0) roots.Add(selected.ParentsEventId);
+            if (selected.SetField > 0) roots.Add(selected.SetField);
+        }
+
+        var family = new HashSet<int>(roots);
+        foreach (var manager in data.eventManagers.Values)
+            if (roots.Contains(manager.ParentsEventId) || roots.Contains(manager.SetField))
+                family.Add(manager.Id);
+        return family;
+    }
+
     public static void AddEvents(User user, ref ResGetEventList response)
     {
         List<LobbyPrivateBannerRecord> lobbyPrivateBanners = GetLobbyPrivateBannerData(user);

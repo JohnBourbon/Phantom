@@ -210,14 +210,40 @@ public static class EventShopHelper
     {
         if (eventId <= 0) return 0;
 
-        if (GameData.Instance.eventManagers.TryGetValue(eventId, out var eventRecord))
-        {
-            if (eventRecord.EventShortcutId is not null && eventRecord.EventShortcutId != "")
-            {
-                return Convert.ToInt32(eventRecord.EventShortcutId);
-            }
-        }
-        log.Warn($"EventManager not found for EventId: {eventId}");
+        var data = GameData.Instance;
+        var productBundles = data.ContentsShopProductTable.Values.Select(product => product.BundleId).ToHashSet();
+
+        bool HasCatalog(int id) => id > 0 && data.ContentsShopTable.TryGetValue(id, out var shop) &&
+            (shop.ShopCategory == ShopCategoryType.ShopStoryEvent || shop.ShopType == ShopType.EventShop) &&
+            productBundles.Contains(shop.BundleId);
+
+        int ShortcutShopId(EventManagerRecord? manager) =>
+            int.TryParse(manager?.EventShortcutId, out int id) && HasCatalog(id) ? id : 0;
+
+        var selected = data.eventManagers.GetValueOrDefault(eventId);
+        int shortcut = ShortcutShopId(selected);
+        if (selected?.EventSystemType == EventSystemType.ShopEvent && shortcut > 0)
+            return shortcut;
+
+        var storyShops = data.EventStoryTable.Values.Where(story => story.EventId == eventId)
+            .Select(story => story.ContentsShopId).Where(HasCatalog).Distinct().Take(2).ToArray();
+        if (storyShops.Length == 1)
+            return storyShops[0];
+        if (shortcut > 0)
+            return shortcut;
+
+        // A story part can share a shop configured on its parent event or another part.
+        var family = EventHelper.GetEventFamilyIds(data, eventId);
+        var familyShops = data.EventStoryTable.Values.Where(story => family.Contains(story.EventId))
+            .Select(story => story.ContentsShopId).Where(HasCatalog)
+            .Concat(data.eventManagers.Values
+                .Where(manager => family.Contains(manager.Id) && manager.EventSystemType == EventSystemType.ShopEvent)
+                .Select(ShortcutShopId).Where(id => id > 0))
+            .Distinct().Take(2).ToArray();
+        if (familyShops.Length == 1)
+            return familyShops[0];
+
+        log.Warn($"No unique event shop catalog for event {eventId}.");
         return 0;
     }
 
