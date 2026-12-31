@@ -19,6 +19,7 @@ public sealed class RaidRushAttempt
     public bool StartedFromEnter { get; set; }
     public List<NetTeamData> Teams { get; set; } = [];
     public int? PendingTeam { get; set; }
+    public int? LastQuitTeam { get; set; }
     public List<RaidRushBattleResult> Results { get; set; } = [];
 }
 
@@ -27,6 +28,6 @@ public sealed record RaidRushBattleResult(int TeamNumber, long Damage, int Point
     public List<RaidRushTeamMember> Members { get; init; } = [];
 }
 
-public sealed record RaidRushTeamMember(int Slot, int Tid, int Level, int CostumeId);
+public sealed record RaidRushTeamMember(int Slot, int Tid, int Level, int CostumeId, long Csn = 0);
 
 public sealed record RaidRushBossResult(long Damage, int Points, List<RaidRushBattleResult> Results, long GuildNumber);

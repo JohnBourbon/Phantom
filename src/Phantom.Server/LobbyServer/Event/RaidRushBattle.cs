@@ -8,6 +8,8 @@ namespace Phantom.Server.LobbyServer.Event;
 
 internal static class RaidRushBattle
 {
+    internal const int MaxTeams = 5;
+
     internal static IReadOnlyList<NetTeamData> Teams(User user, int presetId) =>
         RaidRushService.Find(user)?.BossTeams.GetValueOrDefault(presetId)
         ?? user.UserTeams.GetValueOrDefault(RaidRushNavigation.TeamType)?.Teams.ToList() ?? [];
@@ -16,15 +18,61 @@ internal static class RaidRushBattle
     {
         var state = RaidRushService.GetState(user);
         var teams = Teams(user, presetId).ToDictionary(team => team.TeamNumber, team => team.Clone());
-        foreach (var team in updates.Where(team => team.TeamNumber is >= 1 and <= 5))
+        foreach (var team in updates.Where(team => team.TeamNumber is >= 1 and <= MaxTeams))
             teams[team.TeamNumber] = team.Clone();
         state.BossTeams[presetId] = teams.Values.OrderBy(team => team.TeamNumber).ToList();
+    }
+
+    // Open loads records selected in the rematch dialog. The remaining squads are played normally.
+    internal static RaidRushAttempt? TryOpen(User user, int presetId, IReadOnlyList<int> selected, long guildNumber)
+    {
+        if (!RaidRushService.Presets.Any(preset => preset.Id == presetId) || selected.Count >= MaxTeams ||
+            selected.Any(team => team is < 1 or > MaxTeams) || selected.Distinct().Count() != selected.Count)
+            return null;
+
+        var state = RaidRushService.Find(user);
+        var existing = state?.Attempt;
+        if (existing?.PresetId == presetId && (existing.PendingTeam != null || existing.Results.Count > 0))
+            return existing;
+        if (existing?.PendingTeam != null)
+            return null;
+
+        var attempt = new RaidRushAttempt { PresetId = presetId, GuildNumber = guildNumber, StartedFromEnter = true };
+        var best = state?.BossResults.GetValueOrDefault(presetId);
+        foreach (int number in selected)
+        {
+            var record = best?.Results.FirstOrDefault(result => result.TeamNumber == number);
+            if (record == null || record.Members.Count == 0)
+                return null;
+
+            var savedTeam = new NetTeamData { TeamNumber = number };
+            foreach (var member in record.Members)
+            {
+                // Records from builds before CSNs were saved can still be loaded when the roster identifies them.
+                var character = member.Csn > 0
+                    ? user.GetCharacterBySerialNumber(member.Csn)
+                    : user.Characters.FirstOrDefault(candidate => candidate.Tid == member.Tid);
+                if (character == null || character.Tid != member.Tid)
+                    return null;
+                savedTeam.Slots.Add(new NetTeamSlot { Slot = member.Slot, Value = character.Csn });
+            }
+            if (!RaidRushService.CanRunTeam(user, savedTeam, attempt))
+                return null;
+            attempt.Teams.Add(savedTeam);
+            attempt.Results.Add(record);
+        }
+
+        state ??= RaidRushService.GetState(user);
+        if (existing != null)
+            RaidRushService.Finish(state, existing);
+        state.Attempt = attempt;
+        return attempt;
     }
 
     // Start Battle on 155 calls enter directly. Open remains available for clients that stage all teams first.
     internal static RaidRushAttempt? TryEnter(User user, int presetId, int teamNumber, long guildNumber)
     {
-        if (teamNumber is < 1 or > 5 || !RaidRushService.Presets.Any(preset => preset.Id == presetId))
+        if (teamNumber is < 1 or > MaxTeams || !RaidRushService.Presets.Any(preset => preset.Id == presetId))
             return null;
 
         var existing = RaidRushService.Find(user)?.Attempt;
@@ -50,6 +98,7 @@ internal static class RaidRushBattle
             attempt.Teams.Add(team.Clone());
         }
         attempt.PendingTeam = teamNumber;
+        attempt.LastQuitTeam = null;
         state.Attempt = attempt;
         return attempt;
     }
@@ -123,8 +172,7 @@ public sealed class RaidRushSingle : LobbyMessage
                 var shownTeams = RaidRushBattle.Teams(user, request.SelectionId)
                     .ToDictionary(team => team.TeamNumber);
                 foreach (var team in response.Teams.Select(NetTeamData.Parser.ParseFrom))
-                    if (!shownTeams.ContainsKey(team.TeamNumber))
-                        shownTeams.Add(team.TeamNumber, team);
+                    shownTeams[team.TeamNumber] = team;
                 response.Teams.Clear();
                 response.Teams.AddRange(shownTeams.Values.OrderBy(team => team.TeamNumber).Select(team => team.ToByteString()));
             }
@@ -147,28 +195,17 @@ public sealed class RaidRushOpen : LobbyMessage
         {
             lock (user)
             {
-                var existing = RaidRushService.Find(user)?.Attempt;
-                if (existing?.PresetId == request.PresetId)
-                    response = RaidRushBattle.GetStatus(existing, request.PresetId);
-                else if (existing == null && request.TeamList.Count is > 0 and <= 5 &&
-                    request.TeamList.Distinct().Count() == request.TeamList.Count)
+                if (RaidRushBattle.TryOpen(user, request.PresetId, request.TeamList, guildNumber) is { } attempt)
                 {
-                    var attempt = new RaidRushAttempt
-                    {
-                        PresetId = request.PresetId,
-                        GuildNumber = guildNumber,
-                        Teams = RaidRushBattle.Teams(user, request.PresetId).Where(team => request.TeamList.Contains(team.TeamNumber))
-                            .OrderBy(team => request.TeamList.IndexOf(team.TeamNumber)).Select(team => team.Clone()).ToList()
-                    };
-                    var members = attempt.Teams.SelectMany(RaidRushService.Characters).ToArray();
-                    if (attempt.Teams.Count == request.TeamList.Count &&
-                        attempt.Teams.All(team => RaidRushService.CanRunTeam(user, team, attempt)) &&
-                        members.Distinct().Count() == members.Length)
-                    {
-                        RaidRushService.GetState(user).Attempt = attempt;
-                        JsonDb.Save();
-                        response = RaidRushBattle.GetStatus(attempt, request.PresetId);
-                    }
+                    JsonDb.Save();
+                    response = RaidRushBattle.GetStatus(attempt, request.PresetId);
+                    var shownTeams = RaidRushBattle.Teams(user, request.PresetId)
+                        .ToDictionary(team => team.TeamNumber);
+                    foreach (var team in attempt.Teams)
+                        shownTeams[team.TeamNumber] = team;
+                    response.Teams.Clear();
+                    response.Teams.AddRange(shownTeams.Values.OrderBy(team => team.TeamNumber)
+                        .Select(team => team.ToByteString()));
                 }
             }
         }
@@ -218,62 +255,87 @@ public sealed class RaidRushSetDamage : LobbyMessage
         {
             lock (user)
             {
-                var state = RaidRushService.Find(user);
-                var attempt = state?.Attempt;
-                if (state != null && attempt?.PresetId == request.PresetId && attempt.PendingTeam == battle.TeamNumber &&
-                    !attempt.Results.Any(result => result.TeamNumber == battle.TeamNumber))
-                {
-                    var oldMedal = RaidRushService.Trophies(state).FirstOrDefault(medal => medal.ElementId == preset.ElementId);
-                    attempt.PendingTeam = null;
-                    if (request.BattleResult is not (4 or 6))
-                    {
-                        int maximumPoints = (RaidRushService.BattleManager?.RushPointValue ?? 0) + preset.RushPointBattleBonus;
-                        var members = attempt.Teams.Single(team => team.TeamNumber == battle.TeamNumber).Slots
-                            .Where(slot => slot.ValueType == 0 && slot.Value > 0)
-                            .Select(slot => (slot, character: user.Characters.FirstOrDefault(character => character.Csn == slot.Value)))
-                            .Where(pair => pair.character != null)
-                            .Select(pair => new RaidRushTeamMember(pair.slot.Slot, pair.character!.Tid,
-                                preset.CharacterLevel, pair.character.CostumeId)).ToList();
-                        attempt.Results.Add(new RaidRushBattleResult(battle.TeamNumber,
-                            Math.Min(battle.Damage, preset.RushPointMaxValue), Math.Min(battle.RushPoint, maximumPoints))
-                        {
-                            Members = members
-                        });
-                    }
-
-                    var status = RaidRushBattle.GetStatus(attempt, request.PresetId);
-                    response = DamageResponse(status);
-                    if (attempt.Results.Count == (attempt.StartedFromEnter ? 5 : attempt.Teams.Count))
-                    {
-                        RaidRushService.Finish(state, attempt);
-                        var medal = RaidRushService.Trophies(state).FirstOrDefault(item => item.ElementId == preset.ElementId);
-                        response.BestRecordData = new()
-                        {
-                            BossBestRushPoint = state.BossResults[request.PresetId].Points,
-                            ElementBestRushPoint = medal?.RushPoint ?? 0
-                        };
-                        if (medal is { RushPoint: > 0 } &&
-                            (oldMedal is not { RushPoint: > 0 } || medal.Rank < oldMedal.Rank))
-                            response.FinalTrophyData = new() { IsNewTrophyAcquired = true, TrophyRank = medal.Rank };
-                    }
+                response = Submit(user, preset, battle, request.BattleResult, out bool changed);
+                if (changed)
                     JsonDb.Save();
-                }
-                else if ((attempt ?? state?.LastCompletedAttempt) is { } previous &&
-                    previous.PresetId == request.PresetId &&
-                    previous.Results.Any(result => result.TeamNumber == battle.TeamNumber))
-                {
-                    response = DamageResponse(RaidRushBattle.GetStatus(previous, request.PresetId));
-                    if (state?.BossResults.GetValueOrDefault(request.PresetId) is { } best)
-                        response.BestRecordData = new()
-                        {
-                            BossBestRushPoint = best.Points,
-                            ElementBestRushPoint = RaidRushService.Elements(state)
-                                .FirstOrDefault(element => element.ElementId == preset.ElementId)?.BestRushPoint ?? 0
-                        };
-                }
             }
         }
         await WriteDataAsync(response);
+    }
+
+    internal static ResSetRaidRushRaidDamage Submit(User user, Phantom.Server.Data.RaidRushBattlePresetRecord preset,
+        NetRaidRushRaidSingleBattleData battle, int battleResult, out bool changed)
+    {
+        changed = false;
+        var state = RaidRushService.Find(user);
+        if (state == null)
+            return new() { PeriodResult = RaidRushPeriodResult.Failure };
+
+        var attempt = state.Attempt;
+        bool quit = battleResult is 4 or 6;
+        if (attempt?.PresetId == preset.Id && attempt.PendingTeam == battle.TeamNumber &&
+            !attempt.Results.Any(result => result.TeamNumber == battle.TeamNumber))
+        {
+            attempt.PendingTeam = null;
+            changed = true;
+            if (quit)
+            {
+                attempt.LastQuitTeam = battle.TeamNumber;
+                return DamageResponse(RaidRushBattle.GetStatus(attempt, preset.Id));
+            }
+
+            var oldMedal = RaidRushService.Trophies(state).FirstOrDefault(medal => medal.ElementId == preset.ElementId);
+            int maximumPoints = (RaidRushService.BattleManager?.RushPointValue ?? 0) + preset.RushPointBattleBonus;
+            var members = attempt.Teams.Single(team => team.TeamNumber == battle.TeamNumber).Slots
+                .Where(slot => slot.ValueType == 0 && slot.Value > 0)
+                .Select(slot => (slot, character: user.GetCharacterBySerialNumber(slot.Value)))
+                .Where(pair => pair.character != null)
+                .Select(pair => new RaidRushTeamMember(pair.slot.Slot, pair.character!.Tid,
+                    preset.CharacterLevel, pair.character.CostumeId, pair.character.Csn)).ToList();
+            attempt.Results.Add(new RaidRushBattleResult(battle.TeamNumber,
+                Math.Min(battle.Damage, preset.RushPointMaxValue), Math.Min(battle.RushPoint, maximumPoints))
+            {
+                Members = members
+            });
+
+            var response = DamageResponse(RaidRushBattle.GetStatus(attempt, preset.Id));
+            if (attempt.Results.Count == (attempt.StartedFromEnter ? RaidRushBattle.MaxTeams : attempt.Teams.Count))
+            {
+                RaidRushService.Finish(state, attempt);
+                AddBestRecord(response, state, preset.Id, preset.ElementId);
+                var medal = RaidRushService.Trophies(state).FirstOrDefault(item => item.ElementId == preset.ElementId);
+                if (medal is { RushPoint: > 0 } &&
+                    (oldMedal is not { RushPoint: > 0 } || medal.Rank < oldMedal.Rank))
+                    response.FinalTrophyData = new() { IsNewTrophyAcquired = true, TrophyRank = medal.Rank };
+            }
+            return response;
+        }
+
+        // After Quit, some 155 battles send one more result with zero damage before returning to the lobby.
+        if (attempt?.PresetId == preset.Id && attempt.PendingTeam == null && attempt.LastQuitTeam == battle.TeamNumber &&
+            (quit || (battleResult == 1 && battle.Damage == 0)))
+            return DamageResponse(RaidRushBattle.GetStatus(attempt, preset.Id));
+
+        if ((attempt ?? state.LastCompletedAttempt) is { } previous && previous.PresetId == preset.Id &&
+            previous.Results.Any(result => result.TeamNumber == battle.TeamNumber))
+        {
+            var response = DamageResponse(RaidRushBattle.GetStatus(previous, preset.Id));
+            AddBestRecord(response, state, preset.Id, preset.ElementId);
+            return response;
+        }
+
+        return new() { PeriodResult = RaidRushPeriodResult.Failure };
+    }
+
+    private static void AddBestRecord(ResSetRaidRushRaidDamage response, RaidRushSeasonState state, int boss, int element)
+    {
+        if (state.BossResults.GetValueOrDefault(boss) is { } best)
+            response.BestRecordData = new()
+            {
+                BossBestRushPoint = best.Points,
+                ElementBestRushPoint = RaidRushService.Elements(state)
+                    .FirstOrDefault(record => record.ElementId == element)?.BestRushPoint ?? 0
+            };
     }
 
     private static ResSetRaidRushRaidDamage DamageResponse(ResGetRaidRushSingleRaidData status) => new()

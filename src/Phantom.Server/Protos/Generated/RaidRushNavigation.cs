@@ -59,163 +59,171 @@ namespace Phantom.Server.Protos.RaidRush {
             "Q2xhaW1BbGxSZXNwb25zZRIOCgZyZXdhcmQYASABKAwSCwoDZGF5GAIgASgF",
             "Ik4KGFJhaWRSdXNoU2VsZWN0aW9uUmVxdWVzdBIcChRyYWlkX3J1c2hfbWFu",
             "YWdlcl9pZBgBIAEoBRIUCgxzZWxlY3Rpb25faWQYAiABKAUiFwoVUmFpZFJ1",
-            "c2hFbXB0eVJlc3BvbnNlInIKF05ldFVzZXJSYWlkUnVzaFJhaWREYXRhEhEK",
-            "CXByZXNldF9pZBgBIAEoBRITCgtiZXN0X2RhbWFnZRgCIAEoAxIXCg9iZXN0",
-            "X3J1c2hfcG9pbnQYAyABKAUSFgoOaXNfaW5fcHJvZ3Jlc3MYBCABKAgiRQoW",
-            "TmV0UmFpZFJ1c2hFbGVtZW50RGF0YRISCgplbGVtZW50X2lkGAEgASgFEhcK",
-            "D2Jlc3RfcnVzaF9wb2ludBgCIAEoBSJpChxOZXRSYWlkUnVzaFJhaWRUZWFt",
-            "Q2hhcmFjdGVyEgwKBHNsb3QYASABKAUSCwoDdGlkGAIgASgFEgoKAmx2GAMg",
-            "ASgFEg4KBmNvbWJhdBgEIAEoBRISCgpjb3N0dW1lX2lkGAUgASgFIloKH05l",
-            "dFJhaWRSdXNoUmFpZFNpbmdsZUJhdHRsZURhdGESDgoGZGFtYWdlGAEgASgD",
-            "EhIKCnJ1c2hfcG9pbnQYAiABKAUSEwoLdGVhbV9udW1iZXIYAyABKAUiKwoX",
-            "TmV0UmFpZFJ1c2hSYWlkSm9pbkRhdGESEAoIY3NuX2xpc3QYASADKAMiiwEK",
-            "Ek5ldFJhaWRSdXNoUmFpZExvZxIOCgZkYW1hZ2UYASABKAMSEgoKcnVzaF9w",
-            "b2ludBgCIAEoBRI8CgR0ZWFtGAMgAygLMi4ucGhhbnRvbS5yYWlkcnVzaC5O",
-            "ZXRSYWlkUnVzaFJhaWRUZWFtQ2hhcmFjdGVyEhMKC3RlYW1fbnVtYmVyGAQg",
-            "ASgFIpYBCh5OZXRSYWlkUnVzaFJhaWRGaW5hbFRyb3BoeURhdGESKgoiaXNf",
-            "YWxyZWFkeV9oaWdoZXN0X3Ryb3BoeV9hY3F1aXJlZBgBIAEoCBIeChZpc19u",
-            "ZXdfdHJvcGh5X2FjcXVpcmVkGAIgASgIEhgKC3Ryb3BoeV9yYW5rGAMgASgF",
-            "SACIAQFCDgoMX3Ryb3BoeV9yYW5rIl4KHU5ldFJhaWRSdXNoUmFpZEJlc3RS",
-            "ZWNvcmREYXRhEhwKFGJvc3NfYmVzdF9ydXNoX3BvaW50GAEgASgFEh8KF2Vs",
-            "ZW1lbnRfYmVzdF9ydXNoX3BvaW50GAIgASgFIlEKHVJlcUdldFJhaWRSdXNo",
-            "RWxlbWVudFJhaWREYXRhEhwKFHJhaWRfcnVzaF9tYW5hZ2VyX2lkGAEgASgF",
-            "EhIKCmVsZW1lbnRfaWQYAiABKAUikQIKHVJlc0dldFJhaWRSdXNoRWxlbWVu",
-            "dFJhaWREYXRhEkEKDnJhaWRfZGF0YV9saXN0GAEgAygLMikucGhhbnRvbS5y",
-            "YWlkcnVzaC5OZXRVc2VyUmFpZFJ1c2hSYWlkRGF0YRIbCg5iZXN0X3ByZXNl",
-            "dF9pZBgCIAEoBUgAiAEBEiMKFnJhbmtpbmdfcmFpZF9wcmVzZXRfaWQYAyAB",
-            "KAVIAYgBARI9Cg1wZXJpb2RfcmVzdWx0GAQgASgOMiYucGhhbnRvbS5yYWlk",
-            "cnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdEIRCg9fYmVzdF9wcmVzZXRfaWRC",
-            "GQoXX3JhbmtpbmdfcmFpZF9wcmVzZXRfaWQi7gEKHFJlc0dldFJhaWRSdXNo",
-            "U2luZ2xlUmFpZERhdGESEgoKam9pbl9jb3VudBgBIAEoBRIUCgx0b3RhbF9k",
-            "YW1hZ2UYAiABKAMSGAoQdG90YWxfcnVzaF9wb2ludBgDIAEoBRI8Cglqb2lu",
-            "X2RhdGEYBCABKAsyKS5waGFudG9tLnJhaWRydXNoLk5ldFJhaWRSdXNoUmFp",
-            "ZEpvaW5EYXRhEg0KBXRlYW1zGAUgAygMEj0KDXBlcmlvZF9yZXN1bHQYBiAB",
-            "KA4yJi5waGFudG9tLnJhaWRydXNoLlJhaWRSdXNoUGVyaW9kUmVzdWx0IlkK",
-            "E1JlcU9wZW5SYWlkUnVzaFJhaWQSHAoUcmFpZF9ydXNoX21hbmFnZXJfaWQY",
-            "ASABKAUSEQoJcHJlc2V0X2lkGAIgASgFEhEKCXRlYW1fbGlzdBgDIAMoBSJV",
-            "ChRSZXFFbnRlclJhaWRSdXNoUmFpZBIcChRyYWlkX3J1c2hfbWFuYWdlcl9p",
-            "ZBgBIAEoBRIRCglwcmVzZXRfaWQYAiABKAUSDAoEdGVhbRgDIAEoBSKFAQoU",
-            "UmVzRW50ZXJSYWlkUnVzaFJhaWQSFAoMdG90YWxfZGFtYWdlGAEgASgDEhgK",
-            "EHRvdGFsX3J1c2hfcG9pbnQYAiABKAUSPQoNcGVyaW9kX3Jlc3VsdBgDIAEo",
-            "DjImLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hQZXJpb2RSZXN1bHQiVQoU",
-            "UmVzQ2xvc2VSYWlkUnVzaFJhaWQSPQoNcGVyaW9kX3Jlc3VsdBgBIAEoDjIm",
-            "LnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hQZXJpb2RSZXN1bHQiqgEKGFJl",
-            "cVNldFJhaWRSdXNoUmFpZERhbWFnZRIcChRyYWlkX3J1c2hfbWFuYWdlcl9p",
-            "ZBgBIAEoBRIRCglwcmVzZXRfaWQYAiABKAUSRgoLYmF0dGxlX2RhdGEYAyAB",
-            "KAsyMS5waGFudG9tLnJhaWRydXNoLk5ldFJhaWRSdXNoUmFpZFNpbmdsZUJh",
-            "dHRsZURhdGESFQoNYmF0dGxlX3Jlc3VsdBgGIAEoBSLzAgoYUmVzU2V0UmFp",
-            "ZFJ1c2hSYWlkRGFtYWdlEhIKCmpvaW5fY291bnQYASABKAUSFAoMdG90YWxf",
-            "ZGFtYWdlGAIgASgDEhgKEHRvdGFsX3J1c2hfcG9pbnQYAyABKAUSPAoJam9p",
-            "bl9kYXRhGAQgASgLMikucGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlkUnVzaFJh",
-            "aWRKb2luRGF0YRJLChFmaW5hbF90cm9waHlfZGF0YRgFIAEoCzIwLnBoYW50",
-            "b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hSYWlkRmluYWxUcm9waHlEYXRhEkkK",
-            "EGJlc3RfcmVjb3JkX2RhdGEYBiABKAsyLy5waGFudG9tLnJhaWRydXNoLk5l",
-            "dFJhaWRSdXNoUmFpZEJlc3RSZWNvcmREYXRhEj0KDXBlcmlvZF9yZXN1bHQY",
-            "ByABKA4yJi5waGFudG9tLnJhaWRydXNoLlJhaWRSdXNoUGVyaW9kUmVzdWx0",
-            "Io4BChVSZXNHZXRSYWlkUnVzaFJhaWRMb2cSNgoIbG9nX2xpc3QYASADKAsy",
-            "JC5waGFudG9tLnJhaWRydXNoLk5ldFJhaWRSdXNoUmFpZExvZxI9Cg1wZXJp",
-            "b2RfcmVzdWx0GAIgASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBl",
-            "cmlvZFJlc3VsdCLAAQouUmVzQWNxdWlyZVJhaWRSdXNoUmFpZEFjaGlldmVt",
-            "ZW50TWlzc2lvblJld2FyZBI/CgxtaXNzaW9uX2RhdGEYASABKAsyKS5waGFu",
-            "dG9tLnJhaWRydXNoLlJhaWRSdXNoTWlzc2lvblByb2dyZXNzEg4KBnJld2Fy",
-            "ZBgCIAEoDBI9Cg1wZXJpb2RfcmVzdWx0GAMgASgOMiYucGhhbnRvbS5yYWlk",
-            "cnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdCJhCiBSZXNDb25maXJtUmFpZFJ1",
-            "c2hSdXNoUG9pbnRHdWlkZRI9Cg1wZXJpb2RfcmVzdWx0GAEgASgOMiYucGhh",
-            "bnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdCJzChtOZXRSYWlk",
-            "UnVzaFVuaW9uUmFua2luZ0RhdGESEgoKZ3VpbGRfZGF0YRgBIAEoDBIVCg11",
-            "bmlvbl9yYW5rX2lkGAIgASgFEg8KB3JhbmtpbmcYAyABKAUSGAoQdG90YWxf",
-            "cnVzaF9wb2ludBgEIAEoBSJwChhOZXRSYWlkUnVzaEJlc3RVbmlvbkRhdGES",
-            "EQoJcHJlc2V0X2lkGAEgASgFEkEKCmJlc3RfdW5pb24YAiABKAsyLS5waGFu",
-            "dG9tLnJhaWRydXNoLk5ldFJhaWRSdXNoVW5pb25SYW5raW5nRGF0YSKYAgob",
-            "UmVzR2V0UmFpZFJ1c2hCZXN0VW5pb25EYXRhEkMKD2Jlc3RfdW5pb25fbGlz",
-            "dBgBIAMoCzIqLnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hCZXN0VW5p",
-            "b25EYXRhEiMKFnJhbmtpbmdfcmFpZF9wcmVzZXRfaWQYAiABKAVIAIgBARI9",
-            "Cg1wZXJpb2RfcmVzdWx0GAMgASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlk",
-            "UnVzaFBlcmlvZFJlc3VsdBI1CgZyZXN1bHQYBCABKA4yJS5waGFudG9tLnJh",
-            "aWRydXNoLlJhaWRSdXNoVW5pb25SZXN1bHRCGQoXX3JhbmtpbmdfcmFpZF9w",
-            "cmVzZXRfaWQihgQKIFJlc0dldFJhaWRSdXNoRGV0YWlsVW5pb25SYW5raW5n",
-            "EkMKDHJhbmtpbmdfbGlzdBgBIAMoCzItLnBoYW50b20ucmFpZHJ1c2guTmV0",
-            "UmFpZFJ1c2hVbmlvblJhbmtpbmdEYXRhEkwKFW15X3VuaW9uX3Jhbmtpbmdf",
-            "ZGF0YRgCIAEoCzItLnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hVbmlv",
-            "blJhbmtpbmdEYXRhEhkKEXRvdGFsX3VuaW9uX2NvdW50GAMgASgFEk0KFmFs",
-            "bF91bmlvbl9yYW5raW5nX2xpc3QYBCADKAsyLS5waGFudG9tLnJhaWRydXNo",
-            "Lk5ldFJhaWRSdXNoVW5pb25SYW5raW5nRGF0YRJQChlteV9hbGxfdW5pb25f",
-            "cmFua2luZ19kYXRhGAUgASgLMi0ucGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlk",
-            "UnVzaFVuaW9uUmFua2luZ0RhdGESHQoVdG90YWxfYWxsX3VuaW9uX2NvdW50",
-            "GAYgASgFEj0KDXBlcmlvZF9yZXN1bHQYByABKA4yJi5waGFudG9tLnJhaWRy",
-            "dXNoLlJhaWRSdXNoUGVyaW9kUmVzdWx0EjUKBnJlc3VsdBgIIAEoDjIlLnBo",
-            "YW50b20ucmFpZHJ1c2guUmFpZFJ1c2hVbmlvblJlc3VsdCJ/CiROZXRSYWlk",
-            "UnVzaFVuaW9uUmFua2luZ1JhaWRUb3RhbERhdGESEQoJcHJlc2V0X2lkGAEg",
-            "ASgFEhgKEHRvdGFsX3J1c2hfcG9pbnQYAiABKAUSGQoRdG90YWxfdW5pb25f",
-            "Y291bnQYAyABKAUSDwoHcmFua2luZxgEIAEoBSKRAwonUmVzR2V0UmFpZFJ1",
-            "c2hVbmlvblJhbmtpbmdSYWlkVG90YWxEYXRhEk8KD3RvdGFsX2RhdGFfbGlz",
-            "dBgBIAMoCzI2LnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hVbmlvblJh",
-            "bmtpbmdSYWlkVG90YWxEYXRhEiMKFnJhbmtpbmdfcmFpZF9wcmVzZXRfaWQY",
-            "AiABKAVIAIgBARJCChJjdXJyZW50X2d1aWxkX2luZm8YAyABKAsyJi5waGFu",
-            "dG9tLnJhaWRydXNoLlJhaWRSdXNoQ3VycmVudEd1aWxkEjUKBnJlc3VsdBgE",
-            "IAEoDjIlLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hVbmlvblJlc3VsdBI9",
-            "Cg1wZXJpb2RfcmVzdWx0GAUgASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlk",
-            "UnVzaFBlcmlvZFJlc3VsdBIbChNyYW5raW5nX3JhaWRfcmVzdWx0GAYgASgF",
-            "QhkKF19yYW5raW5nX3JhaWRfcHJlc2V0X2lkIlgKHlJlcVNldFJhaWRSdXNo",
-            "VW5pb25SYW5raW5nUmFpZBIcChRyYWlkX3J1c2hfbWFuYWdlcl9pZBgBIAEo",
-            "BRIYChB0YXJnZXRfcHJlc2V0X2lkGAIgASgFIpACCh5SZXNTZXRSYWlkUnVz",
-            "aFVuaW9uUmFua2luZ1JhaWQSKwoeY3VycmVudF9yYW5raW5nX3JhaWRfcHJl",
-            "c2V0X2lkGAEgASgFSACIAQESQgoSY3VycmVudF9ndWlsZF9pbmZvGAIgASgL",
-            "MiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaEN1cnJlbnRHdWlsZBI9Cg1w",
-            "ZXJpb2RfcmVzdWx0GAMgASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVz",
-            "aFBlcmlvZFJlc3VsdBIbChNyYW5raW5nX3JhaWRfcmVzdWx0GAQgASgFQiEK",
-            "H19jdXJyZW50X3JhbmtpbmdfcmFpZF9wcmVzZXRfaWQimAEKFU5ldFJhaWRS",
-            "dXNoVHJvcGh5RGF0YRISCgplbGVtZW50X2lkGAEgASgFEgwKBHJhbmsYAiAB",
-            "KAUSGwoOY29uZmlybWVkX3JhbmsYAyABKAVIAIgBARISCgpydXNoX3BvaW50",
-            "GAQgASgFEhkKEWlzX25ld19pbl9wcm9maWxlGAUgASgIQhEKD19jb25maXJt",
-            "ZWRfcmFuayJiCh1SZXNHZXRSYWlkUnVzaFRyb3BoeVRvdGFsRGF0YRJBChB0",
-            "cm9waHlfZGF0YV9saXN0GAEgAygLMicucGhhbnRvbS5yYWlkcnVzaC5OZXRS",
-            "YWlkUnVzaFRyb3BoeURhdGEigQIKJFJlcVVwZGF0ZVJhaWRSdXNoVHJvcGh5",
-            "Q29uZmlybWVkUmFuaxIcChRyYWlkX3J1c2hfbWFuYWdlcl9pZBgBIAEoBRJ6",
-            "Chxjb25maXJtZWRfcmFua19ieV9lbGVtZW50X2lkGAIgAygLMlQucGhhbnRv",
-            "bS5yYWlkcnVzaC5SZXFVcGRhdGVSYWlkUnVzaFRyb3BoeUNvbmZpcm1lZFJh",
-            "bmsuQ29uZmlybWVkUmFua0J5RWxlbWVudElkRW50cnkaPwodQ29uZmlybWVk",
-            "UmFua0J5RWxlbWVudElkRW50cnkSCwoDa2V5GAEgASgFEg0KBXZhbHVlGAIg",
-            "ASgFOgI4ASJHChlOZXRSYWlkUnVzaFRhcmdldEJvc3NEYXRhEhEKCXByZXNl",
-            "dF9pZBgBIAEoBRIXCg9iZXN0X3J1c2hfcG9pbnQYAiABKAUi1QEKHFJlc0dl",
-            "dFJhaWRSdXNoVGFyZ2V0Qm9zc0xpc3QSPgoMZWxlbWVudF9kYXRhGAEgASgL",
-            "MigucGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlkUnVzaEVsZW1lbnREYXRhEkUK",
-            "EHRhcmdldF9ib3NzX2xpc3QYAiADKAsyKy5waGFudG9tLnJhaWRydXNoLk5l",
-            "dFJhaWRSdXNoVGFyZ2V0Qm9zc0RhdGESGwoOYmVzdF9wcmVzZXRfaWQYAyAB",
-            "KAVIAIgBAUIRCg9fYmVzdF9wcmVzZXRfaWQiRQocTmV0VXNlclJhaWRSdXNo",
-            "UmFpZFVuaW9uRGF0YRIRCglwcmVzZXRfaWQYASABKAUSEgoKcnVzaF9wb2lu",
-            "dBgCIAEoBSJbChVSYWlkUnVzaFJlY29yZFJlcXVlc3QSHAoUcmFpZF9ydXNo",
-            "X21hbmFnZXJfaWQYASABKAUSEQoJcHJlc2V0X2lkGAIgASgFEhEKCXBsYXll",
-            "cl9pZBgDIAEoAyJcCiJOZXRSYWlkUnVzaFJhaWRSZWNvbW1lbmRlZFVzZXJE",
-            "YXRhEg8KB2luZm9faWQYASABKAMSEgoKcnVzaF9wb2ludBgCIAEoBRIRCgl1",
-            "c2VyX2RhdGEYAyABKAwivAEKIVJlc0dldFJhaWRSdXNoUmFpZFJlY29tbWVu",
-            "ZGVkVXNlchJYChpyZWNvbW1lbmRlZF91c2VyX2RhdGFfbGlzdBgBIAMoCzI0",
-            "LnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hSYWlkUmVjb21tZW5kZWRV",
-            "c2VyRGF0YRI9Cg1wZXJpb2RfcmVzdWx0GAIgASgOMiYucGhhbnRvbS5yYWlk",
-            "cnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdCJVCh5OZXRSYWlkUnVzaFJhaWRV",
-            "bmlvbk1lbWJlckRhdGESDAoEcmFuaxgBIAEoBRISCgpydXNoX3BvaW50GAIg",
-            "ASgFEhEKCXVzZXJfZGF0YRgDIAEoDCKgAgohUmVzR2V0UmFpZFJ1c2hSYWlk",
-            "VW5pb25NZW1iZXJEYXRhEhgKEHRvdGFsX3J1c2hfcG9pbnQYASABKAUSUAoW",
-            "dXNlcl91bmlvbl9tZW1iZXJfZGF0YRgCIAEoCzIwLnBoYW50b20ucmFpZHJ1",
-            "c2guTmV0UmFpZFJ1c2hSYWlkVW5pb25NZW1iZXJEYXRhElAKFnVuaW9uX21l",
-            "bWJlcl9kYXRhX2xpc3QYAyADKAsyMC5waGFudG9tLnJhaWRydXNoLk5ldFJh",
-            "aWRSdXNoUmFpZFVuaW9uTWVtYmVyRGF0YRI9Cg1wZXJpb2RfcmVzdWx0GAQg",
-            "ASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdCL6",
-            "AQokUmVzR2V0UmFpZFJ1c2hSYWlkVW5pb25NZW1iZXJCZXN0TG9nEjYKCGxv",
-            "Z19saXN0GAEgAygLMiQucGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlkUnVzaFJh",
-            "aWRMb2cSQgoSY3VycmVudF9ndWlsZF9pbmZvGAIgASgLMiYucGhhbnRvbS5y",
-            "YWlkcnVzaC5SYWlkUnVzaEN1cnJlbnRHdWlsZBI9Cg1wZXJpb2RfcmVzdWx0",
-            "GAMgASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBlcmlvZFJlc3Vs",
-            "dBIXCg9iZXN0X2xvZ19yZXN1bHQYBCABKAUi6gEKIFJlc0dldFJhaWRSdXNo",
-            "UmFpZFVuaW9uVG90YWxEYXRhEkcKD3VuaW9uX2RhdGFfbGlzdBgBIAMoCzIu",
-            "LnBoYW50b20ucmFpZHJ1c2guTmV0VXNlclJhaWRSdXNoUmFpZFVuaW9uRGF0",
-            "YRIjChZyYW5raW5nX3JhaWRfcHJlc2V0X2lkGAIgASgFSACIAQESPQoNcGVy",
+            "c2hFbXB0eVJlc3BvbnNlInsKFVJhaWRSdXNoUHJvZmlsZUZpZWxkcxJiCihy",
+            "YWlkX3J1c2hfdHJvcGh5X3Byb2ZpbGVfdG90YWxfZGF0YV9saXN0GB4gAygL",
+            "MjAucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFRyb3BoeVByb2ZpbGVUb3Rh",
+            "bERhdGEilwEKHlJhaWRSdXNoVHJvcGh5UHJvZmlsZVRvdGFsRGF0YRIcChRy",
+            "YWlkX3J1c2hfbWFuYWdlcl9pZBgBIAEoBRJXCiJyYWlkX3J1c2hfdHJvcGh5",
+            "X3Byb2ZpbGVfZGF0YV9saXN0GAIgAygLMisucGhhbnRvbS5yYWlkcnVzaC5S",
+            "YWlkUnVzaFRyb3BoeVByb2ZpbGVEYXRhIk0KGVJhaWRSdXNoVHJvcGh5UHJv",
+            "ZmlsZURhdGESEgoKZWxlbWVudF9pZBgBIAEoBRIMCgRyYW5rGAIgASgFEg4K",
+            "BmlzX25ldxgDIAEoCCJyChdOZXRVc2VyUmFpZFJ1c2hSYWlkRGF0YRIRCglw",
+            "cmVzZXRfaWQYASABKAUSEwoLYmVzdF9kYW1hZ2UYAiABKAMSFwoPYmVzdF9y",
+            "dXNoX3BvaW50GAMgASgFEhYKDmlzX2luX3Byb2dyZXNzGAQgASgIIkUKFk5l",
+            "dFJhaWRSdXNoRWxlbWVudERhdGESEgoKZWxlbWVudF9pZBgBIAEoBRIXCg9i",
+            "ZXN0X3J1c2hfcG9pbnQYAiABKAUiaQocTmV0UmFpZFJ1c2hSYWlkVGVhbUNo",
+            "YXJhY3RlchIMCgRzbG90GAEgASgFEgsKA3RpZBgCIAEoBRIKCgJsdhgDIAEo",
+            "BRIOCgZjb21iYXQYBCABKAUSEgoKY29zdHVtZV9pZBgFIAEoBSJaCh9OZXRS",
+            "YWlkUnVzaFJhaWRTaW5nbGVCYXR0bGVEYXRhEg4KBmRhbWFnZRgBIAEoAxIS",
+            "CgpydXNoX3BvaW50GAIgASgFEhMKC3RlYW1fbnVtYmVyGAMgASgFIisKF05l",
+            "dFJhaWRSdXNoUmFpZEpvaW5EYXRhEhAKCGNzbl9saXN0GAEgAygDIosBChJO",
+            "ZXRSYWlkUnVzaFJhaWRMb2cSDgoGZGFtYWdlGAEgASgDEhIKCnJ1c2hfcG9p",
+            "bnQYAiABKAUSPAoEdGVhbRgDIAMoCzIuLnBoYW50b20ucmFpZHJ1c2guTmV0",
+            "UmFpZFJ1c2hSYWlkVGVhbUNoYXJhY3RlchITCgt0ZWFtX251bWJlchgEIAEo",
+            "BSKWAQoeTmV0UmFpZFJ1c2hSYWlkRmluYWxUcm9waHlEYXRhEioKImlzX2Fs",
+            "cmVhZHlfaGlnaGVzdF90cm9waHlfYWNxdWlyZWQYASABKAgSHgoWaXNfbmV3",
+            "X3Ryb3BoeV9hY3F1aXJlZBgCIAEoCBIYCgt0cm9waHlfcmFuaxgDIAEoBUgA",
+            "iAEBQg4KDF90cm9waHlfcmFuayJeCh1OZXRSYWlkUnVzaFJhaWRCZXN0UmVj",
+            "b3JkRGF0YRIcChRib3NzX2Jlc3RfcnVzaF9wb2ludBgBIAEoBRIfChdlbGVt",
+            "ZW50X2Jlc3RfcnVzaF9wb2ludBgCIAEoBSJRCh1SZXFHZXRSYWlkUnVzaEVs",
+            "ZW1lbnRSYWlkRGF0YRIcChRyYWlkX3J1c2hfbWFuYWdlcl9pZBgBIAEoBRIS",
+            "CgplbGVtZW50X2lkGAIgASgFIpECCh1SZXNHZXRSYWlkUnVzaEVsZW1lbnRS",
+            "YWlkRGF0YRJBCg5yYWlkX2RhdGFfbGlzdBgBIAMoCzIpLnBoYW50b20ucmFp",
+            "ZHJ1c2guTmV0VXNlclJhaWRSdXNoUmFpZERhdGESGwoOYmVzdF9wcmVzZXRf",
+            "aWQYAiABKAVIAIgBARIjChZyYW5raW5nX3JhaWRfcHJlc2V0X2lkGAMgASgF",
+            "SAGIAQESPQoNcGVyaW9kX3Jlc3VsdBgEIAEoDjImLnBoYW50b20ucmFpZHJ1",
+            "c2guUmFpZFJ1c2hQZXJpb2RSZXN1bHRCEQoPX2Jlc3RfcHJlc2V0X2lkQhkK",
+            "F19yYW5raW5nX3JhaWRfcHJlc2V0X2lkIu4BChxSZXNHZXRSYWlkUnVzaFNp",
+            "bmdsZVJhaWREYXRhEhIKCmpvaW5fY291bnQYASABKAUSFAoMdG90YWxfZGFt",
+            "YWdlGAIgASgDEhgKEHRvdGFsX3J1c2hfcG9pbnQYAyABKAUSPAoJam9pbl9k",
+            "YXRhGAQgASgLMikucGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlkUnVzaFJhaWRK",
+            "b2luRGF0YRINCgV0ZWFtcxgFIAMoDBI9Cg1wZXJpb2RfcmVzdWx0GAYgASgO",
+            "MiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdCJZChNS",
+            "ZXFPcGVuUmFpZFJ1c2hSYWlkEhwKFHJhaWRfcnVzaF9tYW5hZ2VyX2lkGAEg",
+            "ASgFEhEKCXByZXNldF9pZBgCIAEoBRIRCgl0ZWFtX2xpc3QYAyADKAUiVQoU",
+            "UmVxRW50ZXJSYWlkUnVzaFJhaWQSHAoUcmFpZF9ydXNoX21hbmFnZXJfaWQY",
+            "ASABKAUSEQoJcHJlc2V0X2lkGAIgASgFEgwKBHRlYW0YAyABKAUihQEKFFJl",
+            "c0VudGVyUmFpZFJ1c2hSYWlkEhQKDHRvdGFsX2RhbWFnZRgBIAEoAxIYChB0",
+            "b3RhbF9ydXNoX3BvaW50GAIgASgFEj0KDXBlcmlvZF9yZXN1bHQYAyABKA4y",
+            "Ji5waGFudG9tLnJhaWRydXNoLlJhaWRSdXNoUGVyaW9kUmVzdWx0IlUKFFJl",
+            "c0Nsb3NlUmFpZFJ1c2hSYWlkEj0KDXBlcmlvZF9yZXN1bHQYASABKA4yJi5w",
+            "aGFudG9tLnJhaWRydXNoLlJhaWRSdXNoUGVyaW9kUmVzdWx0IqoBChhSZXFT",
+            "ZXRSYWlkUnVzaFJhaWREYW1hZ2USHAoUcmFpZF9ydXNoX21hbmFnZXJfaWQY",
+            "ASABKAUSEQoJcHJlc2V0X2lkGAIgASgFEkYKC2JhdHRsZV9kYXRhGAMgASgL",
+            "MjEucGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlkUnVzaFJhaWRTaW5nbGVCYXR0",
+            "bGVEYXRhEhUKDWJhdHRsZV9yZXN1bHQYBiABKAUi8wIKGFJlc1NldFJhaWRS",
+            "dXNoUmFpZERhbWFnZRISCgpqb2luX2NvdW50GAEgASgFEhQKDHRvdGFsX2Rh",
+            "bWFnZRgCIAEoAxIYChB0b3RhbF9ydXNoX3BvaW50GAMgASgFEjwKCWpvaW5f",
+            "ZGF0YRgEIAEoCzIpLnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hSYWlk",
+            "Sm9pbkRhdGESSwoRZmluYWxfdHJvcGh5X2RhdGEYBSABKAsyMC5waGFudG9t",
+            "LnJhaWRydXNoLk5ldFJhaWRSdXNoUmFpZEZpbmFsVHJvcGh5RGF0YRJJChBi",
+            "ZXN0X3JlY29yZF9kYXRhGAYgASgLMi8ucGhhbnRvbS5yYWlkcnVzaC5OZXRS",
+            "YWlkUnVzaFJhaWRCZXN0UmVjb3JkRGF0YRI9Cg1wZXJpb2RfcmVzdWx0GAcg",
+            "ASgOMiYucGhhbnRvbS5yYWlkcnVzaC5SYWlkUnVzaFBlcmlvZFJlc3VsdCKO",
+            "AQoVUmVzR2V0UmFpZFJ1c2hSYWlkTG9nEjYKCGxvZ19saXN0GAEgAygLMiQu",
+            "cGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlkUnVzaFJhaWRMb2cSPQoNcGVyaW9k",
+            "X3Jlc3VsdBgCIAEoDjImLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hQZXJp",
+            "b2RSZXN1bHQiwAEKLlJlc0FjcXVpcmVSYWlkUnVzaFJhaWRBY2hpZXZlbWVu",
+            "dE1pc3Npb25SZXdhcmQSPwoMbWlzc2lvbl9kYXRhGAEgASgLMikucGhhbnRv",
+            "bS5yYWlkcnVzaC5SYWlkUnVzaE1pc3Npb25Qcm9ncmVzcxIOCgZyZXdhcmQY",
+            "AiABKAwSPQoNcGVyaW9kX3Jlc3VsdBgDIAEoDjImLnBoYW50b20ucmFpZHJ1",
+            "c2guUmFpZFJ1c2hQZXJpb2RSZXN1bHQiYQogUmVzQ29uZmlybVJhaWRSdXNo",
+            "UnVzaFBvaW50R3VpZGUSPQoNcGVyaW9kX3Jlc3VsdBgBIAEoDjImLnBoYW50",
+            "b20ucmFpZHJ1c2guUmFpZFJ1c2hQZXJpb2RSZXN1bHQicwobTmV0UmFpZFJ1",
+            "c2hVbmlvblJhbmtpbmdEYXRhEhIKCmd1aWxkX2RhdGEYASABKAwSFQoNdW5p",
+            "b25fcmFua19pZBgCIAEoBRIPCgdyYW5raW5nGAMgASgFEhgKEHRvdGFsX3J1",
+            "c2hfcG9pbnQYBCABKAUicAoYTmV0UmFpZFJ1c2hCZXN0VW5pb25EYXRhEhEK",
+            "CXByZXNldF9pZBgBIAEoBRJBCgpiZXN0X3VuaW9uGAIgASgLMi0ucGhhbnRv",
+            "bS5yYWlkcnVzaC5OZXRSYWlkUnVzaFVuaW9uUmFua2luZ0RhdGEimAIKG1Jl",
+            "c0dldFJhaWRSdXNoQmVzdFVuaW9uRGF0YRJDCg9iZXN0X3VuaW9uX2xpc3QY",
+            "ASADKAsyKi5waGFudG9tLnJhaWRydXNoLk5ldFJhaWRSdXNoQmVzdFVuaW9u",
+            "RGF0YRIjChZyYW5raW5nX3JhaWRfcHJlc2V0X2lkGAIgASgFSACIAQESPQoN",
+            "cGVyaW9kX3Jlc3VsdBgDIAEoDjImLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1",
+            "c2hQZXJpb2RSZXN1bHQSNQoGcmVzdWx0GAQgASgOMiUucGhhbnRvbS5yYWlk",
+            "cnVzaC5SYWlkUnVzaFVuaW9uUmVzdWx0QhkKF19yYW5raW5nX3JhaWRfcHJl",
+            "c2V0X2lkIoYECiBSZXNHZXRSYWlkUnVzaERldGFpbFVuaW9uUmFua2luZxJD",
+            "CgxyYW5raW5nX2xpc3QYASADKAsyLS5waGFudG9tLnJhaWRydXNoLk5ldFJh",
+            "aWRSdXNoVW5pb25SYW5raW5nRGF0YRJMChVteV91bmlvbl9yYW5raW5nX2Rh",
+            "dGEYAiABKAsyLS5waGFudG9tLnJhaWRydXNoLk5ldFJhaWRSdXNoVW5pb25S",
+            "YW5raW5nRGF0YRIZChF0b3RhbF91bmlvbl9jb3VudBgDIAEoBRJNChZhbGxf",
+            "dW5pb25fcmFua2luZ19saXN0GAQgAygLMi0ucGhhbnRvbS5yYWlkcnVzaC5O",
+            "ZXRSYWlkUnVzaFVuaW9uUmFua2luZ0RhdGESUAoZbXlfYWxsX3VuaW9uX3Jh",
+            "bmtpbmdfZGF0YRgFIAEoCzItLnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1",
+            "c2hVbmlvblJhbmtpbmdEYXRhEh0KFXRvdGFsX2FsbF91bmlvbl9jb3VudBgG",
+            "IAEoBRI9Cg1wZXJpb2RfcmVzdWx0GAcgASgOMiYucGhhbnRvbS5yYWlkcnVz",
+            "aC5SYWlkUnVzaFBlcmlvZFJlc3VsdBI1CgZyZXN1bHQYCCABKA4yJS5waGFu",
+            "dG9tLnJhaWRydXNoLlJhaWRSdXNoVW5pb25SZXN1bHQifwokTmV0UmFpZFJ1",
+            "c2hVbmlvblJhbmtpbmdSYWlkVG90YWxEYXRhEhEKCXByZXNldF9pZBgBIAEo",
+            "BRIYChB0b3RhbF9ydXNoX3BvaW50GAIgASgFEhkKEXRvdGFsX3VuaW9uX2Nv",
+            "dW50GAMgASgFEg8KB3JhbmtpbmcYBCABKAUikQMKJ1Jlc0dldFJhaWRSdXNo",
+            "VW5pb25SYW5raW5nUmFpZFRvdGFsRGF0YRJPCg90b3RhbF9kYXRhX2xpc3QY",
+            "ASADKAsyNi5waGFudG9tLnJhaWRydXNoLk5ldFJhaWRSdXNoVW5pb25SYW5r",
+            "aW5nUmFpZFRvdGFsRGF0YRIjChZyYW5raW5nX3JhaWRfcHJlc2V0X2lkGAIg",
+            "ASgFSACIAQESQgoSY3VycmVudF9ndWlsZF9pbmZvGAMgASgLMiYucGhhbnRv",
+            "bS5yYWlkcnVzaC5SYWlkUnVzaEN1cnJlbnRHdWlsZBI1CgZyZXN1bHQYBCAB",
+            "KA4yJS5waGFudG9tLnJhaWRydXNoLlJhaWRSdXNoVW5pb25SZXN1bHQSPQoN",
+            "cGVyaW9kX3Jlc3VsdBgFIAEoDjImLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1",
+            "c2hQZXJpb2RSZXN1bHQSGwoTcmFua2luZ19yYWlkX3Jlc3VsdBgGIAEoBUIZ",
+            "ChdfcmFua2luZ19yYWlkX3ByZXNldF9pZCJYCh5SZXFTZXRSYWlkUnVzaFVu",
+            "aW9uUmFua2luZ1JhaWQSHAoUcmFpZF9ydXNoX21hbmFnZXJfaWQYASABKAUS",
+            "GAoQdGFyZ2V0X3ByZXNldF9pZBgCIAEoBSKQAgoeUmVzU2V0UmFpZFJ1c2hV",
+            "bmlvblJhbmtpbmdSYWlkEisKHmN1cnJlbnRfcmFua2luZ19yYWlkX3ByZXNl",
+            "dF9pZBgBIAEoBUgAiAEBEkIKEmN1cnJlbnRfZ3VpbGRfaW5mbxgCIAEoCzIm",
+            "LnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hDdXJyZW50R3VpbGQSPQoNcGVy",
             "aW9kX3Jlc3VsdBgDIAEoDjImLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hQ",
-            "ZXJpb2RSZXN1bHRCGQoXX3JhbmtpbmdfcmFpZF9wcmVzZXRfaWQqMAoUUmFp",
-            "ZFJ1c2hQZXJpb2RSZXN1bHQSCwoHU1VDQ0VTUxAAEgsKB0ZBSUxVUkUQASo+",
-            "ChNSYWlkUnVzaFVuaW9uUmVzdWx0EhEKDVVOSU9OX1NVQ0NFU1MQABIUChBO",
-            "T1RfSk9JTkVEX1VOSU9OEAJCIaoCHlBoYW50b20uU2VydmVyLlByb3Rvcy5S",
-            "YWlkUnVzaGIGcHJvdG8z"));
+            "ZXJpb2RSZXN1bHQSGwoTcmFua2luZ19yYWlkX3Jlc3VsdBgEIAEoBUIhCh9f",
+            "Y3VycmVudF9yYW5raW5nX3JhaWRfcHJlc2V0X2lkIpgBChVOZXRSYWlkUnVz",
+            "aFRyb3BoeURhdGESEgoKZWxlbWVudF9pZBgBIAEoBRIMCgRyYW5rGAIgASgF",
+            "EhsKDmNvbmZpcm1lZF9yYW5rGAMgASgFSACIAQESEgoKcnVzaF9wb2ludBgE",
+            "IAEoBRIZChFpc19uZXdfaW5fcHJvZmlsZRgFIAEoCEIRCg9fY29uZmlybWVk",
+            "X3JhbmsiYgodUmVzR2V0UmFpZFJ1c2hUcm9waHlUb3RhbERhdGESQQoQdHJv",
+            "cGh5X2RhdGFfbGlzdBgBIAMoCzInLnBoYW50b20ucmFpZHJ1c2guTmV0UmFp",
+            "ZFJ1c2hUcm9waHlEYXRhIoECCiRSZXFVcGRhdGVSYWlkUnVzaFRyb3BoeUNv",
+            "bmZpcm1lZFJhbmsSHAoUcmFpZF9ydXNoX21hbmFnZXJfaWQYASABKAUSegoc",
+            "Y29uZmlybWVkX3JhbmtfYnlfZWxlbWVudF9pZBgCIAMoCzJULnBoYW50b20u",
+            "cmFpZHJ1c2guUmVxVXBkYXRlUmFpZFJ1c2hUcm9waHlDb25maXJtZWRSYW5r",
+            "LkNvbmZpcm1lZFJhbmtCeUVsZW1lbnRJZEVudHJ5Gj8KHUNvbmZpcm1lZFJh",
+            "bmtCeUVsZW1lbnRJZEVudHJ5EgsKA2tleRgBIAEoBRINCgV2YWx1ZRgCIAEo",
+            "BToCOAEiRwoZTmV0UmFpZFJ1c2hUYXJnZXRCb3NzRGF0YRIRCglwcmVzZXRf",
+            "aWQYASABKAUSFwoPYmVzdF9ydXNoX3BvaW50GAIgASgFItUBChxSZXNHZXRS",
+            "YWlkUnVzaFRhcmdldEJvc3NMaXN0Ej4KDGVsZW1lbnRfZGF0YRgBIAEoCzIo",
+            "LnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hFbGVtZW50RGF0YRJFChB0",
+            "YXJnZXRfYm9zc19saXN0GAIgAygLMisucGhhbnRvbS5yYWlkcnVzaC5OZXRS",
+            "YWlkUnVzaFRhcmdldEJvc3NEYXRhEhsKDmJlc3RfcHJlc2V0X2lkGAMgASgF",
+            "SACIAQFCEQoPX2Jlc3RfcHJlc2V0X2lkIkUKHE5ldFVzZXJSYWlkUnVzaFJh",
+            "aWRVbmlvbkRhdGESEQoJcHJlc2V0X2lkGAEgASgFEhIKCnJ1c2hfcG9pbnQY",
+            "AiABKAUiWwoVUmFpZFJ1c2hSZWNvcmRSZXF1ZXN0EhwKFHJhaWRfcnVzaF9t",
+            "YW5hZ2VyX2lkGAEgASgFEhEKCXByZXNldF9pZBgCIAEoBRIRCglwbGF5ZXJf",
+            "aWQYAyABKAMiXAoiTmV0UmFpZFJ1c2hSYWlkUmVjb21tZW5kZWRVc2VyRGF0",
+            "YRIPCgdpbmZvX2lkGAEgASgDEhIKCnJ1c2hfcG9pbnQYAiABKAUSEQoJdXNl",
+            "cl9kYXRhGAMgASgMIrwBCiFSZXNHZXRSYWlkUnVzaFJhaWRSZWNvbW1lbmRl",
+            "ZFVzZXISWAoacmVjb21tZW5kZWRfdXNlcl9kYXRhX2xpc3QYASADKAsyNC5w",
+            "aGFudG9tLnJhaWRydXNoLk5ldFJhaWRSdXNoUmFpZFJlY29tbWVuZGVkVXNl",
+            "ckRhdGESPQoNcGVyaW9kX3Jlc3VsdBgCIAEoDjImLnBoYW50b20ucmFpZHJ1",
+            "c2guUmFpZFJ1c2hQZXJpb2RSZXN1bHQiVQoeTmV0UmFpZFJ1c2hSYWlkVW5p",
+            "b25NZW1iZXJEYXRhEgwKBHJhbmsYASABKAUSEgoKcnVzaF9wb2ludBgCIAEo",
+            "BRIRCgl1c2VyX2RhdGEYAyABKAwioAIKIVJlc0dldFJhaWRSdXNoUmFpZFVu",
+            "aW9uTWVtYmVyRGF0YRIYChB0b3RhbF9ydXNoX3BvaW50GAEgASgFElAKFnVz",
+            "ZXJfdW5pb25fbWVtYmVyX2RhdGEYAiABKAsyMC5waGFudG9tLnJhaWRydXNo",
+            "Lk5ldFJhaWRSdXNoUmFpZFVuaW9uTWVtYmVyRGF0YRJQChZ1bmlvbl9tZW1i",
+            "ZXJfZGF0YV9saXN0GAMgAygLMjAucGhhbnRvbS5yYWlkcnVzaC5OZXRSYWlk",
+            "UnVzaFJhaWRVbmlvbk1lbWJlckRhdGESPQoNcGVyaW9kX3Jlc3VsdBgEIAEo",
+            "DjImLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hQZXJpb2RSZXN1bHQi+gEK",
+            "JFJlc0dldFJhaWRSdXNoUmFpZFVuaW9uTWVtYmVyQmVzdExvZxI2Cghsb2df",
+            "bGlzdBgBIAMoCzIkLnBoYW50b20ucmFpZHJ1c2guTmV0UmFpZFJ1c2hSYWlk",
+            "TG9nEkIKEmN1cnJlbnRfZ3VpbGRfaW5mbxgCIAEoCzImLnBoYW50b20ucmFp",
+            "ZHJ1c2guUmFpZFJ1c2hDdXJyZW50R3VpbGQSPQoNcGVyaW9kX3Jlc3VsdBgD",
+            "IAEoDjImLnBoYW50b20ucmFpZHJ1c2guUmFpZFJ1c2hQZXJpb2RSZXN1bHQS",
+            "FwoPYmVzdF9sb2dfcmVzdWx0GAQgASgFIuoBCiBSZXNHZXRSYWlkUnVzaFJh",
+            "aWRVbmlvblRvdGFsRGF0YRJHCg91bmlvbl9kYXRhX2xpc3QYASADKAsyLi5w",
+            "aGFudG9tLnJhaWRydXNoLk5ldFVzZXJSYWlkUnVzaFJhaWRVbmlvbkRhdGES",
+            "IwoWcmFua2luZ19yYWlkX3ByZXNldF9pZBgCIAEoBUgAiAEBEj0KDXBlcmlv",
+            "ZF9yZXN1bHQYAyABKA4yJi5waGFudG9tLnJhaWRydXNoLlJhaWRSdXNoUGVy",
+            "aW9kUmVzdWx0QhkKF19yYW5raW5nX3JhaWRfcHJlc2V0X2lkKjAKFFJhaWRS",
+            "dXNoUGVyaW9kUmVzdWx0EgsKB1NVQ0NFU1MQABILCgdGQUlMVVJFEAEqPgoT",
+            "UmFpZFJ1c2hVbmlvblJlc3VsdBIRCg1VTklPTl9TVUNDRVNTEAASFAoQTk9U",
+            "X0pPSU5FRF9VTklPThACQiGqAh5QaGFudG9tLlNlcnZlci5Qcm90b3MuUmFp",
+            "ZFJ1c2hiBnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::Phantom.Server.Protos.RaidRush.RaidRushPeriodResult), typeof(global::Phantom.Server.Protos.RaidRush.RaidRushUnionResult), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -229,6 +237,9 @@ namespace Phantom.Server.Protos.RaidRush {
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.RaidRushLoginClaimAllResponse), global::Phantom.Server.Protos.RaidRush.RaidRushLoginClaimAllResponse.Parser, new[]{ "Reward", "Day" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.RaidRushSelectionRequest), global::Phantom.Server.Protos.RaidRush.RaidRushSelectionRequest.Parser, new[]{ "RaidRushManagerId", "SelectionId" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.RaidRushEmptyResponse), global::Phantom.Server.Protos.RaidRush.RaidRushEmptyResponse.Parser, null, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.RaidRushProfileFields), global::Phantom.Server.Protos.RaidRush.RaidRushProfileFields.Parser, new[]{ "RaidRushTrophyProfileTotalDataList" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileTotalData), global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileTotalData.Parser, new[]{ "RaidRushManagerId", "RaidRushTrophyProfileDataList" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileData), global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileData.Parser, new[]{ "ElementId", "Rank", "IsNew" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.NetUserRaidRushRaidData), global::Phantom.Server.Protos.RaidRush.NetUserRaidRushRaidData.Parser, new[]{ "PresetId", "BestDamage", "BestRushPoint", "IsInProgress" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.NetRaidRushElementData), global::Phantom.Server.Protos.RaidRush.NetRaidRushElementData.Parser, new[]{ "ElementId", "BestRushPoint" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidTeamCharacter), global::Phantom.Server.Protos.RaidRush.NetRaidRushRaidTeamCharacter.Parser, new[]{ "Slot", "Tid", "Lv", "Combat", "CostumeId" }, null, null, null, null),
@@ -3184,6 +3195,692 @@ namespace Phantom.Server.Protos.RaidRush {
 
   }
 
+  /// <summary>
+  /// Additional fields of NetProfileData in the 155 client.
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class RaidRushProfileFields : pb::IMessage<RaidRushProfileFields>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<RaidRushProfileFields> _parser = new pb::MessageParser<RaidRushProfileFields>(() => new RaidRushProfileFields());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<RaidRushProfileFields> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[10]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushProfileFields() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushProfileFields(RaidRushProfileFields other) : this() {
+      raidRushTrophyProfileTotalDataList_ = other.raidRushTrophyProfileTotalDataList_.Clone();
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushProfileFields Clone() {
+      return new RaidRushProfileFields(this);
+    }
+
+    /// <summary>Field number for the "raid_rush_trophy_profile_total_data_list" field.</summary>
+    public const int RaidRushTrophyProfileTotalDataListFieldNumber = 30;
+    private static readonly pb::FieldCodec<global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileTotalData> _repeated_raidRushTrophyProfileTotalDataList_codec
+        = pb::FieldCodec.ForMessage(242, global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileTotalData.Parser);
+    private readonly pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileTotalData> raidRushTrophyProfileTotalDataList_ = new pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileTotalData>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileTotalData> RaidRushTrophyProfileTotalDataList {
+      get { return raidRushTrophyProfileTotalDataList_; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as RaidRushProfileFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(RaidRushProfileFields other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if(!raidRushTrophyProfileTotalDataList_.Equals(other.raidRushTrophyProfileTotalDataList_)) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      hash ^= raidRushTrophyProfileTotalDataList_.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      raidRushTrophyProfileTotalDataList_.WriteTo(output, _repeated_raidRushTrophyProfileTotalDataList_codec);
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      raidRushTrophyProfileTotalDataList_.WriteTo(ref output, _repeated_raidRushTrophyProfileTotalDataList_codec);
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      size += raidRushTrophyProfileTotalDataList_.CalculateSize(_repeated_raidRushTrophyProfileTotalDataList_codec);
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(RaidRushProfileFields other) {
+      if (other == null) {
+        return;
+      }
+      raidRushTrophyProfileTotalDataList_.Add(other.raidRushTrophyProfileTotalDataList_);
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 242: {
+            raidRushTrophyProfileTotalDataList_.AddEntriesFrom(input, _repeated_raidRushTrophyProfileTotalDataList_codec);
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 242: {
+            raidRushTrophyProfileTotalDataList_.AddEntriesFrom(ref input, _repeated_raidRushTrophyProfileTotalDataList_codec);
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class RaidRushTrophyProfileTotalData : pb::IMessage<RaidRushTrophyProfileTotalData>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<RaidRushTrophyProfileTotalData> _parser = new pb::MessageParser<RaidRushTrophyProfileTotalData>(() => new RaidRushTrophyProfileTotalData());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<RaidRushTrophyProfileTotalData> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[11]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushTrophyProfileTotalData() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushTrophyProfileTotalData(RaidRushTrophyProfileTotalData other) : this() {
+      raidRushManagerId_ = other.raidRushManagerId_;
+      raidRushTrophyProfileDataList_ = other.raidRushTrophyProfileDataList_.Clone();
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushTrophyProfileTotalData Clone() {
+      return new RaidRushTrophyProfileTotalData(this);
+    }
+
+    /// <summary>Field number for the "raid_rush_manager_id" field.</summary>
+    public const int RaidRushManagerIdFieldNumber = 1;
+    private int raidRushManagerId_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int RaidRushManagerId {
+      get { return raidRushManagerId_; }
+      set {
+        raidRushManagerId_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "raid_rush_trophy_profile_data_list" field.</summary>
+    public const int RaidRushTrophyProfileDataListFieldNumber = 2;
+    private static readonly pb::FieldCodec<global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileData> _repeated_raidRushTrophyProfileDataList_codec
+        = pb::FieldCodec.ForMessage(18, global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileData.Parser);
+    private readonly pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileData> raidRushTrophyProfileDataList_ = new pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileData>();
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::Phantom.Server.Protos.RaidRush.RaidRushTrophyProfileData> RaidRushTrophyProfileDataList {
+      get { return raidRushTrophyProfileDataList_; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as RaidRushTrophyProfileTotalData);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(RaidRushTrophyProfileTotalData other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (RaidRushManagerId != other.RaidRushManagerId) return false;
+      if(!raidRushTrophyProfileDataList_.Equals(other.raidRushTrophyProfileDataList_)) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (RaidRushManagerId != 0) hash ^= RaidRushManagerId.GetHashCode();
+      hash ^= raidRushTrophyProfileDataList_.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (RaidRushManagerId != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(RaidRushManagerId);
+      }
+      raidRushTrophyProfileDataList_.WriteTo(output, _repeated_raidRushTrophyProfileDataList_codec);
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (RaidRushManagerId != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(RaidRushManagerId);
+      }
+      raidRushTrophyProfileDataList_.WriteTo(ref output, _repeated_raidRushTrophyProfileDataList_codec);
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (RaidRushManagerId != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(RaidRushManagerId);
+      }
+      size += raidRushTrophyProfileDataList_.CalculateSize(_repeated_raidRushTrophyProfileDataList_codec);
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(RaidRushTrophyProfileTotalData other) {
+      if (other == null) {
+        return;
+      }
+      if (other.RaidRushManagerId != 0) {
+        RaidRushManagerId = other.RaidRushManagerId;
+      }
+      raidRushTrophyProfileDataList_.Add(other.raidRushTrophyProfileDataList_);
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            RaidRushManagerId = input.ReadInt32();
+            break;
+          }
+          case 18: {
+            raidRushTrophyProfileDataList_.AddEntriesFrom(input, _repeated_raidRushTrophyProfileDataList_codec);
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            RaidRushManagerId = input.ReadInt32();
+            break;
+          }
+          case 18: {
+            raidRushTrophyProfileDataList_.AddEntriesFrom(ref input, _repeated_raidRushTrophyProfileDataList_codec);
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class RaidRushTrophyProfileData : pb::IMessage<RaidRushTrophyProfileData>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<RaidRushTrophyProfileData> _parser = new pb::MessageParser<RaidRushTrophyProfileData>(() => new RaidRushTrophyProfileData());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<RaidRushTrophyProfileData> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[12]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushTrophyProfileData() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushTrophyProfileData(RaidRushTrophyProfileData other) : this() {
+      elementId_ = other.elementId_;
+      rank_ = other.rank_;
+      isNew_ = other.isNew_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public RaidRushTrophyProfileData Clone() {
+      return new RaidRushTrophyProfileData(this);
+    }
+
+    /// <summary>Field number for the "element_id" field.</summary>
+    public const int ElementIdFieldNumber = 1;
+    private int elementId_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int ElementId {
+      get { return elementId_; }
+      set {
+        elementId_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "rank" field.</summary>
+    public const int RankFieldNumber = 2;
+    private int rank_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int Rank {
+      get { return rank_; }
+      set {
+        rank_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "is_new" field.</summary>
+    public const int IsNewFieldNumber = 3;
+    private bool isNew_;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool IsNew {
+      get { return isNew_; }
+      set {
+        isNew_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as RaidRushTrophyProfileData);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(RaidRushTrophyProfileData other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (ElementId != other.ElementId) return false;
+      if (Rank != other.Rank) return false;
+      if (IsNew != other.IsNew) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (ElementId != 0) hash ^= ElementId.GetHashCode();
+      if (Rank != 0) hash ^= Rank.GetHashCode();
+      if (IsNew != false) hash ^= IsNew.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (ElementId != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(ElementId);
+      }
+      if (Rank != 0) {
+        output.WriteRawTag(16);
+        output.WriteInt32(Rank);
+      }
+      if (IsNew != false) {
+        output.WriteRawTag(24);
+        output.WriteBool(IsNew);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (ElementId != 0) {
+        output.WriteRawTag(8);
+        output.WriteInt32(ElementId);
+      }
+      if (Rank != 0) {
+        output.WriteRawTag(16);
+        output.WriteInt32(Rank);
+      }
+      if (IsNew != false) {
+        output.WriteRawTag(24);
+        output.WriteBool(IsNew);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (ElementId != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(ElementId);
+      }
+      if (Rank != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeInt32Size(Rank);
+      }
+      if (IsNew != false) {
+        size += 1 + 1;
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(RaidRushTrophyProfileData other) {
+      if (other == null) {
+        return;
+      }
+      if (other.ElementId != 0) {
+        ElementId = other.ElementId;
+      }
+      if (other.Rank != 0) {
+        Rank = other.Rank;
+      }
+      if (other.IsNew != false) {
+        IsNew = other.IsNew;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 8: {
+            ElementId = input.ReadInt32();
+            break;
+          }
+          case 16: {
+            Rank = input.ReadInt32();
+            break;
+          }
+          case 24: {
+            IsNew = input.ReadBool();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 8: {
+            ElementId = input.ReadInt32();
+            break;
+          }
+          case 16: {
+            Rank = input.ReadInt32();
+            break;
+          }
+          case 24: {
+            IsNew = input.ReadBool();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class NetUserRaidRushRaidData : pb::IMessage<NetUserRaidRushRaidData>
   #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
@@ -3199,7 +3896,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[10]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[13]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3508,7 +4205,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[11]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[14]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -3743,7 +4440,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[12]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[15]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4089,7 +4786,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[13]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[16]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4361,7 +5058,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[14]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[17]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4550,7 +5247,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[15]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[18]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -4849,7 +5546,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[16]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[19]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5137,7 +5834,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[17]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[20]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5372,7 +6069,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[18]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[21]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5608,7 +6305,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[19]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[22]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -5937,7 +6634,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[20]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[23]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6318,7 +7015,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[21]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[24]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6581,7 +7278,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[22]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[25]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -6853,7 +7550,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[23]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[26]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -7125,7 +7822,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[24]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[27]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -7323,7 +8020,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[25]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[28]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -7641,7 +8338,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[26]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[29]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -8088,7 +8785,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[27]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[30]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -8312,7 +9009,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[28]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[31]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -8593,7 +9290,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[29]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[32]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -8791,7 +9488,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[30]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[33]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -9100,7 +9797,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[31]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[34]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -9345,7 +10042,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[32]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[35]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -9659,7 +10356,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[33]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[36]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -10112,7 +10809,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[34]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[37]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -10422,7 +11119,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[35]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[38]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -10819,7 +11516,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[36]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[39]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -11055,7 +11752,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[37]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[40]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -11390,7 +12087,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[38]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[41]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -11752,7 +12449,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[39]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[42]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -11939,7 +12636,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[40]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[43]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -12163,7 +12860,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[41]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[44]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -12399,7 +13096,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[42]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[45]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -12685,7 +13382,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[43]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[46]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -12920,7 +13617,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[44]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[47]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -13192,7 +13889,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[45]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[48]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -13464,7 +14161,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[46]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[49]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -13688,7 +14385,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[47]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[50]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -13960,7 +14657,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[48]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[51]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -14267,7 +14964,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[49]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[52]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -14575,7 +15272,7 @@ namespace Phantom.Server.Protos.RaidRush {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[50]; }
+      get { return global::Phantom.Server.Protos.RaidRush.RaidRushNavigationReflection.Descriptor.MessageTypes[53]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]

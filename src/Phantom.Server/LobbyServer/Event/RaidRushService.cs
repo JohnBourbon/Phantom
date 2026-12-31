@@ -111,6 +111,24 @@ internal static class RaidRushService
         }).ToArray();
     }
 
+    internal static RaidRushProfileFields ProfileMedals(RaidRushSeasonState? state)
+    {
+        var fields = new RaidRushProfileFields();
+        if (state == null)
+            return fields;
+
+        var medals = new RaidRushTrophyProfileTotalData { RaidRushManagerId = RaidRushNavigation.ManagerId };
+        medals.RaidRushTrophyProfileDataList.AddRange(Trophies(state)
+            .Where(trophy => trophy.RushPoint > 0 && trophy.Rank is >= 1 and <= 3)
+            .Select(trophy => new RaidRushTrophyProfileData
+            {
+                ElementId = trophy.ElementId, Rank = trophy.Rank, IsNew = trophy.IsNewInProfile
+            }));
+        if (medals.RaidRushTrophyProfileDataList.Count > 0)
+            fields.RaidRushTrophyProfileTotalDataList.Add(medals);
+        return fields;
+    }
+
     internal static RaidRushCurrentGuild CurrentGuild(User user, GuildDetails? guild)
     {
         var info = new RaidRushCurrentGuild();

@@ -1,6 +1,8 @@
+using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Phantom.Server.Data;
 using Phantom.Server.LobbyServer.Guild;
+using Phantom.Server.LobbyServer.Event;
 using Phantom.Server.Services;
 
 namespace Phantom.Server.LobbyServer.LobbyUser;
@@ -43,6 +45,9 @@ public class GetUserProfile : LobbyMessage
 
             lock (user)
             {
+                var medals = RaidRushService.ProfileMedals(RaidRushService.Find(user));
+                // Preserve the 155 trophy field through the legacy NetProfileData schema.
+                response.Data.MergeFrom(medals.ToByteString());
                 response.Data.LastTribeTowerFloor = user.TowerProgress.GetValueOrDefault(CorporationTowerType.ALL);
 
                 var overclock = user.ResetableData.SimRoomData.CurrentSeasonData;
