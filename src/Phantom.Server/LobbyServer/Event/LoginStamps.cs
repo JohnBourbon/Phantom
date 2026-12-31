@@ -59,14 +59,22 @@ internal static class LoginStamps
         user.CompleteLoginStampAttendance ? stamps[^1].Key : state.AttendanceDay.GetValueOrDefault();
 
     internal static NetRewardData Claim(User user, int eventId, int? requestedDay = null)
+        => Claim(user, eventId, requestedDay, out _);
+
+    internal static NetRewardData Claim(User user, int eventId, int? requestedDay, out int lastClaimedDay)
     {
+        lastClaimedDay = 0;
         var stamps = GetDays(eventId);
         if (stamps.Length == 0)
             return new NetRewardData();
 
         lock (user)
         {
-            var (state, changed) = UpdateAttendance(user, eventId, stamps, DateTime.UtcNow);
+            var now = DateTime.UtcNow;
+            if (eventId == RaidRushNavigation.LoginEventId && !RaidRushNavigation.LoginIsOpen(now))
+                return new NetRewardData();
+
+            var (state, changed) = UpdateAttendance(user, eventId, stamps, now);
             int availableDay = GetAvailableDay(user, state, stamps);
             var claimable = stamps
                 .Where(day => day.Key <= availableDay && !state.Days.Contains(day.Key))
@@ -89,6 +97,7 @@ internal static class LoginStamps
                 });
 
                 state.Days.AddRange(claimable.Select(day => day.Key));
+                lastClaimedDay = claimable[^1].Key;
                 // AttendanceDay stays as it is: days claimed early with CompleteLoginStampAttendance
                 // must not count as attended once the option is turned off.
                 changed = true;

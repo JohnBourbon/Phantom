@@ -1,0 +1,24 @@
+namespace Phantom.Server.Models;
+
+public sealed class RaidRushSeasonState
+{
+    public Dictionary<int, RaidRushBossResult> BossResults { get; set; } = [];
+    public Dictionary<int, int> ConfirmedMedalRanks { get; set; } = [];
+    public bool PointGuideConfirmed { get; set; }
+    public int ClaimedRewardStep { get; set; }
+    public RaidRushAttempt? Attempt { get; set; }
+    public RaidRushAttempt? LastCompletedAttempt { get; set; }
+}
+
+public sealed class RaidRushAttempt
+{
+    public int PresetId { get; set; }
+    public long GuildNumber { get; set; }
+    public List<NetTeamData> Teams { get; set; } = [];
+    public int? PendingTeam { get; set; }
+    public List<RaidRushBattleResult> Results { get; set; } = [];
+}
+
+public sealed record RaidRushBattleResult(int TeamNumber, long Damage, int Points);
+
+public sealed record RaidRushBossResult(long Damage, int Points, List<RaidRushBattleResult> Results, long GuildNumber);

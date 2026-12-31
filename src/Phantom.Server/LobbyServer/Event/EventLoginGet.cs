@@ -10,7 +10,8 @@ public class EventLoginGet : LobbyMessage
         var req = await ReadData<ReqLoginEventData>();
         var user = GetUser();
         var stamps = LoginStamps.GetDays(req.EventId);
-        long endDate = EventPeriods.GetEnd(req.EventId);
+        bool raidRush = req.EventId == RaidRushNavigation.LoginEventId;
+        long endDate = raidRush ? RaidRushNavigation.LoginEnd.Ticks : EventPeriods.GetEnd(req.EventId);
         var response = new ResLoginEventData
         {
             EndDate = endDate,
@@ -22,16 +23,22 @@ public class EventLoginGet : LobbyMessage
         {
             lock (user)
             {
-                var (state, changed) = LoginStamps.UpdateAttendance(user, req.EventId, stamps, DateTime.UtcNow);
-                response.LastAttendance.Day = LoginStamps.GetAvailableDay(user, state, stamps);
-                response.LastAttendance.AttendanceDate = state.LastDate;
+                var now = DateTime.UtcNow;
+                var (state, changed) = !raidRush || RaidRushNavigation.LoginIsOpen(now)
+                    ? LoginStamps.UpdateAttendance(user, req.EventId, stamps, now)
+                    : (user.LoginEventInfo.GetValueOrDefault(req.EventId), false);
+                if (state != null)
+                {
+                    response.LastAttendance.Day = LoginStamps.GetAvailableDay(user, state, stamps);
+                    response.LastAttendance.AttendanceDate = state.LastDate;
+                }
 
                 foreach (var stamp in stamps)
                 {
                     response.RewardHistories.Add(new LoginEventRewardHistory
                     {
                         Day = stamp.Key,
-                        IsReceived = state.Days.Contains(stamp.Key)
+                        IsReceived = state?.Days.Contains(stamp.Key) == true
                     });
                 }
 

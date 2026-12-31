@@ -18,6 +18,7 @@ message RaidRushPeriod {
 }
 
 message RaidRushRedDotResponse {
+  bool is_achievement_mission_reward_available = 1;
   RaidRushPeriod period_data = 2;
 }
 
@@ -42,8 +43,13 @@ message RaidRushCurrentGuild {
 }
 
 message RaidRushEntryResponse {
+  optional int32 ranking_raid_preset_id = 1;
+  optional int32 total_union_count = 2;
+  optional int32 ranking = 3;
   // Serialized NetSimpleGuildData, which is already defined in the legacy schema.
   bytes my_guild_data = 4;
+  repeated bytes top_guild_data_list = 5;
+  bool is_new_trophy_present = 6;
   RaidRushMissionProgress mission_data = 8;
   RaidRushCurrentGuild current_guild_info = 9;
   RaidRushPeriodResult period_result = 10;
@@ -51,6 +57,241 @@ message RaidRushEntryResponse {
 }
 
 message RaidRushOverviewResponse {
+  repeated NetRaidRushElementData element_data_list = 1;
+  optional int32 ranking_raid_preset_id = 2;
   RaidRushMissionProgress mission_data = 3;
+  bool is_rush_point_guide_confirmed = 4;
   RaidRushPeriodResult period_result = 5;
+}
+
+message RaidRushLoginClaimAllResponse {
+  bytes reward = 1;
+  int32 day = 2;
+}
+
+message RaidRushSelectionRequest {
+  int32 raid_rush_manager_id = 1;
+  int32 selection_id = 2;
+}
+
+message RaidRushEmptyResponse {}
+
+message NetUserRaidRushRaidData {
+  int32 preset_id = 1;
+  int64 best_damage = 2;
+  int32 best_rush_point = 3;
+  bool is_in_progress = 4;
+}
+
+message NetRaidRushElementData {
+  int32 element_id = 1;
+  int32 best_rush_point = 2;
+}
+
+message NetRaidRushRaidTeamCharacter {
+  int32 slot = 1;
+  int32 tid = 2;
+  int32 lv = 3;
+  int32 combat = 4;
+  int32 costume_id = 5;
+}
+
+message NetRaidRushRaidSingleBattleData {
+  int64 damage = 1;
+  int32 rush_point = 2;
+  int32 team_number = 3;
+}
+
+message NetRaidRushRaidJoinData {
+  repeated int64 csn_list = 1;
+}
+
+message NetRaidRushRaidLog {
+  int64 damage = 1;
+  int32 rush_point = 2;
+  repeated NetRaidRushRaidTeamCharacter team = 3;
+  int32 team_number = 4;
+}
+
+message NetRaidRushRaidFinalTrophyData {
+  bool is_already_highest_trophy_acquired = 1;
+  bool is_new_trophy_acquired = 2;
+  optional int32 trophy_rank = 3;
+}
+
+message NetRaidRushRaidBestRecordData {
+  int32 boss_best_rush_point = 1;
+  int32 element_best_rush_point = 2;
+}
+
+message ReqGetRaidRushElementRaidData {
+  int32 raid_rush_manager_id = 1;
+  int32 element_id = 2;
+}
+
+message ResGetRaidRushElementRaidData {
+  repeated NetUserRaidRushRaidData raid_data_list = 1;
+  optional int32 best_preset_id = 2;
+  optional int32 ranking_raid_preset_id = 3;
+  RaidRushPeriodResult period_result = 4;
+}
+
+message ResGetRaidRushSingleRaidData {
+  int32 join_count = 1;
+  int64 total_damage = 2;
+  int32 total_rush_point = 3;
+  NetRaidRushRaidJoinData join_data = 4;
+  repeated bytes teams = 5;
+  RaidRushPeriodResult period_result = 6;
+}
+
+message ReqOpenRaidRushRaid {
+  int32 raid_rush_manager_id = 1;
+  int32 preset_id = 2;
+  repeated int32 team_list = 3;
+}
+
+message ReqEnterRaidRushRaid {
+  int32 raid_rush_manager_id = 1;
+  int32 preset_id = 2;
+  int32 team = 3;
+}
+
+message ResEnterRaidRushRaid {
+  int64 total_damage = 1;
+  int32 total_rush_point = 2;
+  RaidRushPeriodResult period_result = 3;
+}
+
+message ResCloseRaidRushRaid {
+  RaidRushPeriodResult period_result = 1;
+}
+
+message ReqSetRaidRushRaidDamage {
+  int32 raid_rush_manager_id = 1;
+  int32 preset_id = 2;
+  NetRaidRushRaidSingleBattleData battle_data = 3;
+  int32 battle_result = 6;
+}
+
+message ResSetRaidRushRaidDamage {
+  int32 join_count = 1;
+  int64 total_damage = 2;
+  int32 total_rush_point = 3;
+  NetRaidRushRaidJoinData join_data = 4;
+  NetRaidRushRaidFinalTrophyData final_trophy_data = 5;
+  NetRaidRushRaidBestRecordData best_record_data = 6;
+  RaidRushPeriodResult period_result = 7;
+}
+
+message ResGetRaidRushRaidLog {
+  repeated NetRaidRushRaidLog log_list = 1;
+  RaidRushPeriodResult period_result = 2;
+}
+
+message ResAcquireRaidRushRaidAchievementMissionReward {
+  RaidRushMissionProgress mission_data = 1;
+  bytes reward = 2;
+  RaidRushPeriodResult period_result = 3;
+}
+
+message ResConfirmRaidRushRushPointGuide {
+  RaidRushPeriodResult period_result = 1;
+}
+
+message NetRaidRushUnionRankingData {
+  bytes guild_data = 1;
+  int32 union_rank_id = 2;
+  int32 ranking = 3;
+  int32 total_rush_point = 4;
+}
+
+message NetRaidRushBestUnionData {
+  int32 preset_id = 1;
+  NetRaidRushUnionRankingData best_union = 2;
+}
+
+message ResGetRaidRushBestUnionData {
+  repeated NetRaidRushBestUnionData best_union_list = 1;
+  optional int32 ranking_raid_preset_id = 2;
+  RaidRushPeriodResult period_result = 3;
+  RaidRushUnionResult result = 4;
+}
+
+message ResGetRaidRushDetailUnionRanking {
+  repeated NetRaidRushUnionRankingData ranking_list = 1;
+  NetRaidRushUnionRankingData my_union_ranking_data = 2;
+  int32 total_union_count = 3;
+  repeated NetRaidRushUnionRankingData all_union_ranking_list = 4;
+  NetRaidRushUnionRankingData my_all_union_ranking_data = 5;
+  int32 total_all_union_count = 6;
+  RaidRushPeriodResult period_result = 7;
+  RaidRushUnionResult result = 8;
+}
+
+message NetRaidRushUnionRankingRaidTotalData {
+  int32 preset_id = 1;
+  int32 total_rush_point = 2;
+  int32 total_union_count = 3;
+  int32 ranking = 4;
+}
+
+message ResGetRaidRushUnionRankingRaidTotalData {
+  repeated NetRaidRushUnionRankingRaidTotalData total_data_list = 1;
+  optional int32 ranking_raid_preset_id = 2;
+  RaidRushCurrentGuild current_guild_info = 3;
+  RaidRushUnionResult result = 4;
+  RaidRushPeriodResult period_result = 5;
+  int32 ranking_raid_result = 6;
+}
+
+message ReqSetRaidRushUnionRankingRaid {
+  int32 raid_rush_manager_id = 1;
+  int32 target_preset_id = 2;
+}
+
+message ResSetRaidRushUnionRankingRaid {
+  optional int32 current_ranking_raid_preset_id = 1;
+  RaidRushCurrentGuild current_guild_info = 2;
+  RaidRushPeriodResult period_result = 3;
+  int32 ranking_raid_result = 4;
+}
+
+message NetRaidRushTrophyData {
+  int32 element_id = 1;
+  int32 rank = 2;
+  optional int32 confirmed_rank = 3;
+  int32 rush_point = 4;
+  bool is_new_in_profile = 5;
+}
+
+message ResGetRaidRushTrophyTotalData {
+  repeated NetRaidRushTrophyData trophy_data_list = 1;
+}
+
+message ReqUpdateRaidRushTrophyConfirmedRank {
+  int32 raid_rush_manager_id = 1;
+  map<int32, int32> confirmed_rank_by_element_id = 2;
+}
+
+message NetRaidRushTargetBossData {
+  int32 preset_id = 1;
+  int32 best_rush_point = 2;
+}
+
+message ResGetRaidRushTargetBossList {
+  NetRaidRushElementData element_data = 1;
+  repeated NetRaidRushTargetBossData target_boss_list = 2;
+  optional int32 best_preset_id = 3;
+}
+
+message NetUserRaidRushRaidUnionData {
+  int32 preset_id = 1;
+  int32 rush_point = 2;
+}
+
+message ResGetRaidRushRaidUnionTotalData {
+  repeated NetUserRaidRushRaidUnionData union_data_list = 1;
+  optional int32 ranking_raid_preset_id = 2;
+  RaidRushPeriodResult period_result = 3;
 }

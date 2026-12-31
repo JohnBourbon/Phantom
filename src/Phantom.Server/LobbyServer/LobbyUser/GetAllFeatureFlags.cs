@@ -52,7 +52,11 @@ public class GetAllFeatureFlags : LobbyMessage
             FeatureKind = RaidRushNavigation.Feature,
             IsOpen = RaidRushNavigation.IsOpen(DateTime.UtcNow)
         });
-        response.Flags.Add(new NetFeatureFlag { FeatureKind = RaidRushNavigation.BattleFeature, IsOpen = false });
+        response.Flags.Add(new NetFeatureFlag
+        {
+            FeatureKind = RaidRushNavigation.BattleFeature,
+            IsOpen = RaidRushService.IsPlayable(DateTime.UtcNow)
+        });
         await WriteDataAsync(response);
     }
 }

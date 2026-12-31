@@ -348,6 +348,7 @@ public class User
     // solo raid data
     public Dictionary<int, SoloRaidInfo> SoloRaidData = []; // key: raidId
     public Dictionary<int, SoloRaidMuseumStageData> SoloRaidMuseumData { get; set; } = []; // key: stageId
+    public Dictionary<int, RaidRushSeasonState> RaidRushSeasons { get; set; } = []; // key: event ID
     public Dictionary<int, long> ShootingRangeBestScores { get; set; } = []; // key: shooting range id
     public List<ShootingRangeLogEntry> ShootingRangeLogs { get; set; } = [];
     public Dictionary<int, List<UnionRaidPopupEntry>> UnionRaidBossPopups { get; set; } = []; // key: raid id

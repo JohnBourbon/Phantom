@@ -427,6 +427,21 @@ public class GameData
     [LoadRecord("LoginEventTable.json", "Id")]
     public readonly Dictionary<int, LoginEventRecord> LoginEventTable = [];
 
+    [LoadRecord("RaidRushManagerTable.json", "Id")]
+    public readonly Dictionary<int, RaidRushManagerRecord> RaidRushManagers = [];
+    [LoadRecord("RaidRushBattleManagerTable.json", "Id")]
+    public readonly Dictionary<int, RaidRushBattleManagerRecord> RaidRushBattleManagers = [];
+    [LoadRecord("RaidRushBattlePresetTable.json", "Id")]
+    public readonly Dictionary<int, RaidRushBattlePresetRecord> RaidRushPresets = [];
+    [LoadRecord("RaidRushBattleAchievementRewardTable.json", "Id")]
+    public readonly Dictionary<int, RaidRushAchievementRecord> RaidRushAchievements = [];
+    [LoadRecord("RaidRushTrophyManagerTable.json", "Id")]
+    public readonly Dictionary<int, RaidRushTrophyManagerRecord> RaidRushTrophyManagers = [];
+    [LoadRecord("RaidRushTrophyItemTable.json", "Id")]
+    public readonly Dictionary<int, RaidRushTrophyRecord> RaidRushTrophies = [];
+    [LoadRecord("RaidRushBattleUnionRankTable.json", "Id")]
+    public readonly Dictionary<int, RaidRushUnionRankRecord> RaidRushUnionRanks = [];
+
     //小游戏
     [LoadRecord("ArcadeConfigTable.json", "Id")]
     public readonly Dictionary<string, ArcadeConfigRecord_Raw> ArcadeConfigTable = [];
