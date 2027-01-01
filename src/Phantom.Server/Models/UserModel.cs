@@ -343,6 +343,12 @@ public class User
     public Dictionary<int, GachaPaybackData> GachaPaybackData {get;set;} = new();
     public List<int> GachaDailyFreePulls { get; set; } = new();
     public Dictionary<int, int> GachaSelectupChoices { get; set; } = [];
+    public Dictionary<int, int> GachaGuaranteedChoices { get; set; } = [];
+    public Dictionary<int, List<int>> CashShopCustomChoices { get; set; } = [];
+    public HashSet<int> CashShopCampaignClaims { get; set; } = [];
+    public HashSet<int> CashShopNewbieLoginClaims { get; set; } = [];
+    public Dictionary<int, DateTime> CashShopNewbiePurchases { get; set; } = [];
+    public HashSet<DateOnly> CashShopNewbieAttendance { get; set; } = [];
 
     public bool DailyDiscountUsed { get; set; } = false;
 

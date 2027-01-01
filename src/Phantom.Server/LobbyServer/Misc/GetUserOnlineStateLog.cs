@@ -1,3 +1,5 @@
+using Phantom.Server.LobbyServer.Shop.InApp;
+
 namespace Phantom.Server.LobbyServer.Misc;
 
 [GameRequest("/useronlinestatelog")]
@@ -10,6 +12,7 @@ public class GetUserOnlineStateLog : LobbyMessage
 
         ResUserOnlineStateLog response = new();
         user.LastLogin = DateTime.UtcNow;
+        NewbiePackages.RecordAttendance(user, user.LastLogin);
         await WriteDataAsync(response);
     }
 }

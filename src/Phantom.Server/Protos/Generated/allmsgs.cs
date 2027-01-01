@@ -20,10 +20,16 @@ public static partial class NikkeReflection {
   private static pbr::FileDescriptor descriptor;
 
   static NikkeReflection() {
-    byte[] descriptorData = global::System.Convert.FromBase64String(
+    byte[] descriptorData = [
+      .. global::System.Convert.FromBase64String(
         string.Concat(
-          "CgtOaWtrZS5wcm90bxofZ29vZ2xlL3Byb3RvYnVmL3RpbWVzdGFtcC5wcm90",
-          "bxoeZ29vZ2xlL3Byb3RvYnVmL2R1cmF0aW9uLnByb3RvIi0KDVBhY2tldFZl",
+          "CgtOaWtrZS5wcm90bxofZ29vZ2xlL3Byb3RvYnVmL3RpbWVzdGFtcC5wcm90")),
+      .. global::System.Convert.FromBase64String(
+        string.Concat(
+          "bxoeZ29vZ2xlL3Byb3RvYnVmL2R1cmF0aW9uLnByb3RvGh5nb29nbGUvcHJv",
+          "dG9idWYvd3JhcHBlcnMucHJvdG8iLQoNUGFja2V0VmU=")),
+      .. global::System.Convert.FromBase64String(
+        string.Concat(
           "cnNpb24SDQoFbWFqb3IYASABKAUSDQoFbWlub3IYAiABKAUiJwolUmVxQ2Ft",
           "cGFpZ25QYWNrYWdlR2V0QWxsU2h1dGRvd25GbGFncyJOCiVSZXNDYW1wYWln",
           "blBhY2thZ2VHZXRBbGxTaHV0ZG93bkZsYWdzEiUKHXVuYXZhaWxhYmxlX3Bh",
@@ -7093,10 +7099,15 @@ public static partial class NikkeReflection {
           "UmVxTm90aWZ5R1BHUGF5RW5kEhkKEXVzZXJfYWNjZXNzX3Rva2VuGAEgASgJ",
           "Eg4KBnJlZ2lvbhgCIAEoCSIuChJSZXNOb3RpZnlHUEdQYXlFbmQSCwoDcmV0",
           "GAEgASgFEgsKA21zZxgCIAEoCSJnChhOZXROZXdiaWVMb2dpblBhY2thZ2VE",
-          "YXkSHQoVbG9naW5fcGFja2FnZV9saXN0X2lkGAEgASgFEiwKBnN0YXR1cxgC",
-          "IAEoDjIcLk5ld2JpZUxvZ2luUGFja2FnZURheVN0YXR1cyKeAQoaTmV0TmV3",
+          "YXkSHQoVbG9naW5fcGFja2FnZV9saXN0X2lkGAEgASgFEiwKBnN0YXR1cxgC")),
+      .. global::System.Convert.FromBase64String(
+        string.Concat(
+          "IAEoDjIcLk5ld2JpZUxvZ2luUGFja2FnZURheVN0YXR1cyK7AQoaTmV0TmV3",
           "YmllTG9naW5QYWNrYWdlU3RhdGUSHQoVbG9naW5fcGFja2FnZV9zaG9wX2lk",
-          "GAEgASgFEhoKEmFjdGl2YXRlZF9hdF90aWNrcxgCIAEoAxInCgRkYXlzGAMg",
+          "GAEgASgFEjcKEmFjdGl2YXRlZF9hdF90aWNrcxgCIAEoCzIbLmdvb2dsZS5w",
+          "cm90b2J1Zi5JbnQ2NFZhbHVlEicKBGRheXMYAyA=")),
+      .. global::System.Convert.FromBase64String(
+        string.Concat(
           "AygLMhkuTmV0TmV3YmllTG9naW5QYWNrYWdlRGF5EhwKFGF0dGVuZGFuY2Vf",
           "ZGF5X2NvdW50GAQgASgFIk4KFU5ldE5ld2JpZU9uZXBhZ2VTdGF0ZRIfChdv",
           "bmVwYWdlX3BhY2thZ2Vfc2hvcF9pZBgBIAEoBRIUCgxpc19wdXJjaGFzZWQY",
@@ -9553,9 +9564,10 @@ public static partial class NikkeReflection {
           "YWNrRmV0Y2hNb2RlX0pzb25GaXJzdBAAEiMKH1N0YXRpY0RhdGFQYWNrRmV0",
           "Y2hNb2RlX01wa09ubHkQASpNChJTdGF0aWNEYXRhUGFja1R5cGUSGwoXU3Rh",
           "dGljRGF0YVBhY2tUeXBlX0pzb24QABIaChZTdGF0aWNEYXRhUGFja1R5cGVf",
-          "TXBrEAFiBnByb3RvMw=="));
+          "TXBrEAFiBnByb3RvMw=="))
+    ];
     descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
-        new pbr::FileDescriptor[] { global::Google.Protobuf.WellKnownTypes.TimestampReflection.Descriptor, global::Google.Protobuf.WellKnownTypes.DurationReflection.Descriptor, },
+        new pbr::FileDescriptor[] { global::Google.Protobuf.WellKnownTypes.TimestampReflection.Descriptor, global::Google.Protobuf.WellKnownTypes.DurationReflection.Descriptor, global::Google.Protobuf.WellKnownTypes.WrappersReflection.Descriptor, },
         new pbr::GeneratedClrTypeInfo(new[] {typeof(global::NetFeatureKind), typeof(global::INTLEnvironment), typeof(global::BillingPlatform), typeof(global::TLogPlatform), typeof(global::PurchaseRestriction), typeof(global::AuthErrorCode), typeof(global::JukeboxLocation), typeof(global::MatchType), typeof(global::JoinPath), typeof(global::NKSStageResultType), typeof(global::MiniGameMvgState), typeof(global::MiniGameMvgModuleOperation), typeof(global::MiniGameMvgInteractionType), typeof(global::SoloRaidDifficultyType), typeof(global::CounselDialogCompleteRewardStatus), typeof(global::LiveWallpaperType), typeof(global::OutpostBuffSourceType), typeof(global::StageClearInfoTeamCharacterType), typeof(global::NetProfileFrameHistoryType), typeof(global::NetJukeboxLocation), typeof(global::NetJukeboxBgmType), typeof(global::NetSmashScoringType), typeof(global::PlaySodaRunningEventType), typeof(global::ChampionArenaScheduleType), typeof(global::NetChampionArenaTeamSetStage), typeof(global::SetNicknameResult), typeof(global::ObtainMailResult), typeof(global::SetProfileDescResult), typeof(global::NetAlbumScenarioDataType), typeof(global::EpMissionPeriodValidationResult), typeof(global::EpMissionRewardStatus), typeof(global::NoticeActionType), typeof(global::ReqReportResult), typeof(global::MissionActionResult), typeof(global::NetRebuildEdenDispatchResult), typeof(global::MiniGameBanResult), typeof(global::SkipEarlyPhase), typeof(global::StageState), typeof(global::GaugeMaxEventResult), typeof(global::IslandAdventureGameType), typeof(global::NetSpecialArenaReplayState), typeof(global::RookieArenaContentsState), typeof(global::SpecialArenaContentsState), typeof(global::SpecialArenaStartResult), typeof(global::SpecialArenaSimulationTarget), typeof(global::SpecialArenaSimulationResult), typeof(global::ChampionArenaContentsState), typeof(global::ChampionArenaBattleType), typeof(global::ChampionArenaSeasonRankCondition), typeof(global::BadgeContents), typeof(global::NetEnteredContentType), typeof(global::CharacterSkillCategory), typeof(global::CharacterSkillLevelResetResult), typeof(global::ArenaCheatSettleType), typeof(global::CalcCombatDataIdType), typeof(global::DeleteContentsType), typeof(global::CorrectionTarget), typeof(global::ReqInvalidateSessionKind), typeof(global::SupportCharacterContentType), typeof(global::CheatRenameUnionFailureReason), typeof(global::CheatChampionArenaSeasonRankCondition), typeof(global::CheatResetFreeRewardPassType), typeof(global::CheatSoloRaidMuseumTextType), typeof(global::SoloRaidMuseumLiveDataServerType), typeof(global::MiniGameTtsDifficulty), typeof(global::MiniGameTtsRank), typeof(global::StartMatchResult), typeof(global::EventShopBuyProductResult), typeof(global::ObtainEventMissionRewardResult), typeof(global::NewPlayerLotteryEventResultCode), typeof(global::GachaBoardMissionStatus), typeof(global::FavoriteItemGreatSuccessResult), typeof(global::RequestFriendResult), typeof(global::AcceptFriendResult), typeof(global::DeleteFriendResult), typeof(global::FriendshipPointResult), typeof(global::AddBlacklistResult), typeof(global::ClearBlacklistResult), typeof(global::CancelRequestFriendResult), typeof(global::ExecuteDailyFreeGachaPeriodResult), typeof(global::GuildPopupCategory), typeof(global::UnionRaidState), typeof(global::UnionRaidPeriodResult), typeof(global::GetGuildLogResult), typeof(global::CreateGuildResult), typeof(global::DeleteGuildResult), typeof(global::GuildJoinRequestListResult), typeof(global::ConfirmGuildJoinRequestResult), typeof(global::AllConfirmGuildJoinRequestResult), typeof(global::SetGuildNameResult), typeof(global::SetGuildNoticeResult), typeof(global::SetGuildDescResult), typeof(global::SetGuildMailResult), typeof(global::ChangeGuildMasterResult), typeof(global::ChangeGuildManagerResult), typeof(global::KickGuildMemberResult), typeof(global::JoinGuildResult), typeof(global::LeaveGuildResult), typeof(global::UnionRaidJoinResult), typeof(global::StepStatus), typeof(global::UnionRaidDamageResult), typeof(global::GetGuildChatListResult), typeof(global::GuildChatSendResult), typeof(global::DeleteGuildChatResult), typeof(global::FastClearResult), typeof(global::AwakeningOptionLockReserveRequest), typeof(global::LiberateMissionState), typeof(global::LiberateDataExpiredError), typeof(global::MiniGameDiceGaugeResult), typeof(global::MiniGameSortOutPlayType), typeof(global::MiniGameSortOutResult), typeof(global::TextAdventureCheckedLogType), typeof(global::MiniGameCe002CheckedLogType), typeof(global::NKSMissionExpiredError), typeof(global::NKSSkillTreeActType), typeof(global::NKSV2MissionExpiredError), typeof(global::NKSV2StageResultType), typeof(global::NKSV2SkillTreeActType), typeof(global::MiniGameTowerDefenseMissionExpiredError), typeof(global::MiniGameIslandAdventureMissionExpiredError), typeof(global::MiniGameBattleSimulatorMissionExpiredError), typeof(global::DragonDungeonRunExpiredResult), typeof(global::MiniGameBubbleMarchExpiredResult), typeof(global::MiniGameBtgDailyRewardExpiredError), typeof(global::MiniGameBtgGameGrade), typeof(global::MiniGameEvaMissionExpiredError), typeof(global::MidnightPhantomRunnerFinishReason), typeof(global::MidnightPhantomRunnerRank), typeof(global::MpdEndReason), typeof(global::MpdGrade), typeof(global::GearSlot), typeof(global::StellarBladeExpiredResult), typeof(global::ThreeCompanyRumbleFinishReason), typeof(global::MiniGameTtsExpertUnlockResult), typeof(global::MiniGameTtsRankingType), typeof(global::MiniGameTtsMissionCompleteResult), typeof(global::CancelBuildingResult), typeof(global::ImmediatelyBuildingResult), typeof(global::PayChannel), typeof(global::StartPurchaseResult), typeof(global::NewbieLoginPackageDayStatus), typeof(global::CreatePartyError), typeof(global::InvitePartyError), typeof(global::JoinPartyError), typeof(global::ListInvitationError), typeof(global::StartPartyMatchError), typeof(global::ShootingRangeRankingResult), typeof(global::ShopBuyProductResult), typeof(global::OverrideShopBuyProductResult), typeof(global::SimRoomBattleEventProgress), typeof(global::SimRoomStatus), typeof(global::SimRoomResult), typeof(global::SoloRaidType), typeof(global::SoloRaidPeriodResult), typeof(global::SoloRaidBanResult), typeof(global::SoloRaidStatus), typeof(global::SoloRaidMuseumStageMode), typeof(global::NetSurfaceOccupationAreaState), typeof(global::SurfaceCancelResult), typeof(global::NetSurfaceBuildingFixState), typeof(global::NetSurfaceBuildingLevelUpState), typeof(global::NetSurfaceFirstOccupationRewardState), typeof(global::NetSurfaceGatewayState), typeof(global::NetSurfaceQuestStatus), typeof(global::NetSurfaceQuestRank), typeof(global::TrailMarkerEventPopupEntryType), typeof(global::Availability), typeof(global::StaticDataPackFetchMode), typeof(global::StaticDataPackType), }, null, new pbr::GeneratedClrTypeInfo[] {
           new pbr::GeneratedClrTypeInfo(typeof(global::PacketVersion), global::PacketVersion.Parser, new[]{ "Major", "Minor" }, null, null, null, null),
           new pbr::GeneratedClrTypeInfo(typeof(global::ReqCampaignPackageGetAllShutdownFlags), global::ReqCampaignPackageGetAllShutdownFlags.Parser, null, null, null, null, null),
@@ -854755,7 +854767,7 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
   [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
   public NetNewbieLoginPackageState(NetNewbieLoginPackageState other) : this() {
     loginPackageShopId_ = other.loginPackageShopId_;
-    activatedAtTicks_ = other.activatedAtTicks_;
+    ActivatedAtTicks = other.ActivatedAtTicks;
     days_ = other.days_.Clone();
     attendanceDayCount_ = other.attendanceDayCount_;
     _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
@@ -854781,15 +854793,17 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
 
   /// <summary>Field number for the "activated_at_ticks" field.</summary>
   public const int ActivatedAtTicksFieldNumber = 2;
-  private long activatedAtTicks_;
+  private static readonly pb::FieldCodec<long?> _single_activatedAtTicks_codec = pb::FieldCodec.ForStructWrapper<long>(18);
+  private long? activatedAtTicks_;
   [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
   [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
-  public long ActivatedAtTicks {
+  public long? ActivatedAtTicks {
     get { return activatedAtTicks_; }
     set {
       activatedAtTicks_ = value;
     }
   }
+
 
   /// <summary>Field number for the "days" field.</summary>
   public const int DaysFieldNumber = 3;
@@ -854841,7 +854855,7 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
   public override int GetHashCode() {
     int hash = 1;
     if (LoginPackageShopId != 0) hash ^= LoginPackageShopId.GetHashCode();
-    if (ActivatedAtTicks != 0L) hash ^= ActivatedAtTicks.GetHashCode();
+    if (activatedAtTicks_ != null) hash ^= ActivatedAtTicks.GetHashCode();
     hash ^= days_.GetHashCode();
     if (AttendanceDayCount != 0) hash ^= AttendanceDayCount.GetHashCode();
     if (_unknownFields != null) {
@@ -854866,9 +854880,8 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
       output.WriteRawTag(8);
       output.WriteInt32(LoginPackageShopId);
     }
-    if (ActivatedAtTicks != 0L) {
-      output.WriteRawTag(16);
-      output.WriteInt64(ActivatedAtTicks);
+    if (activatedAtTicks_ != null) {
+      _single_activatedAtTicks_codec.WriteTagAndValue(output, ActivatedAtTicks);
     }
     days_.WriteTo(output, _repeated_days_codec);
     if (AttendanceDayCount != 0) {
@@ -854889,9 +854902,8 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
       output.WriteRawTag(8);
       output.WriteInt32(LoginPackageShopId);
     }
-    if (ActivatedAtTicks != 0L) {
-      output.WriteRawTag(16);
-      output.WriteInt64(ActivatedAtTicks);
+    if (activatedAtTicks_ != null) {
+      _single_activatedAtTicks_codec.WriteTagAndValue(ref output, ActivatedAtTicks);
     }
     days_.WriteTo(ref output, _repeated_days_codec);
     if (AttendanceDayCount != 0) {
@@ -854911,8 +854923,8 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
     if (LoginPackageShopId != 0) {
       size += 1 + pb::CodedOutputStream.ComputeInt32Size(LoginPackageShopId);
     }
-    if (ActivatedAtTicks != 0L) {
-      size += 1 + pb::CodedOutputStream.ComputeInt64Size(ActivatedAtTicks);
+    if (activatedAtTicks_ != null) {
+      size += _single_activatedAtTicks_codec.CalculateSizeWithTag(ActivatedAtTicks);
     }
     size += days_.CalculateSize(_repeated_days_codec);
     if (AttendanceDayCount != 0) {
@@ -854933,8 +854945,10 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
     if (other.LoginPackageShopId != 0) {
       LoginPackageShopId = other.LoginPackageShopId;
     }
-    if (other.ActivatedAtTicks != 0L) {
-      ActivatedAtTicks = other.ActivatedAtTicks;
+    if (other.activatedAtTicks_ != null) {
+      if (activatedAtTicks_ == null || other.ActivatedAtTicks != 0L) {
+        ActivatedAtTicks = other.ActivatedAtTicks;
+      }
     }
     days_.Add(other.days_);
     if (other.AttendanceDayCount != 0) {
@@ -854963,8 +854977,11 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
           LoginPackageShopId = input.ReadInt32();
           break;
         }
-        case 16: {
-          ActivatedAtTicks = input.ReadInt64();
+        case 18: {
+          long? value = _single_activatedAtTicks_codec.Read(input);
+          if (activatedAtTicks_ == null || value != 0L) {
+            ActivatedAtTicks = value;
+          }
           break;
         }
         case 26: {
@@ -854998,8 +855015,11 @@ public sealed partial class NetNewbieLoginPackageState : pb::IMessage<NetNewbieL
           LoginPackageShopId = input.ReadInt32();
           break;
         }
-        case 16: {
-          ActivatedAtTicks = input.ReadInt64();
+        case 18: {
+          long? value = _single_activatedAtTicks_codec.Read(ref input);
+          if (activatedAtTicks_ == null || value != 0L) {
+            ActivatedAtTicks = value;
+          }
           break;
         }
         case 26: {
