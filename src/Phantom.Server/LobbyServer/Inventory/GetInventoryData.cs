@@ -1,3 +1,5 @@
+using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Gacha;
 using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.Inventory;
@@ -13,6 +15,8 @@ public class GetInventoryData : LobbyMessage
         ResGetInventoryData response = new();
         lock (user)
         {
+            if (StepUpRecruitment.RestoreMissingRewards(user))
+                JsonDb.Save();
             HarmonyCubeSnapshot.AddTo(user, response.HarmonyCubes, response.ArenaHarmonyCubes);
             response.Items.AddRange(user.Items.Select(NetUtils.ToNet));
         }

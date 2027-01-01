@@ -57,6 +57,8 @@ public class ExecGacha : LobbyMessage
         Logging.WriteLine($"Banner ID: {bannerID}");
         GachaTypeRecord gachaType = GameData.Instance.gachaTypes[bannerID];
         Logging.WriteLine($"Banner Type: {gachaType.Type}");
+        bool stepUp = gachaType.Type == GachaPremiumType.GachaStepup;
+        (long stepUpFree, long stepUpPaid) = stepUp ? StepUpRecruitment.ValidatePurchase(user, gachaType, req) : (0L, 0L);
         if (bannerID == NEW_PLAYER_SPECIAL_BANNER_ID &&
             (req.Count != 10 || req.CurrencyType != (int)CurrencyType.ChargeCash ||
              user.GachaBannerMaxPulls.GetValueOrDefault(bannerID) > 0 ||
@@ -264,7 +266,7 @@ public class ExecGacha : LobbyMessage
         // ==========================
         // EXCLUSIVE CURRENCIES
         // ==========================
-        switch (ticketType)
+        switch (stepUp ? CurrencyType.None : ticketType)
         {
             case CurrencyType.ChargeCash:
                 {
@@ -303,7 +305,12 @@ public class ExecGacha : LobbyMessage
             pullsLeft -= useCharCustomizeTickets;
         }
 
-        if (canUseFreeCash && gachaType.Type != GachaPremiumType.GachaTutorial)
+        if (stepUp)
+        {
+            useFreeCash = stepUpFree;
+            useChargeCash = stepUpPaid;
+        }
+        else if (canUseFreeCash && gachaType.Type != GachaPremiumType.GachaTutorial)
         {
             var cashPrice = gachaType.GachaPriceGroup.Where(g => g.GachaPriceType == 98 /*CurrencyType.ChargeCash*/ || g.GachaPriceType == 99 /*CurrencyType.FreeCash*/).First();
             long costPerPull = discount ? cashPrice.DailyGachaDiscountPriceValue1 : cashPrice.GachaPriceValueCount1;
@@ -344,7 +351,7 @@ public class ExecGacha : LobbyMessage
         // ==========================
         // RECORD DISCOUNT USAGE
         // ==========================
-        if (discount && bannerID != NEW_PLAYER_SPECIAL_BANNER_ID)
+        if (discount && !stepUp && bannerID != NEW_PLAYER_SPECIAL_BANNER_ID)
         {
             user.DailyDiscountUsed = true;
         }
@@ -355,7 +362,7 @@ public class ExecGacha : LobbyMessage
         if (bannerID == STANDARD_BANNER_ID)
             ApplyCurrency(CurrencyType.SilverMileageTicket, numberOfPulls);
 
-        if (bannerID != STANDARD_BANNER_ID && bannerID != SOCIAL_BANNER_ID && bannerID != NEW_PLAYER_SPECIAL_BANNER_ID && gachaType.Type != GachaPremiumType.GachaTutorial) // TODO: Handle daily free pulls. They should not give Gold Mileage.
+        if (!stepUp && bannerID != STANDARD_BANNER_ID && bannerID != SOCIAL_BANNER_ID && bannerID != NEW_PLAYER_SPECIAL_BANNER_ID && gachaType.Type != GachaPremiumType.GachaTutorial) // TODO: Handle daily free pulls. They should not give Gold Mileage.
             ApplyCurrency(CurrencyType.GoldMileageTicket, numberOfPulls);
 
          
@@ -394,6 +401,11 @@ public class ExecGacha : LobbyMessage
         }
 
         user.RecordGachaRecruitment(bannerID, response.Gacha.Count);
+        if (stepUp && StepUpRecruitment.GrantCompletionReward(user, gachaType) is { } completion)
+        {
+            response.Reward.MergeFrom(completion);
+            response.Items.AddRange(completion.UserItems);
+        }
         if (bannerID == NEW_PLAYER_SPECIAL_BANNER_ID)
             user.AddTrigger(Trigger.FirstPaidGachaLegacy, 1);
         JsonDb.Save();

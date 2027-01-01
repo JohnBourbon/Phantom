@@ -238,6 +238,7 @@ public class User
     [Obsolete("This is left for compatibility purpose. Use AddTutorialPullCount(int pullCount) and GetGachaCountForType(GachaPremiumType.GachaTutorial)")]
     public int GachaTutorialPlayCount { get; set; } = 0;
     public Dictionary<int, int> GachaBannerMaxPulls { get; set; } = new();
+    public HashSet<int> StepUpCompletionRewards { get; set; } = [];
     public Dictionary<int,int> GachaPityBannerExecuteCount { get; set; } = new();
 
     public List<int> CompletedTacticAcademyLessons { get; set; } = [];

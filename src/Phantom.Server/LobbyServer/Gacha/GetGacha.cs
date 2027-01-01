@@ -25,6 +25,12 @@ public class GetGacha : LobbyMessage
         int newCommanderPulls = user.GachaBannerMaxPulls.GetValueOrDefault(ChallengeProgress.NewCommanderBannerId);
         if (newCommanderPulls > 0)
             response.Gacha.Add(new NetUserGachaData { GachaType = ChallengeProgress.NewCommanderBannerId, PlayCount = newCommanderPulls });
+        lock (user)
+        {
+            foreach (var banner in GameData.Instance.gachaTypes.Values)
+                if (banner.Type == GachaPremiumType.GachaStepup && StepUpRecruitment.IsComplete(user, banner))
+                    response.Gacha.Add(new NetUserGachaData { GachaType = banner.Id, PlayCount = banner.GachaPlayMaxCount });
+        }
         response.GachaEventData.Add(new NetGachaEvent() { FreeCount = 1, GachaTypeId = 9 });
         response.MultipleCustom.AddRange(user.CharacterWishlist.Select(id => new NetGachaCustomData() { Type = 9, Tid = id.CharacterId })); // Fill the user wishlist
         
