@@ -11,7 +11,14 @@ public class BuyProduct : LobbyMessage
     {
         ReqShopBuyProduct req = await ReadData<ReqShopBuyProduct>();
         User user = GetUser();
+        ResShopBuyProduct response;
+        lock (user)
+            response = Purchase(user, req);
+        await WriteDataAsync(response);
+    }
 
+    private static ResShopBuyProduct Purchase(User user, ReqShopBuyProduct req)
+    {
         ResShopBuyProduct response = new()
         {
             Product = new NetShopBuyProductData(),
@@ -25,8 +32,7 @@ public class BuyProduct : LobbyMessage
                 out var currencies, out var costItems))
         {
             response.Result = ShopBuyProductResult.Expired;
-            await WriteDataAsync(response);
-            return;
+            return response;
         }
 
         response.Currencies.AddRange(currencies);
@@ -39,10 +45,10 @@ public class BuyProduct : LobbyMessage
             user.AddTrigger(Trigger.MainShopBuy, 1);
 
         JsonDb.Save();
-        await WriteDataAsync(response);
+        return response;
     }
 
-    private void GrantProduct(User user, ref ResShopBuyProduct response, ContentsShopProductRecord product, int quantity)
+    private static void GrantProduct(User user, ref ResShopBuyProduct response, ContentsShopProductRecord product, int quantity)
     {
         Console.WriteLine($"Bought: {product.GoodsType}");
         int totalValue = product.GoodsValue * quantity;
@@ -81,46 +87,21 @@ public class BuyProduct : LobbyMessage
         }
         else if (product.GoodsType == RewardType.Character)
         {
-            try
-            {
-                var reward = new NetRewardData();
-                RewardUtils.AddSingleObject(user, ref reward, product.GoodsId, RewardType.Character, quantity);
-                response.Product.Character.Add(reward.Character);
-                response.Product.UserCharacters.AddRange(reward.UserCharacters);
+            var reward = new NetRewardData();
+            RewardUtils.AddSingleObject(user, ref reward, product.GoodsId, RewardType.Character, totalValue);
+            response.Product.Character.AddRange(reward.Character);
+            response.Product.UserCharacters.AddRange(reward.UserCharacters);
+            response.Product.Item.AddRange(reward.Item);
+            response.Product.UserItems.AddRange(reward.UserItems);
 
-                // For Spare bodies
-                if (reward.UserItems.Count > 0)
-                {
-                    foreach (var spareItem in reward.Item)
-                    {
-                        response.Item = new NetUserItemData
-                        {
-                            Isn = spareItem.Isn,
-                            Tid = spareItem.Tid,
-                            Count = spareItem.Count,
-                            Corporation = spareItem.Corporation
-                        };
-                        response.Product.Item.AddRange(reward.Item);
-                        response.Product.UserItems.AddRange(reward.UserItems);
-                        response.Result = ShopBuyProductResult.Success;
-                        Console.WriteLine("Got: {0}", spareItem.Tid);
-                    }
-                }
-                // In case user gets body labels
-                if (reward.Currency.Count > 0)
-                {
-                    foreach (var currency in reward.Currency)
-                    {
-                        response.Currencies.Add(new NetUserCurrencyData
-                        {
-                            Type = currency.Type,
-                            Value = user.GetCurrencyVal((CurrencyType)currency.Type),
-                        });
-                    }
-                }
-            } catch (Exception ex)
+            // The top-level Item synchronizes a purchase cost, not the granted spare body.
+            foreach (var currency in reward.Currency)
             {
-                Console.WriteLine("Buy Unit Ex: {0}", ex.Message);
+                response.Currencies.Add(new NetUserCurrencyData
+                {
+                    Type = currency.Type,
+                    Value = user.GetCurrencyVal((CurrencyType)currency.Type),
+                });
             }
         }
         else if (product.GoodsType == RewardType.LiveWallpaper)

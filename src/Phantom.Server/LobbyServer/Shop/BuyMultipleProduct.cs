@@ -11,7 +11,14 @@ public class BuyMultipleProduct : LobbyMessage
     {
         ReqShopBuyMultipleProduct req = await ReadData<ReqShopBuyMultipleProduct>();
         User user = GetUser();
+        ResShopBuyMultipleProduct response;
+        lock (user)
+            response = Purchase(user, req);
+        await WriteDataAsync(response);
+    }
 
+    private static ResShopBuyMultipleProduct Purchase(User user, ReqShopBuyMultipleProduct req)
+    {
         ResShopBuyMultipleProduct response = new()
         {
             Product = new NetShopBuyMultipleProductData(),
@@ -24,8 +31,7 @@ public class BuyMultipleProduct : LobbyMessage
                 out var currencies, out var costItems))
         {
             response.Result = ShopBuyProductResult.Expired;
-            await WriteDataAsync(response);
-            return;
+            return response;
         }
 
         response.Currencies.AddRange(currencies);
@@ -44,10 +50,10 @@ public class BuyMultipleProduct : LobbyMessage
             user.AddTrigger(Trigger.MainShopBuy, 1);
 
         JsonDb.Save();
-        await WriteDataAsync(response);
+        return response;
     }
 
-    private void GrantProduct(User user, ref ResShopBuyMultipleProduct response, ContentsShopProductRecord product, int quantity)
+    private static void GrantProduct(User user, ref ResShopBuyMultipleProduct response, ContentsShopProductRecord product, int quantity)
     {
         int totalValue = product.GoodsValue * quantity;
 
@@ -85,24 +91,18 @@ public class BuyMultipleProduct : LobbyMessage
         }
         else if (product.GoodsType == RewardType.Character)
         {
-            if (GameData.Instance.CharacterTable.TryGetValue(product.GoodsId, out var charRecord))
+            var reward = new NetRewardData();
+            RewardUtils.AddSingleObject(user, ref reward, product.GoodsId, RewardType.Character, totalValue);
+            response.Product.Character.AddRange(reward.Character);
+            response.Product.UserCharacters.AddRange(reward.UserCharacters);
+            response.Product.Item.AddRange(reward.Item);
+            response.Product.UserItems.AddRange(reward.UserItems);
+            foreach (var currency in reward.Currency)
             {
-                var userChar = user.GetCharacter(product.GoodsId);
-                if (userChar == null)
+                response.Currencies.Add(new NetUserCurrencyData
                 {
-                    userChar = new CharacterModel
-                    {
-                        Csn = user.GenerateUniqueCharacterId(),
-                        Grade = 1,
-                        Tid = charRecord.Id,
-                    };
-                    user.Characters.Add(userChar);
-                }
-                response.Product.Character.Add(new NetCharacterData
-                {
-                    Csn = userChar.Csn,
-                    Tid = userChar.Tid,
-                    PieceCount = totalValue,
+                    Type = currency.Type,
+                    Value = user.GetCurrencyVal((CurrencyType)currency.Type),
                 });
             }
         }

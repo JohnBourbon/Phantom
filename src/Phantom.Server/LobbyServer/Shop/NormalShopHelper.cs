@@ -364,6 +364,11 @@ public static class NormalShopHelper
             resolved.Add((normalizedRequest, product, state, false, GetEffectivePrice(product.PriceValue, discount, free)));
         }
 
+        if (resolved.Any(entry => (long)entry.Product.GoodsValue * entry.Request.Quantity > int.MaxValue ||
+            (entry.Product.GoodsType == RewardType.Character &&
+             !GameData.Instance.CharacterTable.ContainsKey(entry.Product.GoodsId))))
+            return false;
+
         var currencyCosts = resolved
             .Where(x => x.Price > 0 && x.Product.PriceType == PriceType.Currency)
             .GroupBy(x => (CurrencyType)x.Product.PriceId)

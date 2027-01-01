@@ -461,7 +461,7 @@ public class RewardUtils
                         user.Items.Add(spareItem);
                     }
                     spareItem.Count += spareBodies;
-                    ret.Item.Add(new NetItemData { Count = spareBodies, Tid = spareItem.ItemType, Corporation = spareItem.Corp });
+                    ret.Item.Add(NetUtils.ItemDataToNet(spareItem, spareBodies));
                     ret.UserItems.Add(NetUtils.UserItemDataToNet(spareItem));
                 }
 
@@ -494,7 +494,7 @@ public class RewardUtils
                 });
                 ret.Character.Add(new NetCharacterData
                 {
-                    Csn = user.GenerateUniqueCharacterId(),
+                    Csn = csn,
                     Tid = character.Id,
                 });
                 user.Characters.Add(new CharacterModel

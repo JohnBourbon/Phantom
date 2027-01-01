@@ -16,7 +16,7 @@ public sealed class RaidRushLoginReceive : LobbyMessage
         var reward = day > 0
             ? LoginStamps.Claim(user, RaidRushNavigation.LoginEventId, day)
             : new NetRewardData();
-        await WriteDataAsync(new ResObtainLoginEventReward { Reward = reward });
+        await WriteDataAsync(new RaidRushLoginClaimResponse { Reward = reward.ToByteString() });
     }
 }
 
