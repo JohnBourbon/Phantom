@@ -23,10 +23,17 @@ public class GetProductList : LobbyMessage
             .Select(x => x.ShopGroupId)
             .ToHashSet();
 
+        var activePackageShopGroups = GameData.Instance.PackageListTable.Values
+            .Where(x => x.IsActive && GameData.Instance.PackageShopTable.ContainsKey(x.ProductId))
+            .Select(x => x.PackageShopId)
+            .ToHashSet();
+
         var activeManagers = GameData.Instance.InAppShopManagerTable.Values
             .Where(x => !x.IsHideIfNotValid ||
                         (x.ShopCategory == InAppShopCategory.CostumeShop &&
-                         activeCostumeShopGroups.Contains(x.PackageShopId)))
+                         activeCostumeShopGroups.Contains(x.PackageShopId)) ||
+                        (x.ShopCategory == InAppShopCategory.TimeLimitPackageShop &&
+                         activePackageShopGroups.Contains(x.PackageShopId)))
             .Where(x => x.StartDate == default || x.EndDate == default ||
                         (x.StartDate <= now && now <= x.EndDate))
             .OrderBy(x => x.Id)
