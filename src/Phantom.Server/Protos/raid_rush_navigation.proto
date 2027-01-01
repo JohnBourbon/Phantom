@@ -64,6 +64,10 @@ message RaidRushOverviewResponse {
   RaidRushPeriodResult period_result = 5;
 }
 
+message RaidRushLoginClaimResponse {
+  bytes reward = 1;
+}
+
 message RaidRushLoginClaimAllResponse {
   bytes reward = 1;
   int32 day = 2;
