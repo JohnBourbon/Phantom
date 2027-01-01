@@ -87,16 +87,24 @@ internal static class NewbiePackages
         return true;
     }
 
-    internal static void RestoreFirstDayRewards(User user)
+    internal static void QueueMissingFirstDayReceipts(User user)
     {
-        var reward = new NetRewardData();
-        foreach (var row in GameData.Instance.NewbiePackageShopTable.Values)
+        var data = GameData.Instance;
+        foreach (var row in data.NewbiePackageShopTable.Values)
         {
-            if (row.NewbiePackageType == NewbiePackageType.LoginPackage &&
-                user.CashShopNewbiePurchases.ContainsKey(row.Id) &&
-                GrantFirstDay(user, row.NewbiePackageId, ref reward))
-                JsonDb.Save();
+            if (row.NewbiePackageType != NewbiePackageType.LoginPackage ||
+                !user.CashShopNewbiePurchases.ContainsKey(row.Id) ||
+                !data.LoginPackageShopTable.TryGetValue(row.NewbiePackageId, out var offer))
+                continue;
+
+            InAppPurchaseHelper.QueueRecoveredLoginReward(user, offer.MidasProductId, offer.Id);
         }
+    }
+
+    internal static NetRewardData? RecoverFirstDay(User user, int offerId)
+    {
+        var reward = new NetRewardData { PassPoint = new NetPassPointData() };
+        return GrantFirstDay(user, offerId, ref reward) ? reward : null;
     }
 
     internal static NetNewbiePackageState GetState(User user, DateTime? registration, DateTime now)
@@ -156,7 +164,7 @@ public sealed class GetNewbiePackages : LobbyMessage
         NetNewbiePackageState state;
         lock (user)
         {
-            NewbiePackages.RestoreFirstDayRewards(user);
+            NewbiePackages.QueueMissingFirstDayReceipts(user);
             state = NewbiePackages.GetState(user, NewbiePackages.Registration(user, GameContext), now);
         }
         await WriteDataAsync(new ResGetNewbiePackage { State = state });

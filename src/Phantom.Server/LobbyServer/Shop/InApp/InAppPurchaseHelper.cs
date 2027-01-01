@@ -124,6 +124,37 @@ internal static class InAppPurchaseHelper
         }
     }
 
+    internal static void QueueRecoveredLoginReward(User user, int midasId, int offerId)
+    {
+        var product = GameData.Instance.mediasProductTable.Values.FirstOrDefault(x =>
+            x.Id == midasId && x.ProductType == ProductType.LoginPackageShop && x.ProductId == offerId);
+        if (product == null)
+            return;
+
+        var pending = user.CashShopReceipts.FirstOrDefault(entry =>
+            entry.Value.ProductId == product.MidasProductIdProximabeta ||
+            entry.Value.ProductId == product.MidasProductIdGamamobi);
+        string? productId = pending.Key != null ? pending.Value.ProductId :
+            !string.IsNullOrEmpty(product.MidasProductIdProximabeta) ? product.MidasProductIdProximabeta :
+            product.MidasProductIdGamamobi;
+        if (string.IsNullOrEmpty(productId) || NewbiePackages.RecoverFirstDay(user, offerId) is not { } reward)
+            return;
+
+        if (pending.Key != null)
+        {
+            var existingReward = NetRewardData.Parser.ParseFrom(pending.Value.Reward);
+            existingReward.MergeFrom(reward);
+            existingReward.IsEmptyReward = false;
+            user.CashShopReceipts[pending.Key] = pending.Value with { Reward = existingReward.ToByteArray() };
+        }
+        else
+        {
+            string token = $"dev-{Guid.NewGuid():N}";
+            user.CashShopReceipts[token] = new CashShopReceipt(productId, 0, reward.ToByteArray(), JupiterConfirmed: true);
+        }
+        JsonDb.Save();
+    }
+
     public static NetInAppShopReceivableProductData[] GetPendingPurchases(User user)
     {
         lock (user)
