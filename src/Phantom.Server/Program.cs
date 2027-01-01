@@ -23,6 +23,7 @@ internal class Program
 {
     static async Task Main(string[] args)
     {
+        PhoneMemory.RaiseLimit(args);
         if (args.Contains("--headless", StringComparer.Ordinal))
         {
             // Started by Phantom GM Tools with redirected stdout: if GM Tools closes, the pipe

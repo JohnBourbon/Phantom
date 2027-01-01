@@ -1698,6 +1698,8 @@ public partial class DispatchRecord
 {
 	public int Id;
 	public DispatchType DispatchType;
+	// Added by game version 155; its official name is not known.
+	public int AddedInVersion155;
 	public int DispatchGroup;
 	public SelectType SelectType;
 	public int SelectOrder;
@@ -1931,6 +1933,8 @@ public partial class EventAZXAppleGameManagerRecord_Raw
 	public string? EnterScenario;
 	public int DailyRewardScore;
 	public int DailyRewardId;
+	// Added by game version 155; its official name is not known.
+	public int AddedInVersion155;
 	public int MissionGroupId;
 	public int CharacterGroupId;
 	public int SkillGroupId;
