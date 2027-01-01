@@ -11,6 +11,8 @@ public class GetProductList : LobbyMessage
 
         ResGetInAppShopData response = new();
         var now = DateTime.UtcNow;
+        var user = GetUser(UserId);
+        var registration = user == null ? null : NewbiePackages.Registration(user, GameContext);
         // CostumeShop's manager (currently 40005) is marked IsHideIfNotValid
         // in the static data. That flag means "hide when there are no valid
         // products", not "never advertise this manager". The client needs the
@@ -27,15 +29,27 @@ public class GetProductList : LobbyMessage
             .Where(x => x.IsActive && GameData.Instance.PackageShopTable.ContainsKey(x.ProductId))
             .Select(x => x.PackageShopId)
             .ToHashSet();
+        var stepUpGroups = GameData.Instance.StepUpPackageListTable.Values
+            .Select(x => x.StepupGroupId).ToHashSet();
+        var activeStepUpShops = GameData.Instance.StepUpPackageShopTable.Values
+            .Where(x => stepUpGroups.Contains(x.StepupGroupId))
+            .Select(x => x.PackageShopId).ToHashSet();
 
         var activeManagers = GameData.Instance.InAppShopManagerTable.Values
             .Where(x => !x.IsHideIfNotValid ||
                         (x.ShopCategory == InAppShopCategory.CostumeShop &&
                          activeCostumeShopGroups.Contains(x.PackageShopId)) ||
-                        (x.ShopCategory == InAppShopCategory.TimeLimitPackageShop &&
-                         activePackageShopGroups.Contains(x.PackageShopId)))
-            .Where(x => x.StartDate == default || x.EndDate == default ||
-                        (x.StartDate <= now && now <= x.EndDate))
+                        ((x.ShopCategory is InAppShopCategory.TimeLimitPackageShop or InAppShopCategory.RenewPackageShop) &&
+                         activePackageShopGroups.Contains(x.PackageShopId)) ||
+                        (x.ShopCategory == InAppShopCategory.StepUpPackageShop &&
+                         activeStepUpShops.Contains(x.PackageShopId)) ||
+                        (x.ShopCategory == InAppShopCategory.CustomPackageShop &&
+                         GameData.Instance.CustomPackageShopTable.Values.Any(offer => offer.CustomShopId == x.PackageShopId)) ||
+                        (x.ShopCategory == InAppShopCategory.CampaignPackageShop &&
+                         GameData.Instance.CampaignPackageShopTable.ContainsKey(x.Id)) ||
+                        (x.ShopCategory == InAppShopCategory.NewbiePackageShop && user != null &&
+                         NewbiePackages.IsVisible(user, registration, x.PackageShopId, now)))
+            .Where(x => InAppPurchaseHelper.IsShopOpen(x, now))
             .OrderBy(x => x.Id)
             .ToList();
 
@@ -59,7 +73,7 @@ public class GetProductList : LobbyMessage
             });
         }
 
-        if (GetUser(UserId) is { } user)
+        if (user != null)
             response.BuyDataList.AddRange(InAppPurchaseHelper.GetPackageBuyData(user, now));
         await WriteDataAsync(response);
     }

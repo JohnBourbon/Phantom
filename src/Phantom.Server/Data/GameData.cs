@@ -263,11 +263,32 @@ public class GameData
     [LoadRecord("CampaignPackageShopTable.json", "Id")]
     public readonly Dictionary<int, CampaignPackageShopRecord> CampaignPackageShopTable = [];
 
+    [LoadRecord("CampaignPackageGroupTable.json", "Id")]
+    public readonly Dictionary<int, CampaignPackageGroupRecord> CampaignPackageGroupTable = [];
+
     [LoadRecord("CustomPackageShopTable.json", "Id")]
     public readonly Dictionary<int, CustomPackageShopRecord> CustomPackageShopTable = [];
 
+    [LoadRecord("CustomPackageGroupTable.json", "Id")]
+    public readonly Dictionary<int, CustomPackageGroupRecord> CustomPackageGroupTable = [];
+
     [LoadRecord("StepUpPackageShopTable.json", "Id")]
     public readonly Dictionary<int, StepUpPackageShopRecord> StepUpPackageShopTable = [];
+
+    [LoadRecord("StepUpPackageListTable.json", "Id")]
+    public readonly Dictionary<int, StepUpPackageListRecord> StepUpPackageListTable = [];
+
+    [LoadRecord("NewbiePackageShopTable.json", "Id")]
+    public readonly Dictionary<int, NewbiePackageShopRecord_Raw> NewbiePackageShopTable = [];
+
+    [LoadRecord("LoginPackageShopTable.json", "Id")]
+    public readonly Dictionary<int, LoginPackageShopRecord_Raw> LoginPackageShopTable = [];
+
+    [LoadRecord("LoginPackageListTable.json", "Id")]
+    public readonly Dictionary<int, LoginPackageListRecord_Raw> LoginPackageListTable = [];
+
+    [LoadRecord("OnepagePackageShopTable.json", "Id")]
+    public readonly Dictionary<int, OnepagePackageShopRecord_Raw> OnepagePackageShopTable = [];
 
     [LoadRecord("PassCostumeShopTable.json", "Id")]
     public readonly Dictionary<int, PassCostumeShopRecord_Raw> PassCostumeShopTable = [];
