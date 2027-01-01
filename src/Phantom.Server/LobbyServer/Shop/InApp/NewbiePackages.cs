@@ -134,12 +134,14 @@ internal static class NewbiePackages
 
     internal static NetNewbiePackageState GetState(User user, DateTime? registration, DateTime now)
     {
-        var state = new NetNewbiePackageState();
-        if (registration.HasValue)
-            state.ActivatedAt = Timestamp.FromDateTime(registration.Value);
+        // The client builds both packages from this answer on every login and the lobby stays empty if one
+        // is missing, so expired packages are sent too (closed). Visible ones go last and take precedence.
+        var state = new NetNewbiePackageState { ActivatedAt = Timestamp.FromDateTime(registration ?? DateTime.UnixEpoch) };
 
         var data = GameData.Instance;
-        foreach (var row in data.NewbiePackageShopTable.Values.Where(x => IsVisible(user, x, registration, now)).OrderBy(x => x.Id))
+        foreach (var (row, visible) in data.NewbiePackageShopTable.Values
+                     .Select(x => (Row: x, Visible: IsVisible(user, x, registration, now)))
+                     .OrderBy(x => x.Visible).ThenBy(x => x.Row.Id))
         {
             if (row.NewbiePackageType == NewbiePackageType.OnePagePackage)
             {
@@ -159,9 +161,12 @@ internal static class NewbiePackages
                 login.ActivatedAtTicks = purchasedAt.Ticks;
                 // The tab header adds PurchasePeriod to the outer activation date.
                 // Align that timer with the claim deadline and keep the actual purchase time in LoginPackage.
-                var claimDeadline = purchasedAt.AddDays(offer.ExtraPeriod);
-                state.ActivatedAt = Timestamp.FromDateTime(
-                    DateTime.SpecifyKind(claimDeadline.AddDays(-row.PurchasePeriod), DateTimeKind.Utc));
+                if (visible)
+                {
+                    var claimDeadline = purchasedAt.AddDays(offer.ExtraPeriod);
+                    state.ActivatedAt = Timestamp.FromDateTime(
+                        DateTime.SpecifyKind(claimDeadline.AddDays(-row.PurchasePeriod), DateTimeKind.Utc));
+                }
                 var firstDay = User.GetDailyMissionDay(purchasedAt);
                 login.AttendanceDayCount = user.CashShopNewbieAttendance.Count(x => x >= firstDay);
             }
