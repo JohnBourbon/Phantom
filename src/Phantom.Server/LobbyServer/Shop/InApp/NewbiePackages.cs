@@ -14,22 +14,47 @@ internal static class NewbiePackages
             ? DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime : null;
     }
 
-    internal static bool IsVisible(User user, DateTime? registration, int shopId, DateTime now)
+    internal static DateTime? GetShopEnd(User user, DateTime? registration, InAppShopManagerRecord manager, DateTime now)
     {
         lock (user)
-            return GameData.Instance.NewbiePackageShopTable.Values.Any(x => x.PackageShopId == shopId &&
-                (CanPurchase(x, registration, now) || CanClaimLogin(user, x, now)));
+        {
+            DateTime? end = null;
+            foreach (var row in GameData.Instance.NewbiePackageShopTable.Values.Where(x => x.PackageShopId == manager.PackageShopId))
+            {
+                if (!IsVisible(user, row, registration, now))
+                    continue;
+
+                var claimDeadline = LoginClaimDeadline(user, row);
+                var deadline = claimDeadline ?? registration.GetValueOrDefault().AddDays(row.PurchasePeriod);
+                if (claimDeadline == null && manager.EndDate != default && manager.EndDate < deadline)
+                    deadline = manager.EndDate;
+                if (end == null || deadline > end.Value)
+                    end = deadline;
+            }
+            return end;
+        }
     }
 
     private static bool CanPurchase(NewbiePackageShopRecord_Raw row, DateTime? registration, DateTime now) =>
         registration is { } start && start <= now && now < start.AddDays(row.PurchasePeriod) &&
         InAppPurchaseHelper.IsPackageShopOpen(InAppShopCategory.NewbiePackageShop, row.PackageShopId, now);
 
-    private static bool CanClaimLogin(User user, NewbiePackageShopRecord_Raw row, DateTime now) =>
+    private static DateTime? LoginClaimDeadline(User user, NewbiePackageShopRecord_Raw row) =>
         row.NewbiePackageType == NewbiePackageType.LoginPackage &&
         user.CashShopNewbiePurchases.TryGetValue(row.Id, out var purchasedAt) &&
-        GameData.Instance.LoginPackageShopTable.TryGetValue(row.NewbiePackageId, out var offer) &&
-        now < purchasedAt.AddDays(offer.ExtraPeriod);
+        GameData.Instance.LoginPackageShopTable.TryGetValue(row.NewbiePackageId, out var offer)
+            ? purchasedAt.AddDays(offer.ExtraPeriod) : null;
+
+    private static bool CanClaimLogin(User user, NewbiePackageShopRecord_Raw row, DateTime now) =>
+        LoginClaimDeadline(user, row) is { } deadline && now < deadline;
+
+    private static bool IsVisible(User user, NewbiePackageShopRecord_Raw row, DateTime? registration, DateTime now)
+    {
+        if (row.NewbiePackageType == NewbiePackageType.LoginPackage && user.CashShopNewbiePurchases.ContainsKey(row.Id))
+            return CanClaimLogin(user, row, now);
+
+        return CanPurchase(row, registration, now);
+    }
 
     internal static bool Purchase(User user, MidasProductRecord product, DateTime now, ref NetRewardData reward)
     {
@@ -114,8 +139,7 @@ internal static class NewbiePackages
             state.ActivatedAt = Timestamp.FromDateTime(registration.Value);
 
         var data = GameData.Instance;
-        foreach (var row in data.NewbiePackageShopTable.Values.Where(x =>
-                     CanPurchase(x, registration, now) || CanClaimLogin(user, x, now)).OrderBy(x => x.Id))
+        foreach (var row in data.NewbiePackageShopTable.Values.Where(x => IsVisible(user, x, registration, now)).OrderBy(x => x.Id))
         {
             if (row.NewbiePackageType == NewbiePackageType.OnePagePackage)
             {
@@ -133,6 +157,11 @@ internal static class NewbiePackages
             if (user.CashShopNewbiePurchases.TryGetValue(row.Id, out var purchasedAt))
             {
                 login.ActivatedAtTicks = purchasedAt.Ticks;
+                // The tab header adds PurchasePeriod to the outer activation date.
+                // Align that timer with the claim deadline and keep the actual purchase time in LoginPackage.
+                var claimDeadline = purchasedAt.AddDays(offer.ExtraPeriod);
+                state.ActivatedAt = Timestamp.FromDateTime(
+                    DateTime.SpecifyKind(claimDeadline.AddDays(-row.PurchasePeriod), DateTimeKind.Utc));
                 var firstDay = User.GetDailyMissionDay(purchasedAt);
                 login.AttendanceDayCount = user.CashShopNewbieAttendance.Count(x => x >= firstDay);
             }

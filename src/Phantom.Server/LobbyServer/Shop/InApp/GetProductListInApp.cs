@@ -47,19 +47,26 @@ public class GetProductList : LobbyMessage
                          GameData.Instance.CustomPackageShopTable.Values.Any(offer => offer.CustomShopId == x.PackageShopId)) ||
                         (x.ShopCategory == InAppShopCategory.CampaignPackageShop &&
                          GameData.Instance.CampaignPackageShopTable.ContainsKey(x.Id)) ||
-                        (x.ShopCategory == InAppShopCategory.NewbiePackageShop && user != null &&
-                         NewbiePackages.IsVisible(user, registration, x.PackageShopId, now)))
-            .Where(x => InAppPurchaseHelper.IsShopOpen(x, now))
+                        x.ShopCategory == InAppShopCategory.NewbiePackageShop)
+            .Where(x => x.ShopCategory == InAppShopCategory.NewbiePackageShop || InAppPurchaseHelper.IsShopOpen(x, now))
             .OrderBy(x => x.Id)
             .ToList();
 
         foreach (var manager in activeManagers)
         {
+            var end = manager.EndDate == default ? now.Date.AddDays(2) : manager.EndDate;
+            if (manager.ShopCategory == InAppShopCategory.NewbiePackageShop)
+            {
+                if (user == null || NewbiePackages.GetShopEnd(user, registration, manager, now) is not { } newbieEnd)
+                    continue;
+                end = newbieEnd;
+            }
+
             response.InAppShopDataList.Add(new NetInAppShopData
             {
                 Id = manager.Id,
                 StartDate = manager.StartDate == default ? now.Date.Ticks : manager.StartDate.Ticks,
-                EndDate = manager.EndDate == default ? now.Date.AddDays(2).Ticks : manager.EndDate.Ticks,
+                EndDate = end.Ticks,
             });
         }
 
