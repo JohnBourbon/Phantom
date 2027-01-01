@@ -24,16 +24,23 @@ is_ip() { echo "$1" | grep -qE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'; }
 server_up() { [ "$(curl -sk -m3 -o /dev/null -w '%{http_code}' -X POST https://127.0.0.1:8443/v1/getserverinfo)" = 200 ]; }
 resolved() { ping -c1 -W1 global-lobby.nikke-kr.com 2>/dev/null | head -1 | grep -o '([0-9.]*)' | head -1 | tr -d '()'; }
 
+# Asks the Termux app to run the server in the background.
+ask_termux() {
+  am start-foreground-service --user 0 -n com.termux/com.termux.app.RunCommandService -a com.termux.RUN_COMMAND \
+    --es com.termux.RUN_COMMAND_PATH /data/data/com.termux/files/usr/bin/bash \
+    --esa com.termux.RUN_COMMAND_ARGUMENTS $H/phantom_start.sh \
+    --es com.termux.RUN_COMMAND_WORKDIR $H --ez com.termux.RUN_COMMAND_BACKGROUND true >/dev/null 2>&1
+}
 server_start() {
   [ -f $H/phantom_start.sh ] || { echo "El servidor no está instalado en este teléfono. Instálalo desde GM Tools."; return 1; }
   rm -f $OFF
   if ! server_up; then
     echo "Iniciando el servidor..."
-    am start-foreground-service --user 0 -n com.termux/com.termux.app.RunCommandService -a com.termux.RUN_COMMAND \
-      --es com.termux.RUN_COMMAND_PATH /data/data/com.termux/files/usr/bin/bash \
-      --esa com.termux.RUN_COMMAND_ARGUMENTS $H/phantom_start.sh \
-      --es com.termux.RUN_COMMAND_WORKDIR $H --ez com.termux.RUN_COMMAND_BACKGROUND true >/dev/null 2>&1
-    i=0; until server_up; do i=$((i+1)); [ $i -ge 60 ] && { echo "El servidor no respondió. Mira ~/phantom_server.log"; return 1; }; sleep 2; done
+    # Termux sometimes ignores the first request (seen right after an update), so it is repeated
+    # until the server is running. phantom_start.sh does nothing when it already is.
+    i=0; until server_up; do
+      [ $((i % 8)) = 0 ] && ! pgrep -f '[r]un_phantom.sh' >/dev/null && ask_termux
+      i=$((i+1)); [ $i -ge 60 ] && { echo "El servidor no respondió. Mira ~/phantom_server.log"; return 1; }; sleep 2; done
   fi
   echo "Servidor de Termux encendido."
 }
