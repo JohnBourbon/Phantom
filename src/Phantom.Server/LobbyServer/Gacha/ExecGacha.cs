@@ -59,6 +59,10 @@ public class ExecGacha : LobbyMessage
         Logging.WriteLine($"Banner Type: {gachaType.Type}");
         bool stepUp = gachaType.Type == GachaPremiumType.GachaStepup;
         (long stepUpFree, long stepUpPaid) = stepUp ? StepUpRecruitment.ValidatePurchase(user, gachaType, req) : (0L, 0L);
+        bool guaranteed = gachaType.Type == GachaPremiumType.GachaGuaranteed;
+        (long guaranteedCost, GachaSelectupListRecord_Raw? guaranteedChoice) = guaranteed
+            ? NewYearGuaranteedRecruit.ValidatePurchase(user, gachaType, req)
+            : (0L, null);
         if (bannerID == NEW_PLAYER_SPECIAL_BANNER_ID &&
             (req.Count != 10 || req.CurrencyType != (int)CurrencyType.ChargeCash ||
              user.GachaBannerMaxPulls.GetValueOrDefault(bannerID) > 0 ||
@@ -81,7 +85,9 @@ public class ExecGacha : LobbyMessage
 
         Logging.WriteLine($"Currency type: {(CurrencyType)req.CurrencyType}");
         
-        List<CharacterRecord> selectedCharacters = GachaUtils.ExecuteGachaPull(gachaType, numberOfPulls, user);
+        List<CharacterRecord> selectedCharacters = guaranteedChoice == null
+            ? GachaUtils.ExecuteGachaPull(gachaType, numberOfPulls, user)
+            : GachaUtils.ExecuteGuaranteedPull(gachaType, numberOfPulls, user, guaranteedChoice);
         bool obtainedNewCharacter = false;
 
         int totalBodyLabels = 0;
@@ -266,7 +272,7 @@ public class ExecGacha : LobbyMessage
         // ==========================
         // EXCLUSIVE CURRENCIES
         // ==========================
-        switch (stepUp ? CurrencyType.None : ticketType)
+        switch (stepUp || guaranteed ? CurrencyType.None : ticketType)
         {
             case CurrencyType.ChargeCash:
                 {
@@ -346,6 +352,7 @@ public class ExecGacha : LobbyMessage
         ApplyCurrency(CurrencyType.FreeCash, -useFreeCash);
         ApplyCurrency(CurrencyType.ChargeCash, -useChargeCash);
         ApplyCurrency(CurrencyType.FriendshipPoint, -useFriendshipPoint);
+        ApplyCurrency(NewYearGuaranteedRecruit.Ticket, -guaranteedCost);
         ApplyCurrency(CurrencyType.DissolutionPoint, totalBodyLabels);
 
         // ==========================
@@ -362,7 +369,7 @@ public class ExecGacha : LobbyMessage
         if (bannerID == STANDARD_BANNER_ID)
             ApplyCurrency(CurrencyType.SilverMileageTicket, numberOfPulls);
 
-        if (!stepUp && bannerID != STANDARD_BANNER_ID && bannerID != SOCIAL_BANNER_ID && bannerID != NEW_PLAYER_SPECIAL_BANNER_ID && gachaType.Type != GachaPremiumType.GachaTutorial) // TODO: Handle daily free pulls. They should not give Gold Mileage.
+        if (!stepUp && !guaranteed && bannerID != STANDARD_BANNER_ID && bannerID != SOCIAL_BANNER_ID && bannerID != NEW_PLAYER_SPECIAL_BANNER_ID && gachaType.Type != GachaPremiumType.GachaTutorial) // TODO: Handle daily free pulls. They should not give Gold Mileage.
             ApplyCurrency(CurrencyType.GoldMileageTicket, numberOfPulls);
 
          

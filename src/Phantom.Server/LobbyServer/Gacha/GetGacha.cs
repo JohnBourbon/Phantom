@@ -30,6 +30,18 @@ public class GetGacha : LobbyMessage
             foreach (var banner in GameData.Instance.gachaTypes.Values)
                 if (banner.Type == GachaPremiumType.GachaStepup && StepUpRecruitment.IsComplete(user, banner))
                     response.Gacha.Add(new NetUserGachaData { GachaType = banner.Id, PlayCount = banner.GachaPlayMaxCount });
+
+            if (NewYearGuaranteedRecruit.ActiveBanner(DateTime.UtcNow) is { } guaranteed &&
+                NewYearGuaranteedRecruit.GetChoice(user) is { } choice)
+            {
+                response.GachaGuaranteedData.Add(new NetUserGachaGuaranteedData
+                {
+                    GachaTypeId = guaranteed.Id,
+                    GachaGuaranteedId = choice.Id
+                });
+                if (NewYearGuaranteedRecruit.IsComplete(user))
+                    response.Gacha.Add(new NetUserGachaData { GachaType = guaranteed.Id, PlayCount = guaranteed.GachaPlayMaxCount });
+            }
         }
         response.GachaEventData.Add(new NetGachaEvent() { FreeCount = 1, GachaTypeId = 9 });
         response.MultipleCustom.AddRange(user.CharacterWishlist.Select(id => new NetGachaCustomData() { Type = 9, Tid = id.CharacterId })); // Fill the user wishlist
@@ -38,17 +50,17 @@ public class GetGacha : LobbyMessage
         if (user.DailyDiscountUsed)
             response.GachaDiscountData.Add(new NetUserGachaDiscountData() { GachaTypeId = 1, Count = 1 });  //type 1 = normal/wishlist gacha
 
-        // TODO: response.GachaGuaranteedData
-
         // Selectup Lists
-        var selectupList = GameData.Instance.GachaSelectupListTable.GroupBy(s => s.Value.GachaTypeId);
+        var selectupList = GameData.Instance.GachaSelectupListTable.Values
+            .Where(row => GameData.Instance.gachaTypes.GetValueOrDefault(row.GachaTypeId)?.Type != GachaPremiumType.GachaGuaranteed)
+            .GroupBy(row => row.GachaTypeId);
 
         // Add first entry or player selected entry if available
         foreach (var selectup in selectupList)
         {
             if (!user.GachaSelectupChoices.ContainsKey(selectup.Key))
             {
-                user.GachaSelectupChoices.Add(selectup.Key, selectup.First().Value.Id);
+                user.GachaSelectupChoices.Add(selectup.Key, selectup.First().Id);
                 JsonDb.Save();
             }
 

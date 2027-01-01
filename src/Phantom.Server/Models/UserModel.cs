@@ -343,6 +343,7 @@ public class User
     public Dictionary<int, GachaPaybackData> GachaPaybackData {get;set;} = new();
     public List<int> GachaDailyFreePulls { get; set; } = new();
     public Dictionary<int, int> GachaSelectupChoices { get; set; } = [];
+    public Dictionary<int, int> GachaGuaranteedChoices { get; set; } = [];
 
     public bool DailyDiscountUsed { get; set; } = false;
 

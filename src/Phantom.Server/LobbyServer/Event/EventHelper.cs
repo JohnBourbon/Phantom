@@ -1,5 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
+using Phantom.Server.LobbyServer.Gacha;
 using Phantom.Server.Utils;
 using log4net;
 using Newtonsoft.Json;
@@ -28,6 +29,9 @@ public class EventHelper
 
     public static void AddEvents(User user, ref ResGetEventList response)
     {
+        if (NewYearGuaranteedRecruit.EventData(DateTime.UtcNow) is { } guaranteedRecruit)
+            AddEvents(user, ref response, [guaranteedRecruit]);
+
         List<LobbyPrivateBannerRecord> lobbyPrivateBanners = GetLobbyPrivateBannerData(user);
         if (lobbyPrivateBanners.Count == 0)
         {
@@ -66,6 +70,9 @@ public class EventHelper
 
     public static void AddJoinedEvents(User user, ref ResGetJoinedEvent response)
     {
+        if (NewYearGuaranteedRecruit.EventData(DateTime.UtcNow) is { } guaranteedRecruit)
+            AddJoinedEvents(user, ref response, [guaranteedRecruit]);
+
         List<LobbyPrivateBannerRecord> lobbyPrivateBanners = GetLobbyPrivateBannerData(user);
         if (lobbyPrivateBanners.Count == 0)
         {

@@ -16653,6 +16653,7 @@ public enum CurrencyType : int
 	CharSelect02Ticket = 5502,
 	CharSelect03Ticket = 5503,
 	CharGuaranteed01Ticket = 5601,
+	CharGuaranteed02Ticket = 5602,
 	ArenaTicket = 6001,
 	_2nd_Arena_Ticket = 6002,
 	InterceptTicket = 6003,

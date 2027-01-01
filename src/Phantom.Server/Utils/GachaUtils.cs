@@ -91,6 +91,24 @@ public class GachaUtils
     }
 
 
+    internal static List<CharacterRecord> ExecuteGuaranteedPull(GachaTypeRecord banner, int count, User user,
+        GachaSelectupListRecord_Raw choice)
+    {
+        var data = GameData.Instance;
+        var fixedLists = data.GachaListProb.Values.Where(row => row.GachaSubType == GachaSubType.GuaranteedCharacter)
+            .Select(row => row.GroupId).ToHashSet();
+        var characters = new List<CharacterRecord>(count);
+        int fixedIndex = Random.Shared.Next(count);
+        for (int index = 0; index < count; index++)
+        {
+            characters.Add(index == fixedIndex
+                ? data.CharacterTable[choice.CharacterId]
+                : SelectRandomCharacter(banner, [], user, choice, fixedLists));
+        }
+
+        return characters;
+    }
+
     /// <summary>
     /// Overall SSR chance on the friend banner (0.13 = 13%). Only raised, never lowered.
     /// </summary>
@@ -276,12 +294,15 @@ public class GachaUtils
         return result;
     }
 
-    private static CharacterRecord SelectRandomCharacter(GachaTypeRecord gachaType, List<CharacterRecord> wishlistCharacters, User user)
+    private static CharacterRecord SelectRandomCharacter(GachaTypeRecord gachaType, List<CharacterRecord> wishlistCharacters,
+        User user, GachaSelectupListRecord_Raw? guaranteedChoice = null, HashSet<int>? fixedLists = null)
     {
 
         // Load the categories and they probabilities
         // This table holds a link to premade lists for each grade and banner. No need to check each character type individually
-        Dictionary<int, GachaGradeProbRecord> gradeProbs = GameData.Instance.GachaGradeProb.Where(p => p.Value.GroupId == gachaType.GradeProbId).OrderBy(p => p.Value.Prob).ToDictionary();
+        Dictionary<int, GachaGradeProbRecord> gradeProbs = GameData.Instance.GachaGradeProb
+            .Where(p => p.Value.GroupId == gachaType.GradeProbId && fixedLists?.Contains(p.Value.GachaListId) != true)
+            .OrderBy(p => p.Value.Prob).ToDictionary();
 
         // Limited mode: friend banner only. Every other banner keeps its original behavior.
         bool limitedMode = gachaType.Type == GachaPremiumType.GachaFriend;
@@ -328,6 +349,8 @@ public class GachaUtils
         int gradeRoll = (int)random.NextInt64(maxProb);
 
         GachaGradeProbRecord selectedGrade = gradeProbs[gradeProbsTable.Where(p => gradeRoll >= p.Value.minProbInc && gradeRoll < p.Value.maxProbEx).Select(p => p.Key).First()];
+        int listId = guaranteedChoice != null && guaranteedChoice.GachaGradeProbId == selectedGrade.Id
+            ? guaranteedChoice.GachaListId : selectedGrade.GachaListId;
 
         // We have the grade, we need to pull the list of characters from GachaListProbTable and create a similar probability table
         // Prefered characters from special banner should be handled automatically by these lists
@@ -344,13 +367,13 @@ public class GachaUtils
         {
             Logging.WriteLine($"Using wishlisted characters.");
             int[] ids = wishlistCharacters.Select(c => c.Id).ToArray();
-            charProbs = GameData.Instance.GachaListProb.Where(g => g.Value.GroupId == selectedGrade.GachaListId).Where(g => ids.Contains(g.Value.GachaId)).ToDictionary();
+            charProbs = GameData.Instance.GachaListProb.Where(g => g.Value.GroupId == listId).Where(g => ids.Contains(g.Value.GachaId)).ToDictionary();
         }
         // Otherwise, proceed with regular gacha list
         else
         {
             Logging.WriteLine($"Not using wishlisted characters.{(wishlistCharacters == null || wishlistCharacters.Count != 20 ? " Invalid wishlist." : "")}{(selectedGrade.GachaListId == selectedGrade.CustomizeListId || selectedGrade.CustomizeListId == 0 ? " Invalid Banner or Grade." : "")}");
-            charProbs = GameData.Instance.GachaListProb.Where(g => g.Value.GroupId == selectedGrade.GachaListId).ToDictionary();
+            charProbs = GameData.Instance.GachaListProb.Where(g => g.Value.GroupId == listId).ToDictionary();
         }
 
         // Limited handling: friend banner only.
