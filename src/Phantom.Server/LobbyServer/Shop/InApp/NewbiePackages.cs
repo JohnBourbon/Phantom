@@ -53,7 +53,7 @@ internal static class NewbiePackages
         else
         {
             if (!data.LoginPackageShopTable.TryGetValue(row.NewbiePackageId, out var offer) ||
-                offer.MidasProductId != product.Id)
+                offer.MidasProductId != product.Id || !GrantFirstDay(user, offer.Id, ref reward))
                 return false;
             user.CashShopNewbieAttendance.Add(User.GetDailyMissionDay(now));
         }
@@ -68,6 +68,33 @@ internal static class NewbiePackages
         {
             if (GameData.Instance.NewbiePackageShopTable.Values.Any(x => CanClaimLogin(user, x, now)) &&
                 user.CashShopNewbieAttendance.Add(User.GetDailyMissionDay(now)))
+                JsonDb.Save();
+        }
+    }
+
+    private static bool GrantFirstDay(User user, int offerId, ref NetRewardData reward)
+    {
+        var data = GameData.Instance;
+        if (!data.LoginPackageShopTable.TryGetValue(offerId, out var offer))
+            return false;
+
+        var day = data.LoginPackageListTable.Values.SingleOrDefault(x => x.LoginGroupId == offer.LoginGroupId && x.Day == 1);
+        if (day == null || user.CashShopNewbieLoginClaims.Contains(day.Id) ||
+            !InAppPurchaseHelper.GrantPackageGroup(user, day.PackageGroupId, ref reward))
+            return false;
+
+        user.CashShopNewbieLoginClaims.Add(day.Id);
+        return true;
+    }
+
+    internal static void RestoreFirstDayRewards(User user)
+    {
+        var reward = new NetRewardData();
+        foreach (var row in GameData.Instance.NewbiePackageShopTable.Values)
+        {
+            if (row.NewbiePackageType == NewbiePackageType.LoginPackage &&
+                user.CashShopNewbiePurchases.ContainsKey(row.Id) &&
+                GrantFirstDay(user, row.NewbiePackageId, ref reward))
                 JsonDb.Save();
         }
     }
@@ -128,7 +155,10 @@ public sealed class GetNewbiePackages : LobbyMessage
         NewbiePackages.RecordAttendance(user, now);
         NetNewbiePackageState state;
         lock (user)
+        {
+            NewbiePackages.RestoreFirstDayRewards(user);
             state = NewbiePackages.GetState(user, NewbiePackages.Registration(user, GameContext), now);
+        }
         await WriteDataAsync(new ResGetNewbiePackage { State = state });
     }
 }
