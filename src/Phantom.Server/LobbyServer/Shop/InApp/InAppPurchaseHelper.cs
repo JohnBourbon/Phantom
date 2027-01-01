@@ -24,7 +24,13 @@ internal static class InAppPurchaseHelper
             var pending = user.CashShopReceipts.FirstOrDefault(entry =>
                 entry.Value.ProductId == productId && entry.Value.ListTid == listTid);
             if (pending.Key != null)
+            {
+                // Confirmed newbie purchases are recovered through the receivable product list.
+                if (pending.Value.JupiterConfirmed &&
+                    (midas.ProductType is ProductType.LoginPackageShop or ProductType.OnepagePackageShop))
+                    return null;
                 return pending.Key;
+            }
 
             var reward = new NetRewardData { PassPoint = new NetPassPointData() };
             bool granted = midas.ProductType switch
@@ -438,6 +444,27 @@ internal static class InAppPurchaseHelper
                         ProductType = (int)ProductType.EventInAppShop,
                         ShopTid = offer.Id,
                         BuyCount = GetPurchaseCount(purchase, GetPeriodStart(offer.BuyLimitType, now)),
+                    });
+                }
+            }
+            foreach (int id in user.CashShopNewbiePurchases.Keys)
+            {
+                if (!GameData.Instance.NewbiePackageShopTable.TryGetValue(id, out var offer))
+                    continue;
+
+                var productType = offer.NewbiePackageType switch
+                {
+                    NewbiePackageType.LoginPackage => ProductType.LoginPackageShop,
+                    NewbiePackageType.OnePagePackage => ProductType.OnepagePackageShop,
+                    _ => ProductType.None,
+                };
+                if (productType != ProductType.None)
+                {
+                    result.Add(new NetInAppShopBuyData
+                    {
+                        ProductType = (int)productType,
+                        ShopTid = offer.NewbiePackageId,
+                        BuyCount = 1,
                     });
                 }
             }
