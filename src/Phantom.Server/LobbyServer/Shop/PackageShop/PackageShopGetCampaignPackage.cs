@@ -18,7 +18,11 @@ public class PackageShopGetCampaignPackage : LobbyMessage
             var data = GameData.Instance;
             foreach (var id in user.CashShopCampaignClaims)
                 if (data.CampaignPackageGroupTable.TryGetValue(id, out var row))
-                    response.AlreadyRewards.Add(new() { PackageShopId = row.PackageGroupId, PackageGroupTableId = id });
+                    response.AlreadyRewards.Add(new NetCampaignPackageReward
+                    {
+                        PackageShopId = row.PackageGroupId,
+                        PackageGroupTableId = id
+                    });
         }
         await WriteDataAsync(response);
     }

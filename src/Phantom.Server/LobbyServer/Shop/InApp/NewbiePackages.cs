@@ -103,7 +103,7 @@ internal static class NewbiePackages
             }
             foreach (var day in data.LoginPackageListTable.Values.Where(x => x.LoginGroupId == offer.LoginGroupId).OrderBy(x => x.Day))
             {
-                login.Days.Add(new()
+                login.Days.Add(new NetNewbieLoginPackageDay
                 {
                     LoginPackageListId = day.Id,
                     Status = user.CashShopNewbieLoginClaims.Contains(day.Id) ? NewbieLoginPackageDayStatus.Rewarded :
