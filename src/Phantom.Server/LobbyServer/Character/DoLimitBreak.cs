@@ -9,81 +9,69 @@ public class DoLimitBreak : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
-        // Read the incoming request that contains the current CSN and ISN
-        ReqCharacterUpgrade req = await ReadData<ReqCharacterUpgrade>(); // Contains csn and isn (read-only)
-        User user = GetUser();
+        var request = await ReadData<ReqCharacterUpgrade>();
+        var user = GetUser();
         ResCharacterUpgrade response;
         lock (user)
-            response = Upgrade(user, req);
+            response = Upgrade(user, request);
 
         await WriteDataAsync(response);
     }
 
-    private static ResCharacterUpgrade Upgrade(User user, ReqCharacterUpgrade req)
+    private static ResCharacterUpgrade Upgrade(User user, ReqCharacterUpgrade request)
     {
-        ResCharacterUpgrade response = new();
-        if (req.Count <= 0)
+        var response = new ResCharacterUpgrade();
+        var data = GameData.Instance;
+        var character = user.GetCharacterBySerialNumber(request.Csn);
+        if (request.Count <= 0 || character == null ||
+            !data.CharacterTable.TryGetValue(character.Tid, out var current) ||
+            current.GradeCoreId is 11 or 103 or 201)
             return response;
 
-        // Get all character data from the game's character table
-        List<CharacterRecord> fullchardata = [.. GameData.Instance.CharacterTable.Values];
+        var family = data.CharacterTable.Values.Where(record => record.NameCode == current.NameCode).ToArray();
+        long targetGrade = (long)current.GradeCoreId + request.Count;
+        var next = family.FirstOrDefault(record => record.GradeCoreId == targetGrade);
+        if (next == null)
+            return response;
 
-        CharacterModel targetCharacter = user.GetCharacterBySerialNumber(req.Csn) ?? throw new NullReferenceException();
+        var pieceIds = family.Where(record => record.PieceId > 0).Select(record => record.PieceId).ToHashSet();
+        // New clients may omit the item serial. Resolve it from the Nikke's spare body type.
+        var bodies = user.Items.Where(item => item.Count > 0 && pieceIds.Contains(item.ItemType))
+            .OrderByDescending(item => request.Isn > 0 && item.Isn == request.Isn).ToArray();
+        if (bodies.Sum(item => (long)item.Count) < request.Count)
+            return response;
 
-        // Find the element with the current csn from the request
-        CharacterRecord currentCharacter = fullchardata.FirstOrDefault(c => c.Id == targetCharacter.Tid) ?? throw new NullReferenceException();
-
-        if (currentCharacter != null && targetCharacter != null)
+        int left = request.Count;
+        foreach (var body in bodies)
         {
-            if (currentCharacter.GradeCoreId == 103 || currentCharacter.GradeCoreId == 11 || currentCharacter.GradeCoreId == 201)
-            {
-                Console.WriteLine("cannot limit break any further!");
-                return response;
-            }
-
-            // Find a new CSN based on the `NameCode` of the current character and `GradeCoreId + req.Count`
-            // For some reason, there is a seperate character for each limit/core break value.
-            CharacterRecord? newCharacter = fullchardata.FirstOrDefault(c => c.NameCode == currentCharacter.NameCode && c.GradeCoreId == currentCharacter.GradeCoreId + req.Count);
-
-
-            if (newCharacter != null)
-            {
-                DbItemData? bodyItem = user.Items.FirstOrDefault(i => i.Isn == req.Isn);
-                if (bodyItem == null || bodyItem.Count < req.Count ||
-                    !fullchardata.Any(c => c.NameCode == currentCharacter.NameCode &&
-                        c.PieceId > 0 && c.PieceId == bodyItem.ItemType))
-                    return response;
-
-                // replace character in DB with new character
-                targetCharacter.Grade += req.Count;
-                targetCharacter.Tid = newCharacter.Id;
-
-                response.Character = new NetUserCharacterDefaultData()
-                {
-                    Csn = req.Csn,
-                    CostumeId = targetCharacter.CostumeId,
-                    Grade = targetCharacter.Grade,
-                    Lv = targetCharacter.Level,
-                    Skill1Lv = targetCharacter.Skill1Lvl,
-                    Skill2Lv = targetCharacter.Skill2Lvl,
-                    Tid = targetCharacter.Tid,
-                    UltiSkillLv = targetCharacter.UltimateLevel
-                };
-
-                // remove spare body item
-                user.RemoveItemBySerialNumber(req.Isn, req.Count);
-                response.Items.Add(NetUtils.ToNet(bodyItem));
-
-                user.AddTrigger(Trigger.CharacterGradeUpCount, req.Count);
-                var grades = GameData.Instance.GradeCoreTable;
-                if (grades.TryGetValue(currentCharacter.GradeCoreId, out var previousGrade) &&
-                    grades.TryGetValue(newCharacter.GradeCoreId, out var nextGrade) &&
-                    nextGrade.Core > previousGrade.Core)
-                    user.AddTrigger(Trigger.CharacterCore, nextGrade.Core - previousGrade.Core);
-                JsonDb.Save();
-            }
+            if (left == 0)
+                break;
+            int consumed = Math.Min(left, body.Count);
+            body.Count -= consumed;
+            response.Items.Add(NetUtils.ToNet(body));
+            left -= consumed;
         }
 
+        character.Grade += request.Count;
+        character.Tid = next.Id;
+        response.Character = new NetUserCharacterDefaultData
+        {
+            Csn = character.Csn,
+            CostumeId = character.CostumeId,
+            Grade = character.Grade,
+            Lv = character.Level,
+            Skill1Lv = character.Skill1Lvl,
+            Skill2Lv = character.Skill2Lvl,
+            Tid = character.Tid,
+            UltiSkillLv = character.UltimateLevel
+        };
+
+        user.AddTrigger(Trigger.CharacterGradeUpCount, request.Count);
+        if (data.GradeCoreTable.TryGetValue(current.GradeCoreId, out var previousGrade) &&
+            data.GradeCoreTable.TryGetValue(next.GradeCoreId, out var nextGrade) &&
+            nextGrade.Core > previousGrade.Core)
+            user.AddTrigger(Trigger.CharacterCore, nextGrade.Core - previousGrade.Core);
+        JsonDb.Save();
         return response;
     }
 }
