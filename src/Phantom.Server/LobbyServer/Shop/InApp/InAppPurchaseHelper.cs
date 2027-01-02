@@ -318,6 +318,68 @@ internal static class InAppPurchaseHelper
         return true;
     }
 
+    // Call with the user lock held. Both the purchase callback and recovery use the same claim IDs.
+    internal static bool TryGrantCampaignPurchaseReward(User user, int id, ref NetRewardData reward)
+    {
+        var data = GameData.Instance;
+        if (user.CashShopPackagePurchases.GetValueOrDefault(id) is not { Count: > 0 } ||
+            !data.CampaignPackageShopTable.TryGetValue(id, out var package))
+            return false;
+
+        bool granted = false;
+        foreach (var row in data.CampaignPackageGroupTable.Values.Where(x =>
+                     x.PackageGroupId == package.PackageGroupId && x.RewardType == CampaignPackageRewardType.Purchase))
+        {
+            if (!user.CashShopCampaignClaims.Add(row.Id))
+                continue;
+
+            RewardUtils.AddSingleObject(user, ref reward, row.ProductId, row.ProductType, row.ProductValue);
+            granted = true;
+        }
+
+        if (granted)
+            reward.IsEmptyReward = false;
+        return granted;
+    }
+
+    // Old simulated checkouts could record ownership without delivering the purchase reward.
+    internal static void RecoverCampaignPurchaseRewards(User user)
+    {
+        if (!GameConfig.Root.EnablePurchaseSimulation)
+            return;
+
+        var data = GameData.Instance;
+        bool recovered = false;
+        foreach (int id in user.CashShopPackagePurchases.Keys)
+        {
+            if (!data.CampaignPackageShopTable.TryGetValue(id, out var package))
+                continue;
+
+            var midas = data.mediasProductTable.Values.FirstOrDefault(x =>
+                x.Id == package.MidasProductId && x.ProductType == ProductType.CampaignPackageShop && x.ProductId == id);
+            if (midas == null || user.CashShopReceipts.Values.Any(receipt =>
+                    string.Equals(receipt.ProductId, midas.MidasProductIdProximabeta, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(receipt.ProductId, midas.MidasProductIdGamamobi, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            var productId = midas.MidasProductIdProximabeta;
+            if (string.IsNullOrEmpty(productId))
+                productId = midas.MidasProductIdGamamobi;
+            if (string.IsNullOrEmpty(productId))
+                continue;
+
+            var reward = EmptyReward();
+            if (!TryGrantCampaignPurchaseReward(user, id, ref reward))
+                continue;
+
+            string referenceId = $"dev-{Guid.NewGuid():N}";
+            user.CashShopReceipts[referenceId] = new CashShopReceipt(productId, 0, reward.ToByteArray(), JupiterConfirmed: true);
+            recovered = true;
+        }
+        if (recovered)
+            JsonDb.Save();
+    }
+
     private static bool GrantStepUpPackage(User user, int id, bool free, DateTime now, ref NetRewardData reward)
     {
         var data = GameData.Instance;

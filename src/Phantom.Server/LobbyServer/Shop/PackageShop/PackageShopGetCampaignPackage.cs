@@ -15,6 +15,7 @@ public class PackageShopGetCampaignPackage : LobbyMessage
         var response = new ResGetCampaignPackage();
         lock (user)
         {
+            InAppPurchaseHelper.RecoverCampaignPurchaseRewards(user);
             var data = GameData.Instance;
             foreach (var id in user.CashShopCampaignClaims)
                 if (data.CampaignPackageGroupTable.TryGetValue(id, out var row))
@@ -65,26 +66,18 @@ public sealed class ObtainCampaignPackage : LobbyMessage
     }
 }
 
-[GameRequest("/packageshop/campaign/obtainpurchasereward")]
+[GameRequest("/inappshop/campaignpackage/obtainpurchasereward", "/packageshop/campaign/obtainpurchasereward")]
 public sealed class ObtainCampaignPurchaseReward : LobbyMessage
 {
     protected override async Task HandleAsync()
     {
         var request = await ReadData<ReqObtainPurchaseRewardCampaignPackage>();
         var user = GetUser();
-        var reward = new NetRewardData();
+        var reward = new NetRewardData { IsEmptyReward = true };
         lock (user)
         {
-            var data = GameData.Instance;
-            if (user.CashShopPackagePurchases.ContainsKey(request.PackageId) &&
-                data.CampaignPackageShopTable.TryGetValue(request.PackageId, out var package))
-            {
-                foreach (var row in data.CampaignPackageGroupTable.Values.Where(x =>
-                             x.PackageGroupId == package.PackageGroupId && x.RewardType == CampaignPackageRewardType.Purchase))
-                    if (user.CashShopCampaignClaims.Add(row.Id))
-                        RewardUtils.AddSingleObject(user, ref reward, row.ProductId, row.ProductType, row.ProductValue);
+            if (InAppPurchaseHelper.TryGrantCampaignPurchaseReward(user, request.PackageId, ref reward))
                 JsonDb.Save();
-            }
         }
         await WriteDataAsync(new ResObtainPurchaseRewardCampaignPackage { Reward = reward });
     }
