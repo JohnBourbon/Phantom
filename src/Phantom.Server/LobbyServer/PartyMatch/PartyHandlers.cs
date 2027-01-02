@@ -280,8 +280,7 @@ public class StartMatch : LobbyMessage
         ReqStartMatch req = await ReadData<ReqStartMatch>();
         User user = GetUser();
         log.Info($"[Coop] user {user.ID} started random match event {req.EventId} type {req.MatchType}");
-        string ticket = $"solo-{user.ID}-{DateTime.UtcNow.Ticks}";
-        MatchService.Register(ticket, ticket, 1);
+        string ticket = PublicCoopQueue.Enqueue(user.ID, req.EventId, req.MatchType);
         await WriteDataAsync(new ResStartMatch { TicketId = ticket, Result = StartMatchResult.Success });
     }
 }

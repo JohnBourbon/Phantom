@@ -22,6 +22,7 @@ public sealed class HubConnection
     public long Usn;
     public string Room = "";
     public object? State;
+    public volatile bool RoomSetupSent;
     private readonly SemaphoreSlim writeLock = new(1, 1);
 
     public static int MethodId(string name)

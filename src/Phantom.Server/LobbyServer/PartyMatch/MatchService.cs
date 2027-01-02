@@ -10,15 +10,13 @@ namespace Phantom.Server.LobbyServer.PartyMatch;
 /// <summary>
 /// Co-op match server (the game's MatchWebClient, JSON over HTTPS at ResGetServerInfo.MatchUrl):
 /// Match/GetTicketStatus, GetMatchStatus, AcceptMatch, CancelMatch, GetAssignment.
-/// Every ticket is matched at once with the rest of its party, and everyone is accepted.
+/// Party tickets skip the public queue and use the existing preaccepted flow.
 /// </summary>
 public static class MatchService
 {
     private static readonly ILog log = LogManager.GetLogger(typeof(MatchService));
     private record Ticket(string MatchId, int Players);
     private static readonly ConcurrentDictionary<string, Ticket> Tickets = new();
-    /// <summary>Solo (random) tickets whose player pressed Accept on the "match found" popup.</summary>
-    private static readonly ConcurrentDictionary<string, bool> Accepted = new();
 
     public static void Register(string ticketId, string matchId, int players) =>
         Tickets[ticketId] = new Ticket(matchId, Math.Max(1, players));
@@ -38,6 +36,17 @@ public static class MatchService
         JObject req;
         try { req = JObject.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body); } catch { req = []; }
         string ticket = (string?)req.GetValue("TicketId", StringComparison.OrdinalIgnoreCase) ?? "";
+        if (PublicCoopQueue.IsPublicId(ticket))
+        {
+            string matchId = (string?)req.GetValue("MatchId", StringComparison.OrdinalIgnoreCase) ?? "";
+            bool? accept = (bool?)req.GetValue("Accept", StringComparison.OrdinalIgnoreCase);
+            var (status, response) = PublicCoopQueue.Poll(ticket, matchId, op, accept,
+                op == "GetAssignment" ? RoomHost(ctx) : "");
+            ctx.Response.StatusCode = status;
+            if (response != null)
+                await ctx.Response.WriteAsync(JsonConvert.SerializeObject(response));
+            return;
+        }
         var t = Tickets.GetValueOrDefault(ticket) ?? new Ticket(ticket, 1);
         object? res = op switch
         {
@@ -45,23 +54,15 @@ public static class MatchService
             "GetMatchStatus" => new
             {
                 MatchId = t.MatchId,
-                // Random matches show an accept popup: report "waiting" until the player accepts.
-                ListAcceptStatus = Enumerable.Repeat(ticket.StartsWith("solo-") && !Accepted.ContainsKey(ticket) ? 0 : 1, t.Players).ToList(),
+                ListAcceptStatus = Enumerable.Repeat(1, t.Players).ToList(),
                 MatchedAt = DateTime.UtcNow,
             },
-            "AcceptMatch" => Accept(ticket),
             "GetAssignment" => new { RoomIp = RoomHost(ctx), Port = CoopRoomProbe.Port, RoomId = t.MatchId },
             _ => new { },
         };
         ctx.Response.StatusCode = 200;
         ctx.Response.ContentType = "application/json";
         await ctx.Response.WriteAsync(JsonConvert.SerializeObject(res));
-    }
-
-    private static object Accept(string ticket)
-    {
-        Accepted[ticket] = true;
-        return new { };
     }
 
     public static string RoomHost(HttpContext? ctx)

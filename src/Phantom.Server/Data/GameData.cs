@@ -102,6 +102,9 @@ public class GameData
     [LoadRecord("CharacterTable.json", "Id")]
     public readonly Dictionary<int, CharacterRecord> CharacterTable = [];
 
+    [LoadRecord("BotCharacterTable.json", "Id")]
+    public readonly Dictionary<int, BotCharacterRecord> BotCharacterTable = [];
+
     [LoadRecord("CharacterShotTable.json", "Id")]
     public readonly Dictionary<int, CharacterShotRecord> CharacterShotTable = [];
 
