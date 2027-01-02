@@ -28,6 +28,7 @@ public sealed class HubConnection
     internal CoopMatchmaking.Room? BattleRoom;
     internal bool BattleReady;
     internal bool BattleStartSent;
+    internal volatile bool BattleEventsReady;
     private readonly SemaphoreSlim writeLock = new(1, 1);
 
     public static int MethodId(string name)

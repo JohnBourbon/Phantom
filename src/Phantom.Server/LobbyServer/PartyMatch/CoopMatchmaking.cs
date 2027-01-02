@@ -29,13 +29,15 @@ internal static class CoopMatchmaking
         internal bool Accepted { get; set; }
     }
 
-    internal sealed class Room(string id, long[] players, int[] botTids)
+    internal sealed record Bot(int Slot, int PresetId, int CharacterId, string Name);
+
+    internal sealed class Room(string id, long[] players, Bot[] bots)
     {
         private int enteredBattle;
 
         internal string Id { get; } = id;
         internal int HumanCount => players.Length;
-        internal IReadOnlyList<int> BotTids => botTids;
+        internal IReadOnlyList<Bot> Bots => bots;
         internal int SlotOf(long player) => Array.IndexOf(players, player);
         internal bool TryEnterBattle() => Interlocked.Exchange(ref enteredBattle, 1) == 0;
     }
@@ -112,11 +114,12 @@ internal static class CoopMatchmaking
             if (!Tickets.TryGetValue(ticketId, out var ticket))
                 return cancel ? (StatusCodes.Status200OK, new object()) : (StatusCodes.Status404NotFound, null);
 
+            bool searchId = matchId == ticket.Id;
             if (cancel)
             {
-                bool cancelsSearch = ticket.Room == null && matchId.Length == 0;
+                bool cancelsSearch = ticket.Room == null && (matchId.Length == 0 || searchId);
                 bool cancelsMatch = ticket.Room is { BattleRoom: null } pending &&
-                    operation != "CancelTicketPool" && pending.Id == matchId;
+                    operation != "CancelTicketPool" && (searchId || pending.Id == matchId);
                 if (cancelsSearch || cancelsMatch)
                     Cancel(ticket, operation);
                 return (StatusCodes.Status200OK, new object());
@@ -127,14 +130,31 @@ internal static class CoopMatchmaking
                 if (ticket.Room == null && ticket.LastPollAt == null)
                     Logging.WriteLine($"[Coop] Public search started: event {ticket.EventId}, player {ticket.UserId}, mode {ticket.Mode}.");
                 ticket.LastPollAt = now;
-                if (ticket.Room == null)
-                    TryMatch(ticket, now);
-                // The client waits only while MatchId is null. An empty string starts match-status polling.
-                return (StatusCodes.Status200OK, new { MatchId = ticket.Room?.Id });
+                // Activate the search on the client before assigning a room.
+                return (StatusCodes.Status200OK, new { MatchId = ticket.Room?.Id ?? ticket.Id });
             }
 
-            if (ticket.Room is not { } match || !string.Equals(match.Id, matchId, StringComparison.Ordinal))
+            if (!searchId && ticket.Room?.Id != matchId)
                 return (StatusCodes.Status404NotFound, null);
+
+            if (operation == "GetMatchStatus" && ticket.Room == null)
+            {
+                ticket.LastPollAt = now;
+                var players = SearchingPlayers(ticket, now);
+                TryMatch(ticket, players, now);
+                if (ticket.Room == null)
+                {
+                    return (StatusCodes.Status200OK, new
+                    {
+                        MatchId = matchId,
+                        ListAcceptStatus = new int[players.Length],
+                        MatchedAt = (DateTime?)null
+                    });
+                }
+            }
+
+            if (ticket.Room is not { } match)
+                return (StatusCodes.Status409Conflict, null);
 
             switch (operation)
             {
@@ -143,7 +163,7 @@ internal static class CoopMatchmaking
                     ReplaceDisconnectedPlayers(match, now);
                     return (StatusCodes.Status200OK, new
                     {
-                        MatchId = match.Id,
+                        MatchId = matchId,
                         ListAcceptStatus = match.Humans.Select(x => x.Accepted ? 1 : 0)
                             .Concat(match.BotTids.Select(_ => 1)).ToArray(),
                         match.MatchedAt
@@ -164,12 +184,14 @@ internal static class CoopMatchmaking
         }
     }
 
-    private static void TryMatch(Ticket requester, DateTime now)
-    {
-        var humans = QueuedUsers.Values.Where(x =>
+    private static Ticket[] SearchingPlayers(Ticket requester, DateTime now) =>
+        QueuedUsers.Values.Where(x =>
                 x.Room == null && x.EventId == requester.EventId && x.Mode == requester.Mode &&
                 x.LastPollAt is { } lastPoll && now - lastPoll <= PollLifetime)
             .OrderBy(x => x.QueuedAt).ThenBy(x => x.UserId).Take(PartyManager.MaxMembers).ToArray();
+
+    private static void TryMatch(Ticket requester, Ticket[] humans, DateTime now)
+    {
         int vacancies = PartyManager.MaxMembers - humans.Length;
         int[] bots = [];
         if (vacancies > 0)
@@ -195,16 +217,28 @@ internal static class CoopMatchmaking
         return match;
     }
 
-    private static int[] BotPresets(int count)
+    private static int[] BotPresets(int count, int[]? currentBots = null)
     {
         if (count <= 0)
             return [];
 
-        var presets = GameData.Instance.BotCharacterTable.Values
-            .Where(x => x.BotCategory == BotCategory.CooperationEvent)
-            .GroupBy(x => x.GroupId).Where(x => x.Count() >= count)
-            .OrderBy(x => x.Key).FirstOrDefault();
-        return presets?.OrderBy(x => x.Slot).Take(count).Select(x => x.Id).ToArray() ?? [];
+        var data = GameData.Instance;
+        var selected = currentBots?.Select(id => data.BotCharacterTable[id]).ToList() ?? [];
+        var presets = data.BotCharacterTable.Values.Where(x => x.BotCategory == BotCategory.CooperationEvent).ToArray();
+        Random.Shared.Shuffle(presets);
+
+        foreach (var preset in presets)
+        {
+            if (selected.Count == count)
+                break;
+            if (selected.All(x => x.CharacterId != preset.CharacterId))
+                selected.Add(preset);
+        }
+
+        // Keep rooms playable on data versions with fewer distinct Co-op characters.
+        if (selected.Count < count)
+            selected.AddRange(presets.Except(selected).Take(count - selected.Count));
+        return selected.Select(x => x.Id).ToArray();
     }
 
     private static void Expire(DateTime now)
@@ -246,7 +280,7 @@ internal static class CoopMatchmaking
             return false;
 
         int vacancies = PartyManager.MaxMembers - match.Humans.Count + 1;
-        int[] bots = BotPresets(vacancies);
+        int[] bots = BotPresets(vacancies, match.BotTids);
         if (bots.Length != vacancies)
             return false;
 
@@ -263,7 +297,9 @@ internal static class CoopMatchmaking
         if (match.Humans.Any(x => !x.Accepted))
             return;
 
-        match.BattleRoom = new Room(match.Id, match.Humans.Select(x => (long)x.UserId).ToArray(), match.BotTids);
+        var bots = match.BotTids.Select((id, i) =>
+            new Bot(match.Humans.Count + i, id, GameData.Instance.BotCharacterTable[id].CharacterId, $"Bot {i + 1}")).ToArray();
+        match.BattleRoom = new Room(match.Id, match.Humans.Select(x => (long)x.UserId).ToArray(), bots);
         foreach (var human in match.Humans)
             RemoveQueuedUser(human);
         Logging.WriteLine($"[Coop] Match {match.Id} confirmed: {match.Humans.Count} players, {match.BotTids.Length} bots.");

@@ -111,7 +111,13 @@ public static class CoopHubs
         if (!removed) return;
         if (c.Hub == "IPartyHub") await ToAll(c, "OnLeave", c.Usn, PartyData(c.Room));
         if (c.Hub == "IRoomHub") await ToAll(c, "OnPlayerDisconnect", RoomIndex(c));
-        if (c.Hub == "ISpotHub") await ToAll(c, "OnDisconnected", c.State);
+        if (c.Hub == "ISpotHub")
+        {
+            if (c.BattleRoom is { } room && Members(c).MinBy(m => room.SlotOf(m.Usn)) is { } master &&
+                room.SlotOf(c.Usn) < room.SlotOf(master.Usn))
+                await ToAll(c, "OnChangedMasterClient", master.State);
+            await ToAll(c, "OnDisconnected", c.State);
+        }
     }
 
     // ---------------- IPartyHub ----------------
@@ -256,8 +262,8 @@ public static class CoopHubs
             if (room != null)
             {
                 await SyncRoomRoster(c);
-                for (int i = 0; i < room.BotTids.Count; i++)
-                    await c.SendAsync("OnAddBot", room.HumanCount + i, room.BotTids[i], $"Bot {i + 1}");
+                foreach (var bot in room.Bots)
+                    await c.SendAsync("OnAddBot", bot.Slot, bot.PresetId, bot.Name);
             }
             await c.SendAsync("OnTimerStart", DateTime.UtcNow);
             if (room != null)
@@ -338,8 +344,13 @@ public static class CoopHubs
                 var assignment = CoopMatchmaking.AssignmentFor(ticket, c.Room, declaredUser);
                 if (assignment is { } confirmedMatch)
                 {
+                    if (myData is not object?[] { Length: >= 7 } userData)
+                        return null;
+
                     c.Usn = confirmedMatch.UserId;
-                    c.State = myData;
+                    userData[1] = confirmedMatch.Room.SlotOf(c.Usn);
+                    userData[6] = c.Usn;
+                    c.State = userData;
                     c.BattleRoom = confirmedMatch.Room;
                     Join(c, confirmedMatch.Room.Id);
                     return null;
@@ -352,6 +363,7 @@ public static class CoopHubs
 
                 c.Usn = declaredUser;
                 c.State = myData;
+                c.BattleEventsReady = true;
                 string room = c.Room.Length > 0 ? c.Room : ticket;
                 Join(c, room);
                 var s = Spots.GetOrAdd(room, _ => new SpotRoom());
@@ -383,44 +395,66 @@ public static class CoopHubs
             }
             case "GetSpotEvents":
             {
-                // Relay the events byte-for-byte: re-encoding them changes integer formats the game rejects.
-                var s = Spots.GetOrAdd(c.Room, _ => new SpotRoom());
-                var members = Members(c);
-                var perTarget = members.ToDictionary(m => m, _ => new List<byte[]>());
-                int version;
-                var r = new MessagePack.MessagePackReader(rawArgs);
-                if (r.NextMessagePackType == MessagePack.MessagePackType.Array)
-                {
-                    // one parameter, so the arguments are the event list itself
-                    int count = r.ReadArrayHeader();
-                    lock (s)
-                    {
-                        for (int i = 0; i < count; i++)
-                        {
-                            var evRaw = System.Buffers.BuffersExtensions.ToArray(r.ReadRaw());
-                            var er = new MessagePack.MessagePackReader(evRaw);
-                            int fields = er.ReadArrayHeader(); er.Skip(); er.Skip();
-                            int broadcast = fields > 2 ? er.ReadInt32() : 0;
-                            var infoBuf = new System.Buffers.ArrayBufferWriter<byte>();
-                            var w = new MessagePack.MessagePackWriter(infoBuf);
-                            w.WriteArrayHeader(3); w.WriteRaw(evRaw); w.Write(c.Usn); w.Write(++s.Version); w.Flush();
-                            var info = infoBuf.WrittenSpan.ToArray();
-                            s.History.Add(info);
-                            foreach (var m in members)
-                            {
-                                bool self = m == c;
-                                if (broadcast == 0 || (broadcast is 1 or 3 && self) || (broadcast == 2 && !self))
-                                    perTarget[m].Add(info);
-                            }
-                        }
-                        version = s.Version;
-                    }
-                }
-                else lock (s) version = s.Version;
-                await Task.WhenAll(perTarget.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key.SendRawAsync("OnGetServerEventVersions", VersionsArgs(kv.Value, version))));
+                if (c.BattleEventsReady)
+                    await RelaySpotEvents(c, rawArgs);
                 return null;
             }
             default: return null;
+        }
+    }
+
+    private static Task RelaySpotEvents(HubConnection sender, byte[] rawArgs)
+    {
+        var reader = new MessagePack.MessagePackReader(rawArgs);
+        if (reader.End || reader.NextMessagePackType != MessagePack.MessagePackType.Array)
+            return Task.CompletedTask;
+
+        var s = Spots.GetOrAdd(sender.Room, _ => new SpotRoom());
+        lock (s)
+        {
+            int count = reader.ReadArrayHeader();
+            var events = new List<(byte[] Data, int Broadcast)>();
+            for (int i = 0; i < count; i++)
+            {
+                var rawEvent = reader.ReadRaw();
+                var header = new MessagePack.MessagePackReader(rawEvent);
+                int fields = header.ReadArrayHeader();
+                if (fields < 3)
+                    continue;
+
+                header.Skip();
+                header.Skip();
+                int broadcast = header.ReadInt32();
+                // ImmediateSelf is already executed locally and the receiver only supports modes 0–2.
+                if (broadcast is < 0 or > 2)
+                    continue;
+
+                var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+                var writer = new MessagePack.MessagePackWriter(buffer);
+                writer.WriteArrayHeader(3);
+                foreach (var segment in rawEvent)
+                    writer.WriteRaw(segment.Span);
+                writer.Write(sender.Usn);
+                writer.Write(s.Version + events.Count + 1);
+                writer.Flush();
+                events.Add((buffer.WrittenSpan.ToArray(), broadcast));
+            }
+
+            if (events.Count == 0)
+                return Task.CompletedTask;
+
+            s.Version += events.Count;
+            s.History.AddRange(events.Select(e => e.Data));
+            // Queue writes while assigning versions. The client drops events older than its latest version.
+            var sends = new List<Task>();
+            foreach (var recipient in Members(sender).Where(m => m.BattleEventsReady))
+            {
+                int mode = recipient == sender ? 1 : 2;
+                var deliveries = events.Where(e => e.Broadcast == 0 || e.Broadcast == mode).Select(e => e.Data).ToList();
+                if (deliveries.Count > 0)
+                    sends.Add(recipient.SendRawAsync("OnGetServerEventVersions", VersionsArgs(deliveries, s.Version)));
+            }
+            return Task.WhenAll(sends);
         }
     }
 
@@ -438,9 +472,13 @@ public static class CoopHubs
         }
         if (reconnecting)
         {
-            byte[] history;
-            lock (s) history = VersionsArgs(s.History, s.Version);
-            await c.SendRawAsync("OnGetServerEventVersions", history);
+            Task replay;
+            lock (s)
+            {
+                replay = c.SendRawAsync("OnGetServerEventVersions", VersionsArgs(s.History, s.Version));
+                c.BattleEventsReady = true;
+            }
+            await replay;
         }
     }
 
@@ -448,7 +486,7 @@ public static class CoopHubs
     {
         var room = c.BattleRoom!;
         var s = Spots.GetOrAdd(room.Id, _ => new SpotRoom());
-        HubConnection[] start;
+        Task[] starts;
         int ready;
         lock (s)
         {
@@ -457,13 +495,27 @@ public static class CoopHubs
             ready = members.Count(m => m.BattleReady);
             if (ready == room.HumanCount)
                 s.BattleStarted = true;
-            start = s.BattleStarted
-                ? members.Where(m => m.BattleReady && !m.BattleStartSent).ToArray() : [];
-            foreach (var member in start)
-                member.BattleStartSent = true;
+            starts = s.BattleStarted
+                ? members.Where(m => m.BattleReady && !m.BattleStartSent).Select(m => StartBattle(m, room)).ToArray()
+                : [];
         }
 
-        Logging.WriteLine($"[Coop] Battle ready: player {c.Usn}, room {room.Id}, {ready}/{room.HumanCount} real players. Starting {start.Length} clients.");
-        await Task.WhenAll(start.Select(m => m.SendAsync("OnGetStartSpot")));
+        Logging.WriteLine($"[Coop] Battle ready: player {c.Usn}, room {room.Id}, {ready}/{room.HumanCount} real players. Starting {starts.Length} clients.");
+        await Task.WhenAll(starts);
+    }
+
+    private static Task StartBattle(HubConnection connection, CoopMatchmaking.Room room)
+    {
+        connection.BattleStartSent = true;
+        var notifications = new List<Task> { connection.SendAsync("OnGetStartSpot") };
+        foreach (var bot in room.Bots)
+        {
+            // OnAddBot assigns the synthetic USN as -slot. The battle client only
+            // delegates control of other slots to the leader after OnDisconnected.
+            object?[] user = [false, bot.Slot, bot.CharacterId, true, true, bot.Name, -(long)bot.Slot];
+            notifications.Add(connection.SendAsync("OnDisconnected", (object)user));
+        }
+        connection.BattleEventsReady = true;
+        return Task.WhenAll(notifications);
     }
 }
