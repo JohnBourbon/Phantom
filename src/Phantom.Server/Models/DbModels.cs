@@ -186,6 +186,12 @@ public sealed record CashShopSubscription(DateTime ExpiresAt, DateTime LastRewar
 
 public sealed record CashShopReceipt(string ProductId, int ListTid, byte[] Reward, bool JupiterConfirmed = false);
 
+public sealed class CoopWeeklyScore
+{
+    public long Damage { get; set; }
+    public bool RewardMailed { get; set; }
+}
+
 public class NormalShopState
 {
     public int ShopTid { get; set; }

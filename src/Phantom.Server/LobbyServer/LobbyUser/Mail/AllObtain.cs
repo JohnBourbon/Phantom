@@ -1,7 +1,6 @@
 using Phantom.Server.Data;
 using Phantom.Server.Database;
 using Phantom.Server.Utils;
-using Org.BouncyCastle.Asn1.Pkcs;
 
 namespace Phantom.Server.LobbyServer.LobbyUser.Mail;
 
@@ -15,35 +14,22 @@ public class AllObtain : LobbyMessage
         ResAllObtainMail response = new();
         NetRewardData ret = new();
 
-        long timenow = DateTime.Now.Ticks;
-        List<long> keysToObtain = user.MailDatas.Where(x =>
-            x.Value.HasReward && (x.Value.State == 0 || x.Value.State == 1))
-            .Select(x => x.Key).ToList();
-
-        foreach (var key in keysToObtain)
+        lock (user)
         {
-            NetUserMailData? maildata = user.MailDatas[key];
-
-            maildata.State = 2;
-            response.SucceedMails.Add(new global::Mail { Msn = key, Type = maildata.Type });
-
-            if (maildata.HasReward)
+            long now = DateTime.Now.Ticks;
+            foreach (var mail in user.MailDatas.Values.Where(x => x.HasReward && x.State is 0 or 1))
             {
-                foreach (var item in maildata.Items)
-                {
-                    if (item.ExpiredAt >= timenow)
-                    {
+                foreach (var item in mail.Items)
+                    if (item.ExpiredAt >= now)
                         RewardUtils.AddSingleObject(user, ref ret, item.RewardId, (RewardType)item.RewardType, item.RewardValue);
-                    }
-                }
+                mail.State = 2;
+                response.SucceedMails.Add(new global::Mail { Msn = mail.Msn, Type = mail.Type });
             }
-
+            if (response.SucceedMails.Count > 0)
+                JsonDb.Save();
         }
 
         response.Reward = ret;
-
-        // TODO
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

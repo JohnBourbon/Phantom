@@ -224,6 +224,38 @@ internal partial class JsonDb
         }
     }
 
+    internal static void SaveCoopRankingMail(User user, CoopWeeklyScore score, NetUserMailData mail)
+    {
+        lock (user)
+        lock (SaveLock)
+        {
+            if (score.RewardMailed)
+                return;
+
+            do { mail.Msn = User.GenerateMsn(); } while (user.MailDatas.ContainsKey(mail.Msn));
+            long previousBadgeSeq = user.LastBadgeSeq;
+            user.MailDatas.Add(mail.Msn, mail);
+            var badge = user.AddBadge(BadgeContents.Mailbox, mail.Msn.ToString());
+            score.RewardMailed = true;
+            try
+            {
+                using var context = GameContext.CreateNew();
+                string json = JsonConvert.SerializeObject(user);
+                WriteUserGameData(context, user.ID, json, DateTime.UtcNow);
+                context.SaveChanges();
+                SavedUserJson[user.ID] = json;
+            }
+            catch
+            {
+                score.RewardMailed = false;
+                user.MailDatas.Remove(mail.Msn);
+                user.Badges.Remove(badge);
+                user.LastBadgeSeq = previousBadgeSeq;
+                throw;
+            }
+        }
+    }
+
     internal static ResSetNicknameByItem RenameWithItem(GameContext context, User user, string nickname)
     {
         lock (user)
@@ -381,14 +413,7 @@ internal partial class JsonDb
             if (SavedUserJson.TryGetValue(user.ID, out var previous) && previous == json)
                 continue;
 
-            var row = context.UserGameData.Find(user.ID);
-            if (row == null)
-                context.UserGameData.Add(new UserGameData { UserId = user.ID, Data = json, UpdatedAt = now });
-            else
-            {
-                row.Data = json;
-                row.UpdatedAt = now;
-            }
+            WriteUserGameData(context, user.ID, json, now);
             written[user.ID] = json;
         }
 
@@ -410,6 +435,18 @@ internal partial class JsonDb
         SavedCoreJson = coreJson;
         foreach (var (id, json) in written) SavedUserJson[id] = json;
         foreach (var id in removed) SavedUserJson.Remove(id);
+    }
+
+    private static void WriteUserGameData(GameContext context, ulong userId, string json, DateTime now)
+    {
+        var row = context.UserGameData.Find(userId);
+        if (row == null)
+            context.UserGameData.Add(new UserGameData { UserId = userId, Data = json, UpdatedAt = now });
+        else
+        {
+            row.Data = json;
+            row.UpdatedAt = now;
+        }
     }
     public static int CurrentJukeboxBgm(int position)
     {

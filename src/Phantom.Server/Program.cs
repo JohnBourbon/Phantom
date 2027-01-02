@@ -139,6 +139,7 @@ internal class Program
             builder.Services.AddScoped<IUserService, UserService>();
             builder.Services.AddSingleton<MessengerAdminService>();
             builder.Services.AddHostedService<Phantom.Server.LobbyServer.PartyMatch.CoopRoomProbe>();
+            builder.Services.AddHostedService<CoopRankingSettlement>();
             builder.Services.AddDbContext<GameContext>(options =>
             {
                 switch (connectionType?.ToLowerInvariant())

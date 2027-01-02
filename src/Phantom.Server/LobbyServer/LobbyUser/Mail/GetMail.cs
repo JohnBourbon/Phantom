@@ -10,11 +10,11 @@ public class GetMail : LobbyMessage
         ReqGetMailData req = await ReadData<ReqGetMailData>();
         User user = GetUser();
         ResGetMailData response = new();
-        if (user.MailDatas.Count > 0)
+        lock (user)
         {
             foreach (var item in user.MailDatas.Values)
             {
-                response.Mail.Add(GuildService.WithValidMailSender(GameContext, item));
+                response.Mail.Add(GuildService.WithValidMailSender(GameContext, item).Clone());
             }
         }
         await WriteDataAsync(response);

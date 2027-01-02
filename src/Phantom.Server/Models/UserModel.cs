@@ -164,7 +164,10 @@ public class User
     public ResetableData ResetableData { get; set; } = new();
     public WeeklyResetableData WeeklyResetableData { get; set; } = new();
     /// <summary>Best co-op (multi raid) damage per event, for its ranking.</summary>
+    // Legacy scores have no week attached and cannot be included in weekly payouts.
     public Dictionary<int, long> MultiRaidBestDamage { get; set; } = [];
+    public System.Collections.Concurrent.ConcurrentDictionary<long,
+        System.Collections.Concurrent.ConcurrentDictionary<int, CoopWeeklyScore>> CoopWeeklyScores { get; set; } = new();
     public List<DbItemData> Items { get; set; } = [];
     public List<CharacterModel> Characters { get; set; } = [];
     public List<EquipmentAwakeningData> EquipmentAwakenings { get; set; } = [];

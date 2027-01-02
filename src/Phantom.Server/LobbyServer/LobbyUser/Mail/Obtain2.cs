@@ -11,31 +11,29 @@ public class Obtain2 : LobbyMessage
     {
         ReqObtainMail2 req = await ReadData<ReqObtainMail2>();
         User user = GetUser();
-        ResObtainMail2 response = new();
+        ResObtainMail2 response = new() { Result = ObtainMailResult.MailNotExist };
         NetRewardData ret = new();
 
-        long timenow = DateTime.Now.Ticks;
-        if (user.MailDatas.TryGetValue(req.Msn,out NetUserMailData? mailData))
+        lock (user)
         {
-
-            foreach (var item in mailData.Items)
+            if (user.MailDatas.TryGetValue(req.Msn, out var mailData))
             {
-                if (item.ExpiredAt >= timenow)
+                response.Result = ObtainMailResult.Fail;
+                if (mailData.HasReward && mailData.State is 0 or 1)
                 {
-                    RewardUtils.AddSingleObject(user, ref ret, item.RewardId, (RewardType)item.RewardType, item.RewardValue);
+                    long now = DateTime.Now.Ticks;
+                    foreach (var item in mailData.Items)
+                        if (item.ExpiredAt >= now)
+                            RewardUtils.AddSingleObject(user, ref ret, item.RewardId, (RewardType)item.RewardType, item.RewardValue);
+
+                    mailData.State = 2;
+                    response.Result = ObtainMailResult.Success;
+                    response.Reward = ret;
+                    JsonDb.Save();
                 }
-
+                response.Data = mailData.Clone();
             }
-            mailData.State = 2;
-
-            response.Data = mailData;
-            response.Result = ObtainMailResult.Success;
-            response.Reward = ret;
         }
-
-
-        // TODO
-        JsonDb.Save();
         await WriteDataAsync(response);
     }
 }

@@ -308,8 +308,8 @@ public class ClearMultiRaid : LobbyMessage
         User user = GetUser();
         log.Info($"[Coop] user {user.ID} cleared multiraid event {req.EventId} match {req.MatchId} damage {req.Damage}");
         ResClearMultiRaid response = new() { IsReward = false };
-        user.MultiRaidBestDamage.TryGetValue(req.EventId, out long best);
-        if (req.Damage > best) { user.MultiRaidBestDamage[req.EventId] = req.Damage; JsonDb.Save(); }
+        if (req.MatchType == MatchType.Challenge)
+            CoopRankingSettlement.RecordScore(user, req.EventId, req.Damage);
         var raid = MultiRaidHelper.RaidForEvent(req.EventId);
         if (raid != null)
         {
@@ -387,16 +387,12 @@ public static class MultiRaidHelper
     /// <summary>Every player's best damage for an event, highest first.</summary>
     public static List<NetMultiRaidRankingData> Ranking(int eventId)
     {
-        var rows = JsonDb.Instance.Users
-            .Select(u => (u, dmg: u.MultiRaidBestDamage.TryGetValue(eventId, out var d) ? d : 0))
-            .Where(x => x.dmg > 0)
-            .OrderByDescending(x => x.dmg)
-            .ToList();
+        var rows = CoopRankingSettlement.CurrentRanking(eventId);
         return rows.Select((x, i) => new NetMultiRaidRankingData
         {
             Rank = i + 1,
-            Score = x.dmg,
-            User = LobbyHandler.CreateWholeUserDataFromDbUser(x.u),
+            Score = x.Damage,
+            User = LobbyHandler.CreateWholeUserDataFromDbUser(x.User),
         }).ToList();
     }
 
