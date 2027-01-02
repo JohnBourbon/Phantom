@@ -32,6 +32,9 @@ public class EventHelper
         if (NewYearGuaranteedRecruit.EventData(DateTime.UtcNow) is { } guaranteedRecruit)
             AddEvents(user, ref response, [guaranteedRecruit]);
 
+        var eventManagers = GameData.Instance.eventManagers.Values.ToList();
+        AddEvents(user, ref response, GetCoopEventData(eventManagers));
+
         List<LobbyPrivateBannerRecord> lobbyPrivateBanners = GetLobbyPrivateBannerData(user);
         if (lobbyPrivateBanners.Count == 0)
         {
@@ -40,7 +43,6 @@ public class EventHelper
             return;
         }
 
-        var eventManagers = GameData.Instance.eventManagers.Values.ToList();
         foreach (var banner in lobbyPrivateBanners)
         {
             // Get all events (including child events) associated with this banner
@@ -63,7 +65,6 @@ public class EventHelper
         List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddEvents(user, ref response, dailyMissionEvents);
-        AddEvents(user, ref response, GetCoopEventData(eventManagers));
         if (RaidRushNavigation.EventData() is { } raidRush)
             AddEvents(user, ref response, [raidRush]);
     }
@@ -73,6 +74,9 @@ public class EventHelper
         if (NewYearGuaranteedRecruit.EventData(DateTime.UtcNow) is { } guaranteedRecruit)
             AddJoinedEvents(user, ref response, [guaranteedRecruit]);
 
+        var eventManagers = GameData.Instance.eventManagers.Values.ToList();
+        AddJoinedEvents(user, ref response, GetCoopEventData(eventManagers), useStartAsJoinDate: true);
+
         List<LobbyPrivateBannerRecord> lobbyPrivateBanners = GetLobbyPrivateBannerData(user);
         if (lobbyPrivateBanners.Count == 0)
         {
@@ -81,7 +85,6 @@ public class EventHelper
             return;
         }
 
-        var eventManagers = GameData.Instance.eventManagers.Values.ToList();
         foreach (var banner in lobbyPrivateBanners)
         {
 
@@ -105,7 +108,6 @@ public class EventHelper
         List<NetEventData> dailyMissionEvents = GetDailyMissionEventData(user, eventManagers);
         log.Debug($"Found {dailyMissionEvents.Count} associated daily mission events: {JsonConvert.SerializeObject(dailyMissionEvents)}");
         AddJoinedEvents(user, ref response, dailyMissionEvents, useStartAsJoinDate: true);
-        AddJoinedEvents(user, ref response, GetCoopEventData(eventManagers), useStartAsJoinDate: true);
         if (RaidRushNavigation.EventData() is { } raidRush)
             AddJoinedEvents(user, ref response, [raidRush]);
     }
@@ -130,8 +132,9 @@ public class EventHelper
         if (coop == null) return [];
         // Start the event (day - 1) days ago so the game shows the chosen day and its daily rules.
         int day = Math.Max(1, JsonDb.Instance?.CoopEventDay ?? 1);
-        var start = DateTime.UtcNow.Date.AddDays(-(day - 1));
-        var end = start.AddDays(30);
+        var now = DateTime.UtcNow;
+        var start = now.Date.AddDays(-(day - 1));
+        var end = User.GetWeeklyMissionResetTime(now).AddDays(7);
         return [new NetEventData
         {
             Id = coop.Id,

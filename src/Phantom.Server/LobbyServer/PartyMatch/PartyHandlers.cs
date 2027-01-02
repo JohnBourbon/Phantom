@@ -326,7 +326,7 @@ public class ClearMultiRaid : LobbyMessage
             }
         }
         else log.Warn($"[Coop] no multi raid data for event {req.EventId}");
-        foreach (long usn in req.UsnList)
+        foreach (long usn in req.UsnList.Where(usn => usn > 0))
             response.UserDataList.Add(LobbyHandler.CreateWholeUserDataFromDbUser((ulong)usn));
         await WriteDataAsync(response);
     }

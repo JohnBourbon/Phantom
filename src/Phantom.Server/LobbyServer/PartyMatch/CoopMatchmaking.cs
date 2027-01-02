@@ -196,7 +196,7 @@ internal static class CoopMatchmaking
         int[] bots = [];
         if (vacancies > 0)
         {
-            if (requester.Mode != MatchType.Normal || now - humans[0].QueuedAt < SearchWindow)
+            if (now - humans[0].QueuedAt < SearchWindow)
                 return;
 
             bots = BotPresets(vacancies);
@@ -205,7 +205,7 @@ internal static class CoopMatchmaking
         }
 
         var match = CreateMatch(humans, bots, now);
-        Logging.WriteLine($"[Coop] Public match {match.Id}: event {requester.EventId}, {humans.Length} players, {bots.Length} bots.");
+        Logging.WriteLine($"[Coop] Public match {match.Id}: event {requester.EventId}, mode {requester.Mode}, {humans.Length} players, {bots.Length} bots.");
     }
 
     private static Match CreateMatch(Ticket[] humans, int[] bots, DateTime now)
@@ -252,7 +252,7 @@ internal static class CoopMatchmaking
 
     private static void ReplaceDisconnectedPlayers(Match match, DateTime now)
     {
-        if (match.BattleRoom != null || match.Humans[0].Mode != MatchType.Normal || now - match.MatchedAt < PollLifetime)
+        if (match.BattleRoom != null || now - match.MatchedAt < PollLifetime)
             return;
 
         foreach (var human in match.Humans.Where(x => !x.Accepted && now - x.LastPollAt > PollLifetime).ToArray())
@@ -270,7 +270,7 @@ internal static class CoopMatchmaking
             return;
         }
 
-        if (ticket.Mode != MatchType.Normal || !TryReplaceWithBot(match, ticket, reason))
+        if (!TryReplaceWithBot(match, ticket, reason))
             RemoveMatch(match);
     }
 

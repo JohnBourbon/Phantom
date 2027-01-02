@@ -74,7 +74,7 @@ internal static class NewYearGuaranteedRecruit
         banner.GachaPriceGroup.FirstOrDefault(price => price.GachaPriceType == (int)Ticket)?.GachaPriceValueCount10 ?? 0;
 }
 
-[GameRequest("/gacha/setguaranteed")]
+[GameRequest("/gacha/set/guaranteed", "/gacha/setguaranteed")]
 public sealed class SetGachaGuaranteed : LobbyMessage
 {
     protected override async Task HandleAsync()
