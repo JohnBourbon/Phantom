@@ -227,6 +227,20 @@ internal static class CoopMatchmaking
         var presets = data.BotCharacterTable.Values.Where(x => x.BotCategory == BotCategory.CooperationEvent).ToArray();
         Random.Shared.Shuffle(presets);
 
+        if (count > 1)
+        {
+            var coveredSteps = selected.Select(preset => GetBurstStep(preset)).ToHashSet();
+            foreach (var preset in presets)
+            {
+                if (selected.Count == count)
+                    break;
+
+                var step = GetBurstStep(preset);
+                if ((step is BurstStep.Step1 or BurstStep.Step2 or BurstStep.Step3) && coveredSteps.Add(step))
+                    selected.Add(preset);
+            }
+        }
+
         foreach (var preset in presets)
         {
             if (selected.Count == count)
@@ -239,6 +253,9 @@ internal static class CoopMatchmaking
         if (selected.Count < count)
             selected.AddRange(presets.Except(selected).Take(count - selected.Count));
         return selected.Select(x => x.Id).ToArray();
+
+        BurstStep GetBurstStep(BotCharacterRecord preset) =>
+            data.CharacterTable.GetValueOrDefault(preset.CharacterId)?.UseBurstSkill ?? BurstStep.None;
     }
 
     private static void Expire(DateTime now)
