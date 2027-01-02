@@ -69,6 +69,9 @@ public static class NormalShopHelper
         var now = DateTime.UtcNow;
         var category = (int)shop.ShopCategory;
         bool isMileage = category == MileageCategory;
+        bool isRecyclingShop = UsesRecyclingWeeklyReset(shop);
+        if (isRecyclingShop)
+            reroll = false;
         bool manualReroll = reroll;
         if (!user.NormalShopStates.TryGetValue(category, out var state))
         {
@@ -88,7 +91,7 @@ public static class NormalShopHelper
 
         bool usesDailyReset = UsesDailyReset(shop);
         bool needsSave = false;
-        if ((usesDailyReset || UsesRecyclingWeeklyReset(shop)) && state.RenewAt > 0 && state.NextRenewAt > 0)
+        if ((usesDailyReset || isRecyclingShop) && state.RenewAt > 0 && state.NextRenewAt > 0)
         {
             // Re-anchor schedules saved with a midnight UTC boundary or an unaligned weekly boundary before checking expiry.
             var savedBoundary = new DateTime(state.RenewAt, DateTimeKind.Utc);
@@ -113,7 +116,7 @@ public static class NormalShopHelper
                 state.ProductIdsByOrder.Values.Any(id => GameData.Instance.ContentsShopProductTable.TryGetValue(id, out var row) &&
                     row.BundleId != shop.BundleId));
         state.ShopTid = shop.Id;
-        int freeRenewLimit = isCommonShop && user.InfraCoreLvl >= 20 ? 2 : 1;
+        int freeRenewLimit = isRecyclingShop ? 0 : isCommonShop && user.InfraCoreLvl >= 20 ? 2 : 1;
         if (automaticRenewal && (isCommonShop || usesDailyReset))
             state.RenewCount = 0;
         bool offersChanged = reroll || automaticRenewal || tierChanged || state.ProductIdsByOrder.Count == 0;
@@ -128,6 +131,11 @@ public static class NormalShopHelper
             state.DiscountPercentByOrder = null;
             if (manualReroll && (!automaticRenewal || isCommonShop || usesDailyReset))
                 state.RenewCount++;
+        }
+
+        else if (isRecyclingShop)
+        {
+            needsSave |= ReconcileRecyclingStock(shop, state);
         }
 
         int? freeCreditOrder = GetFreeCreditOrder(category, state);
@@ -430,8 +438,33 @@ public static class NormalShopHelper
         return true;
     }
 
+    private static bool ReconcileRecyclingStock(ContentsShopRecord shop, NormalShopState state)
+    {
+        // These product IDs identify the weekly storefront. The bundle also contains alternate offers.
+        var weekly = GameData.Instance.ContentsShopProductTable.Values
+            .Where(p => p.BundleId == shop.BundleId && p.Id is >= 14000001 and <= 14000017)
+            .ToDictionary(p => p.ProductOrder, p => p.Id);
+
+        var previous = state.ProductIdsByOrder;
+        if (previous.Count == weekly.Count && weekly.All(p => previous.GetValueOrDefault(p.Key) == p.Value))
+            return false;
+
+        foreach (int order in state.BuyCountsByOrder.Keys.ToArray())
+            if (!weekly.TryGetValue(order, out int id) || previous.GetValueOrDefault(order) != id)
+                state.BuyCountsByOrder.Remove(order);
+
+        state.ProductIdsByOrder = weekly;
+        return true;
+    }
+
     private static void RollProducts(ContentsShopRecord shop, NormalShopState state, bool avoidPrevious)
     {
+        if (UsesRecyclingWeeklyReset(shop))
+        {
+            ReconcileRecyclingStock(shop, state);
+            return;
+        }
+
         var previous = state.ProductIdsByOrder;
         var next = new Dictionary<int, int>();
 
