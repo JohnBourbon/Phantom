@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Phantom.Server.Data;
+using Phantom.Server.Utils;
 
 namespace Phantom.Server.LobbyServer.PartyMatch;
 
@@ -9,6 +10,7 @@ internal static class PublicCoopQueue
     private static readonly TimeSpan SearchWindow = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ConfirmationWindow = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan PollLifetime = TimeSpan.FromSeconds(12);
     private static readonly TimeSpan RoomLifetime = TimeSpan.FromHours(1);
     private static readonly object Gate = new();
     private static readonly Dictionary<string, Ticket> Tickets = [];
@@ -22,6 +24,7 @@ internal static class PublicCoopQueue
         internal int EventId { get; } = eventId;
         internal MatchType Mode { get; } = mode;
         internal DateTime QueuedAt { get; } = now;
+        internal DateTime LastPollAt { get; set; } = now;
         internal Match? Room { get; set; }
         internal bool Accepted { get; set; }
     }
@@ -29,14 +32,12 @@ internal static class PublicCoopQueue
     internal sealed class Room(string id, long[] players, int[] botTids)
     {
         private int enteredBattle;
-        private int startedBattle;
 
         internal string Id { get; } = id;
         internal int HumanCount => players.Length;
         internal IReadOnlyList<int> BotTids => botTids;
         internal int SlotOf(long player) => Array.IndexOf(players, player);
         internal bool TryEnterBattle() => Interlocked.Exchange(ref enteredBattle, 1) == 0;
-        internal bool TryStartBattle() => Interlocked.Exchange(ref startedBattle, 1) == 0;
     }
 
     private sealed record Match(Room BattleRoom, Ticket[] Humans, DateTime MatchedAt)
@@ -53,11 +54,7 @@ internal static class PublicCoopQueue
             var now = DateTime.UtcNow;
             Expire(now);
             if (QueuedUsers.TryGetValue(userId, out var previous))
-            {
-                if (previous.EventId == eventId && previous.Mode == mode)
-                    return previous.Id;
                 Cancel(previous);
-            }
 
             var ticket = new Ticket(userId, eventId, mode, now);
             Tickets.Add(ticket.Id, ticket);
@@ -72,11 +69,17 @@ internal static class PublicCoopQueue
             return Rooms.GetValueOrDefault(roomId) is { Confirmed: true } match ? match.BattleRoom : null;
     }
 
-    internal static (Room Room, long UserId)? AssignmentFor(string ticketId)
+    internal static (Room Room, long UserId)? AssignmentFor(string ticketId, string roomHint, long userId)
     {
         lock (Gate)
-            return Tickets.GetValueOrDefault(ticketId) is { Room: { Confirmed: true } match } ticket
-                ? (match.BattleRoom, (long)ticket.UserId) : null;
+        {
+            if (Tickets.GetValueOrDefault(ticketId) is { Room: { Confirmed: true } match } ticket)
+                return (match.BattleRoom, (long)ticket.UserId);
+
+            var room = Rooms.GetValueOrDefault(ticketId) ?? Rooms.GetValueOrDefault(roomHint);
+            return room is { Confirmed: true } && room.BattleRoom.SlotOf(userId) >= 0
+                ? (room.BattleRoom, userId) : null;
+        }
     }
 
     internal static (int Status, object? Response) Poll(string ticketId, string matchId, string operation,
@@ -92,13 +95,18 @@ internal static class PublicCoopQueue
 
             if (cancel)
             {
-                if (ticket.Room is not { Confirmed: true })
+                // Pool cancellation only applies while searching. After a match has been found,
+                // use the match cancellation or a declined acceptance for that same room.
+                bool cancelsCurrentMatch = operation != "CancelTicketPool" &&
+                    (string.IsNullOrEmpty(matchId) || matchId == ticket.Room?.BattleRoom.Id);
+                if (ticket.Room == null || (!ticket.Room.Confirmed && cancelsCurrentMatch))
                     Cancel(ticket);
                 return (StatusCodes.Status200OK, new object());
             }
 
             if (operation == "GetTicketStatus")
             {
+                ticket.LastPollAt = now;
                 if (ticket.Room == null)
                     TryMatch(ticket, now);
                 return (StatusCodes.Status200OK, new { MatchId = ticket.Room?.BattleRoom.Id ?? "" });
@@ -125,6 +133,7 @@ internal static class PublicCoopQueue
                                 QueuedUsers.Remove(human.UserId);
                     return (StatusCodes.Status200OK, new object());
                 case "GetAssignment" when match.Confirmed:
+                    Logging.WriteLine($"[Coop] Public assignment: player {ticket.UserId}, room {match.BattleRoom.Id}.");
                     return (StatusCodes.Status200OK, new { RoomIp = host, Port = CoopRoomProbe.Port, RoomId = match.BattleRoom.Id });
                 default:
                     return (StatusCodes.Status409Conflict, null);
@@ -135,7 +144,8 @@ internal static class PublicCoopQueue
     private static void TryMatch(Ticket requester, DateTime now)
     {
         var humans = QueuedUsers.Values.Where(x =>
-                x.Room == null && x.EventId == requester.EventId && x.Mode == requester.Mode)
+                x.Room == null && x.EventId == requester.EventId && x.Mode == requester.Mode &&
+                now - x.LastPollAt <= PollLifetime)
             .OrderBy(x => x.QueuedAt).ThenBy(x => x.UserId).Take(PartyManager.MaxMembers).ToArray();
         int vacancies = PartyManager.MaxMembers - humans.Length;
         int[] bots = [];
@@ -154,6 +164,7 @@ internal static class PublicCoopQueue
         Rooms.Add(room.Id, match);
         foreach (var ticket in humans)
             ticket.Room = match;
+        Logging.WriteLine($"[Coop] Public match {room.Id}: event {requester.EventId}, {humans.Length} players, {bots.Length} bots.");
     }
 
     private static int[] BotPresets(int count)
