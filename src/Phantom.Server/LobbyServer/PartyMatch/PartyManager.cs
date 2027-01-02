@@ -90,6 +90,18 @@ public static class PartyManager
             return Get(partyId)?.Members.IndexOf(user) ?? -1;
     }
 
+    internal static ulong[] StartMatch(string partyId, ulong leader)
+    {
+        lock (Gate)
+        {
+            if (Get(partyId) is not { } party || party.Leader != leader)
+                return [];
+
+            party.Started = true;
+            return [.. party.Members];
+        }
+    }
+
     public static JoinPartyError Join(CoopParty party, ulong user, bool byCode = false)
     {
         lock (Gate)

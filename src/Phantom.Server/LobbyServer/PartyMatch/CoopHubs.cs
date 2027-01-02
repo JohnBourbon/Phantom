@@ -55,22 +55,22 @@ public static class CoopHubs
                         result is object?[] { Length: > 0 })
                     {
                         c.RoomRosterReceived = true;
-                        _ = SendRoomSetup(c, PublicCoopQueue.GetConfirmedRoom(c.Room));
+                        _ = SendRoomSetup(c, CoopMatchmaking.GetConfirmedRoom(c.Room));
                     }
                 }
-                if (dispatched && c.PublicBattleRoom != null && Names.GetValueOrDefault(methodId) is { } spotMethod)
+                if (dispatched && c.BattleRoom != null && Names.GetValueOrDefault(methodId) is { } spotMethod)
                 {
                     if (spotMethod is "JoinSpotHub" or "Reconnected")
-                        await CompletePublicSpotJoin(c, spotMethod == "Reconnected");
+                        await CompleteSpotJoin(c, spotMethod == "Reconnected");
                     else if (spotMethod == "StartSpot")
-                        await StartPublicSpot(c);
+                        await StartMatchedSpot(c);
                 }
             }
         }
         finally
         {
             log.Info($"[Hub] {hub} disconnect usn={c.Usn} room={c.Room}");
-            if (PublicCoopQueue.IsPublicId(c.Room))
+            if (CoopMatchmaking.IsManagedId(c.Room))
                 Logging.WriteLine($"[Coop] {hub} disconnected: player {c.Usn}, room {c.Room}.");
             await OnDisconnectAsync(c);
         }
@@ -194,20 +194,20 @@ public static class CoopHubs
                 string room = Mp.S(Mp.At(a, 0)); c.Usn = Mp.L(Mp.At(a, 1));
                 if (string.IsNullOrEmpty(room))
                     room = c.Room;
-                var publicRoom = PublicCoopQueue.GetConfirmedRoom(room);
-                int publicSlot = publicRoom?.SlotOf(c.Usn) ?? -1;
-                if (PublicCoopQueue.IsPublicId(room) && publicSlot < 0)
+                var matchRoom = CoopMatchmaking.GetConfirmedRoom(room);
+                int matchSlot = matchRoom?.SlotOf(c.Usn) ?? -1;
+                if (CoopMatchmaking.IsManagedId(room) && matchSlot < 0)
                     return Array.Empty<object>();
                 var info = (object?[])Mp.Arr(Mp.At(a, 2)).Clone();
                 if (info.Length < 8) Array.Resize(ref info, 8);
                 c.RoomSetupSent = false;
                 c.RoomRosterReceived = false;
-                info[0] = c.Usn; info[1] = publicSlot;
+                info[0] = c.Usn; info[1] = matchSlot;
                 info[3] = false; info[6] = false;
                 info[7] ??= Array.Empty<object>();
                 c.State = info;
                 Join(c, room);
-                if (publicRoom == null)
+                if (matchRoom == null)
                 {
                     info[1] = Array.IndexOf(Members(c), c);
                     await ToOthers(c, "OnJoin", (object)info);
@@ -233,14 +233,13 @@ public static class CoopHubs
                 bool ready = Mp.B(Mp.At(a, 1));
                 if (c.State is object?[] p) p[3] = ready;
                 await ToAll(c, "OnPlayerReady", RoomIndex(c), ready);
-                if (PublicCoopQueue.GetConfirmedRoom(c.Room) is { } publicRoom)
+                if (CoopMatchmaking.GetConfirmedRoom(c.Room) is { } matchRoom)
                 {
-                    await EnterPublicBattleWhenReady(c, publicRoom);
+                    await EnterBattleWhenReady(c, matchRoom);
                     return null;
                 }
                 var all = Members(c);
-                int expected = MatchService.ExpectedPlayers(c.Room);
-                if (all.Length >= expected && all.All(x => x.State is object?[] q && Mp.B(q[3])))
+                if (all.Length > 0 && all.All(x => x.State is object?[] q && Mp.B(q[3])))
                     await ToAll(c, "OnEnterBattle");
                 return null;
             }
@@ -248,7 +247,7 @@ public static class CoopHubs
         }
     }
 
-    private static async Task SendRoomSetup(HubConnection c, PublicCoopQueue.Room? room)
+    private static async Task SendRoomSetup(HubConnection c, CoopMatchmaking.Room? room)
     {
         try
         {
@@ -256,7 +255,7 @@ public static class CoopHubs
             await Task.Delay(300, c.Ctx.RequestAborted);
             if (room != null)
             {
-                await SyncPublicRoomRoster(c);
+                await SyncRoomRoster(c);
                 for (int i = 0; i < room.BotTids.Count; i++)
                     await c.SendAsync("OnAddBot", room.HumanCount + i, room.BotTids[i], $"Bot {i + 1}");
             }
@@ -264,7 +263,7 @@ public static class CoopHubs
             if (room != null)
             {
                 c.RoomSetupSent = true;
-                await EnterPublicBattleWhenReady(c, room);
+                await EnterBattleWhenReady(c, room);
             }
         }
         catch (OperationCanceledException) when (c.Ctx.RequestAborted.IsCancellationRequested)
@@ -277,7 +276,7 @@ public static class CoopHubs
         }
     }
 
-    private static Task SyncPublicRoomRoster(HubConnection c)
+    private static Task SyncRoomRoster(HubConnection c)
     {
         var group = Group(c.Hub, c.Room);
         var updates = new List<(HubConnection Recipient, object Info)>();
@@ -294,7 +293,7 @@ public static class CoopHubs
         return Task.WhenAll(updates.Select(x => x.Recipient.SendAsync("OnJoin", x.Info)));
     }
 
-    private static Task EnterPublicBattleWhenReady(HubConnection c, PublicCoopQueue.Room room)
+    private static Task EnterBattleWhenReady(HubConnection c, CoopMatchmaking.Room room)
     {
         var connected = Members(c);
         return connected.Length == room.HumanCount &&
@@ -308,7 +307,7 @@ public static class CoopHubs
     {
         public int Version;
         public int Expected = 1;
-        public bool PublicBattleStarted;
+        public bool BattleStarted;
         public readonly HashSet<long> Started = [];
         public readonly List<byte[]> History = [];
     }
@@ -336,16 +335,16 @@ public static class CoopHubs
                 string ticket = Mp.S(Mp.At(a, 0));
                 var myData = Mp.At(a, 1);
                 long declaredUser = Mp.Arr(myData) is { Length: > 6 } ud ? Mp.L(ud[6]) : c.Usn;
-                var assignment = PublicCoopQueue.AssignmentFor(ticket, c.Room, declaredUser);
-                if (assignment is { } publicMatch)
+                var assignment = CoopMatchmaking.AssignmentFor(ticket, c.Room, declaredUser);
+                if (assignment is { } confirmedMatch)
                 {
-                    c.Usn = publicMatch.UserId;
+                    c.Usn = confirmedMatch.UserId;
                     c.State = myData;
-                    c.PublicBattleRoom = publicMatch.Room;
-                    Join(c, publicMatch.Room.Id);
+                    c.BattleRoom = confirmedMatch.Room;
+                    Join(c, confirmedMatch.Room.Id);
                     return null;
                 }
-                if (PublicCoopQueue.IsPublicId(ticket) || PublicCoopQueue.IsPublicId(c.Room))
+                if (CoopMatchmaking.IsManagedId(ticket) || CoopMatchmaking.IsManagedId(c.Room))
                 {
                     Logging.WriteLine($"[Coop] Battle join rejected: no confirmed room for player {declaredUser}, room {c.Room}.");
                     return null;
@@ -353,7 +352,7 @@ public static class CoopHubs
 
                 c.Usn = declaredUser;
                 c.State = myData;
-                string room = MatchService.MatchIdForTicket(ticket) ?? (c.Room.Length > 0 ? c.Room : ticket);
+                string room = c.Room.Length > 0 ? c.Room : ticket;
                 Join(c, room);
                 var s = Spots.GetOrAdd(room, _ => new SpotRoom());
                 if (name == "JoinSpotHub") s.Expected = Math.Max(1, Mp.I(Mp.At(a, 2)));
@@ -370,9 +369,9 @@ public static class CoopHubs
             }
             case "StartSpot":
             {
-                if (PublicCoopQueue.IsPublicId(c.Room))
+                if (CoopMatchmaking.IsManagedId(c.Room))
                 {
-                    if (c.PublicBattleRoom == null)
+                    if (c.BattleRoom == null)
                         Logging.WriteLine($"[Coop] Battle start received before a valid join: player {c.Usn}, room {c.Room}.");
                     return null;
                 }
@@ -425,9 +424,9 @@ public static class CoopHubs
         }
     }
 
-    private static async Task CompletePublicSpotJoin(HubConnection c, bool reconnecting)
+    private static async Task CompleteSpotJoin(HubConnection c, bool reconnecting)
     {
-        var room = c.PublicBattleRoom!;
+        var room = c.BattleRoom!;
         var s = Spots.GetOrAdd(room.Id, _ => new SpotRoom());
         var connected = Members(c);
         Logging.WriteLine($"[Coop] Battle join: player {c.Usn}, room {room.Id}, {connected.Length}/{room.HumanCount} real players.");
@@ -445,23 +444,23 @@ public static class CoopHubs
         }
     }
 
-    private static async Task StartPublicSpot(HubConnection c)
+    private static async Task StartMatchedSpot(HubConnection c)
     {
-        var room = c.PublicBattleRoom!;
+        var room = c.BattleRoom!;
         var s = Spots.GetOrAdd(room.Id, _ => new SpotRoom());
         HubConnection[] start;
         int ready;
         lock (s)
         {
-            c.PublicBattleReady = true;
+            c.BattleReady = true;
             var members = Members(c);
-            ready = members.Count(m => m.PublicBattleReady);
+            ready = members.Count(m => m.BattleReady);
             if (ready == room.HumanCount)
-                s.PublicBattleStarted = true;
-            start = s.PublicBattleStarted
-                ? members.Where(m => m.PublicBattleReady && !m.PublicBattleStartSent).ToArray() : [];
+                s.BattleStarted = true;
+            start = s.BattleStarted
+                ? members.Where(m => m.BattleReady && !m.BattleStartSent).ToArray() : [];
             foreach (var member in start)
-                member.PublicBattleStartSent = true;
+                member.BattleStartSent = true;
         }
 
         Logging.WriteLine($"[Coop] Battle ready: player {c.Usn}, room {room.Id}, {ready}/{room.HumanCount} real players. Starting {start.Length} clients.");

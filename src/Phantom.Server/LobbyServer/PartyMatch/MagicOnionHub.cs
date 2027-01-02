@@ -25,9 +25,9 @@ public sealed class HubConnection
     public volatile bool RoomSetupSent;
     internal volatile bool RoomRosterReceived;
     internal readonly HashSet<long> KnownRoomPlayers = [];
-    internal PublicCoopQueue.Room? PublicBattleRoom;
-    internal bool PublicBattleReady;
-    internal bool PublicBattleStartSent;
+    internal CoopMatchmaking.Room? BattleRoom;
+    internal bool BattleReady;
+    internal bool BattleStartSent;
     private readonly SemaphoreSlim writeLock = new(1, 1);
 
     public static int MethodId(string name)

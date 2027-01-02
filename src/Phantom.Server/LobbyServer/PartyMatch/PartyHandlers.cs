@@ -254,17 +254,9 @@ public class StartPartyMatch : LobbyMessage
         ReqStartPartyMatch req = await ReadData<ReqStartPartyMatch>();
         User user = GetUser();
         ResStartPartyMatch response = new();
-        var party = PartyManager.Get(req.PartyId);
-        if (party != null)
-        {
-            party.Started = true;
-            foreach (var member in party.Members)
-            {
-                string ticket = $"{party.Id}-{member}";
-                MatchService.Register(ticket, party.Id, party.Members.Count);
-                response.UserTicketIds.Add(new UserTicketModel { Usn = (long)member, TicketId = ticket });
-            }
-        }
+        var members = PartyManager.StartMatch(req.PartyId, user.ID);
+        if (members.Length > 0)
+            response.UserTicketIds.AddRange(CoopMatchmaking.RegisterParty(members, req.EventId, req.MatchType));
         log.Info($"[Coop] user {user.ID} started party match {req.PartyId} event {req.EventId} type {req.MatchType}");
         await WriteDataAsync(response);
     }
@@ -280,7 +272,7 @@ public class StartMatch : LobbyMessage
         ReqStartMatch req = await ReadData<ReqStartMatch>();
         User user = GetUser();
         log.Info($"[Coop] user {user.ID} started random match event {req.EventId} type {req.MatchType}");
-        string ticket = PublicCoopQueue.Enqueue(user.ID, req.EventId, req.MatchType);
+        string ticket = CoopMatchmaking.Enqueue(user.ID, req.EventId, req.MatchType);
         await WriteDataAsync(new ResStartMatch { TicketId = ticket, Result = StartMatchResult.Success });
     }
 }
