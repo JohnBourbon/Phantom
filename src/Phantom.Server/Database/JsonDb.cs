@@ -224,6 +224,27 @@ internal partial class JsonDb
         }
     }
 
+    internal static void SaveCoopRankingPlacements(IReadOnlyList<(CoopWeeklyScore Score, CoopWeeklyPlacement Placement)> placements)
+    {
+        lock (SaveLock)
+        {
+            foreach (var (score, placement) in placements)
+                score.Placement = placement;
+
+            try
+            {
+                using var context = GameContext.CreateNew();
+                WriteChanges(context, Instance);
+            }
+            catch
+            {
+                foreach (var (score, _) in placements)
+                    score.Placement = null;
+                throw;
+            }
+        }
+    }
+
     internal static void SaveCoopRankingMail(User user, CoopWeeklyScore score, NetUserMailData mail)
     {
         lock (user)

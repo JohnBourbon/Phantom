@@ -67,25 +67,24 @@ internal sealed class CoopRankingSettlement(ILogger<CoopRankingSettlement> logge
             foreach (var (week, eventId) in closedEvents)
             {
                 var ranking = Rank(users, week, eventId);
-                int group = MultiRaidHelper.RaidForEvent(eventId)?.RankConditionRewardGroup ?? 0;
+                if (!FreezePlacements(eventId, ranking))
+                    continue;
+
                 int sent = 0;
 
-                for (int i = 0; i < ranking.Length; i++)
+                foreach (var (user, score) in ranking)
                 {
-                    var (user, score) = ranking[i];
-                    if (score.RewardMailed)
+                    if (score.RewardMailed || score.Placement is not { } placement)
                         continue;
 
-                    int rank = i + 1;
-                    int rewardId = RewardForRank(group, rank, ranking.Length);
-                    if (!GameData.Instance.RewardDataRecords.TryGetValue(rewardId, out var reward))
+                    if (!GameData.Instance.RewardDataRecords.TryGetValue(placement.RewardId, out var reward))
                     {
-                        logger.LogWarning("No ranking reward for Co-op event {EventId}, group {Group}, rank {Rank}.",
-                            eventId, group, rank);
+                        logger.LogWarning("Missing catalog reward {RewardId} for Co-op event {EventId}, rank {Rank}.",
+                            placement.RewardId, eventId, placement.Rank);
                         continue;
                     }
 
-                    var mail = CreateMail(now, rank, ranking.Length, reward);
+                    var mail = CreateMail(now, placement.Rank, placement.Participants, reward);
                     if (mail.Items.Count == 0)
                         continue;
 
@@ -111,6 +110,39 @@ internal sealed class CoopRankingSettlement(ILogger<CoopRankingSettlement> logge
                         sent, eventId, new DateTime(week, DateTimeKind.Utc));
             }
         }
+    }
+
+    private bool FreezePlacements(int eventId, (User User, CoopWeeklyScore Score)[] ranking)
+    {
+        if (ranking.All(x => x.Score.Placement != null))
+            return true;
+
+        if (MultiRaidHelper.RaidForEvent(eventId) is not { RankConditionRewardGroup: > 0 } raid)
+        {
+            logger.LogWarning("Missing ranking reward group for Co-op event {EventId}.", eventId);
+            return false;
+        }
+
+        var placements = new List<(CoopWeeklyScore Score, CoopWeeklyPlacement Placement)>();
+        for (int i = 0; i < ranking.Length; i++)
+        {
+            var score = ranking[i].Score;
+            if (score.Placement != null)
+                continue;
+
+            int rank = i + 1;
+            int rewardId = RewardForRank(raid.RankConditionRewardGroup, rank, ranking.Length);
+            if (!GameData.Instance.RewardDataRecords.ContainsKey(rewardId))
+            {
+                logger.LogWarning("Missing ranking reward for Co-op event {EventId}, rank {Rank}.", eventId, rank);
+                return false;
+            }
+
+            placements.Add((score, new CoopWeeklyPlacement(rank, ranking.Length, rewardId)));
+        }
+
+        JsonDb.SaveCoopRankingPlacements(placements);
+        return true;
     }
 
     private static (User User, CoopWeeklyScore Score)[] Rank(IEnumerable<User> users, long week, int eventId) =>

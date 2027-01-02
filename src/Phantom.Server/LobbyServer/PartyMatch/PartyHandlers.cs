@@ -292,7 +292,10 @@ public class GetMultiRaidRewardedCount : LobbyMessage
     protected override async Task HandleAsync()
     {
         var req = await ReadData<ReqGetMultiRaidRewardedCount>();
-        GetUser().ResetableData.MultiRaidRewardedCount.TryGetValue(req.EventId, out int done);
+        var user = GetUser();
+        int done;
+        lock (user)
+            done = user.ResetableData.MultiRaidRewardedCount.GetValueOrDefault(req.EventId);
         await WriteDataAsync(new ResGetMultiRaidRewardedCount { RewardedCount = done });
     }
 }
@@ -313,19 +316,22 @@ public class ClearMultiRaid : LobbyMessage
         var raid = MultiRaidHelper.RaidForEvent(req.EventId);
         if (raid != null)
         {
-            user.ResetableData.MultiRaidRewardedCount.TryGetValue(req.EventId, out int done);
-            int limit = raid.RewardLimitCount > 0 ? raid.RewardLimitCount : 3;
-            if (done < limit)
+            lock (user)
             {
-                int rewardId = GameData.Instance.GetConditionReward(raid.ConditionRewardGroup, req.Damage);
-                if (rewardId != 0)
+                int done = user.ResetableData.MultiRaidRewardedCount.GetValueOrDefault(req.EventId);
+                int limit = raid.RewardLimitCount > 0 ? raid.RewardLimitCount : 3;
+                if (done < limit)
                 {
-                    response.IsReward = true;
-                    response.RewardData = RewardUtils.RegisterRewardsForUser(user, rewardId);
-                    user.ResetableData.MultiRaidRewardedCount[req.EventId] = done + 1;
-                    JsonDb.Save();
+                    int rewardId = GameData.Instance.GetConditionReward(raid.ConditionRewardGroup, req.Damage);
+                    if (rewardId != 0)
+                    {
+                        response.IsReward = true;
+                        response.RewardData = RewardUtils.RegisterRewardsForUser(user, rewardId);
+                        user.ResetableData.MultiRaidRewardedCount[req.EventId] = done + 1;
+                        JsonDb.Save();
+                    }
+                    else log.Warn($"[Coop] no reward for damage {req.Damage} in group {raid.ConditionRewardGroup}");
                 }
-                else log.Warn($"[Coop] no reward for damage {req.Damage} in group {raid.ConditionRewardGroup}");
             }
         }
         else log.Warn($"[Coop] no multi raid data for event {req.EventId}");

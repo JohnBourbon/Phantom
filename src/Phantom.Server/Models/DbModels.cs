@@ -190,7 +190,10 @@ public sealed class CoopWeeklyScore
 {
     public long Damage { get; set; }
     public bool RewardMailed { get; set; }
+    public CoopWeeklyPlacement? Placement { get; set; }
 }
+
+public sealed record CoopWeeklyPlacement(int Rank, int Participants, int RewardId);
 
 public class NormalShopState
 {
